@@ -1,0 +1,153 @@
+package com.cangshu.viewmodel
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.cangshu.data.repository.BillRepository
+import com.cangshu.domain.Bill
+import com.cangshu.domain.BillFilterMode
+import com.cangshu.domain.BillSortRule
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+
+/**
+ * 记账 ViewModel（对齐 iOS ExpenseViewModel）
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class ExpenseViewModel(private val repo: BillRepository) : ViewModel() {
+
+    /** 筛选模式：年 / 月 / 日 */
+    val filterMode = MutableStateFlow(BillFilterMode.MONTH)
+
+    /** 排序规则 */
+    val sortRule = MutableStateFlow(BillSortRule.DATE_DESC)
+
+    /** 当前定位年月日（默认今天） */
+    val currentDate = MutableStateFlow(Calendar.getInstance())
+
+    /** 自定义时间段（null = 按年/月/日模式）；设置后优先 */
+    val customRange = MutableStateFlow<Pair<Long, Long>?>(null)
+
+    /** 自定义时间段标题（如「08.01 - 08.17」） */
+    val customRangeTitle = MutableStateFlow<String?>(null)
+
+    private val source = combine(filterMode, currentDate, customRange) { mode, cal, range ->
+        if (range != null) {
+            repo.observeRange(range.first, range.second)
+        } else {
+            when (mode) {
+                BillFilterMode.YEAR -> repo.observeYear(cal.get(Calendar.YEAR))
+                BillFilterMode.MONTH -> repo.observeMonth(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1)
+                BillFilterMode.DAY -> repo.observeDay(
+                    cal.get(Calendar.YEAR),
+                    cal.get(Calendar.MONTH) + 1,
+                    cal.get(Calendar.DAY_OF_MONTH)
+                )
+            }
+        }
+    }.flatMapLatest { it }
+
+    /** 账单列表（已排序） */
+    val bills: StateFlow<List<Bill>> =
+        combine(source, sortRule) { list, rule ->
+            when (rule) {
+                BillSortRule.DATE_DESC -> list.sortedByDescending { it.date }
+                BillSortRule.DATE_ASC -> list.sortedBy { it.date }
+                BillSortRule.AMOUNT_DESC -> list.sortedByDescending { it.amount }
+                BillSortRule.AMOUNT_ASC -> list.sortedBy { it.amount }
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** 收支统计 */
+    val stats: StateFlow<ExpenseStats> =
+        source.map { list ->
+            val expense = list.filter { it.isExpense }.sumOf { it.amount }
+            val income = list.filter { !it.isExpense }.sumOf { it.amount }
+            ExpenseStats(
+                totalExpense = expense,
+                totalIncome = income,
+                net = expense - income
+            )
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ExpenseStats())
+
+    /** 顶部标题文案（StateFlow，切月/切日/自定义区间实时刷新） */
+    val headerText: StateFlow<String> =
+        combine(filterMode, currentDate, customRange, customRangeTitle) { mode, cal, range, rangeTitle ->
+            if (range != null) {
+                rangeTitle ?: "自定义区间"
+            } else {
+                when (mode) {
+                    BillFilterMode.YEAR -> "${cal.get(Calendar.YEAR)}年"
+                    BillFilterMode.MONTH ->
+                        "${cal.get(Calendar.YEAR)}年${String.format(Locale.CHINA, "%02d", cal.get(Calendar.MONTH) + 1)}月"
+                    BillFilterMode.DAY ->
+                        "${cal.get(Calendar.YEAR)}年${String.format(Locale.CHINA, "%02d", cal.get(Calendar.MONTH) + 1)}月" +
+                            "${String.format(Locale.CHINA, "%02d", cal.get(Calendar.DAY_OF_MONTH))}日"
+                }
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
+
+    fun setFilterMode(mode: BillFilterMode) {
+        filterMode.value = mode
+        // 切换年/月/日时清除自定义区间
+        customRange.value = null
+        customRangeTitle.value = null
+    }
+
+    fun setSortRule(rule: BillSortRule) { sortRule.value = rule }
+
+    /** 设置自定义时间段；null 恢复年/月/日模式 */
+    fun setCustomRange(range: Pair<Long, Long>?, title: String?) {
+        customRange.value = range
+        customRangeTitle.value = title
+    }
+
+    /** 上一段时间 */
+    fun goPrevious() = shiftDate(-1)
+
+    /** 下一段时间 */
+    fun goNext() = shiftDate(1)
+
+    private fun shiftDate(amount: Int) {
+        val cal = currentDate.value.clone() as Calendar
+        when (filterMode.value) {
+            BillFilterMode.YEAR -> cal.add(Calendar.YEAR, amount)
+            BillFilterMode.MONTH -> cal.add(Calendar.MONTH, amount)
+            BillFilterMode.DAY -> cal.add(Calendar.DAY_OF_MONTH, amount)
+        }
+        currentDate.value = cal
+    }
+
+    fun upsert(bill: Bill) = viewModelScope.launch {
+        repo.upsert(bill)
+    }
+
+    /** 按 id 加载单个账单（编辑模式用） */
+    suspend fun getById(id: String): Bill? = repo.getById(id)
+
+    fun delete(bill: Bill) = viewModelScope.launch {
+        repo.delete(bill)
+    }
+}
+
+data class ExpenseStats(
+    val totalExpense: Double = 0.0,
+    val totalIncome: Double = 0.0,
+    val net: Double = 0.0
+)
+
+/** 账单时间展示格式 */
+fun formatBillTime(ms: Long): String =
+    SimpleDateFormat("MM/dd HH:mm", Locale.CHINA).format(ms)
+
+fun formatBillDate(ms: Long): String =
+    SimpleDateFormat("yyyy年MM月dd日 HH:mm", Locale.CHINA).format(ms)
