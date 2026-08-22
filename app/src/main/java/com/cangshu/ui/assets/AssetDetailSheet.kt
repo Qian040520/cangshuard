@@ -19,6 +19,7 @@ import com.cangshu.domain.serviceDays
 import com.cangshu.ui.components.AssetImageView
 import com.cangshu.ui.components.formatCurrency
 import com.cangshu.ui.components.formatDate
+import com.cangshu.ui.theme.cangshuFilterChipColors
 import com.cangshu.viewmodel.AssetViewModel
 
 /**
@@ -111,19 +112,22 @@ fun AssetDetailSheet(
                 }
             }
 
-            // 状态切换
+            // 状态切换（自定义状态，动态）
             Spacer(Modifier.height(12.dp))
+            val customStatuses by viewModel.statuses.collectAsState()
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                AssetStatus.entries.forEach { s ->
+                customStatuses.forEach { s ->
                     FilterChip(
-                        selected = asset.status == s.raw,
+                        selected = viewModel.statusMatches(asset.status, s.id),
                         onClick = {
-                            viewModel.upsert(asset.copy(status = s.raw, isSold = s == AssetStatus.SOLD).copyWithTimestamp())
+                            val isSold = s.name.contains("卖") || s.name.contains("售")
+                            viewModel.upsert(asset.copy(status = s.id, isSold = isSold).copyWithTimestamp())
                         },
-                        label = { Text(s.label) }
+                        label = { Text(s.name) },
+                        colors = cangshuFilterChipColors()
                     )
                 }
             }

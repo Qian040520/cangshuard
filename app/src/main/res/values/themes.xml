@@ -1,12 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 基础主题 -->
-    <style name="Theme.Cangshuard" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- 基础主题（显式 NoActionBar，防止 Splash 主题切换失败时残留系统 ActionBar 顶栏） -->
+    <style name="Theme.Cangshuard" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
 
     <!-- 启动主题：海军蓝背景 + 居中白色 logo -->
     <style name="Theme.Cangshu.Splash" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/navy_primary</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
         <item name="postSplashScreenTheme">@style/Theme.Cangshuard</item>
+        <!-- 防御：即使 postSplashScreenTheme 未切换，也绝不显示系统 ActionBar -->
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
     </style>
 </resources>

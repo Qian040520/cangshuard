@@ -17,6 +17,7 @@ gson = "2.12.1"
 splashscreen = "1.0.1"
 location = "21.3.0"
 lifecycleViewmodelCompose = "2.11.0"
+mlkit = "16.0.1"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -47,6 +48,7 @@ coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp"
 gson = { group = "com.google.code.gson", name = "gson", version.ref = "gson" }
 core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "splashscreen" }
 play-services-location = { group = "com.google.android.gms", name = "play-services-location", version.ref = "location" }
+mlkit-text-recognition-chinese = { group = "com.google.mlkit", name = "text-recognition-chinese", version.ref = "mlkit" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

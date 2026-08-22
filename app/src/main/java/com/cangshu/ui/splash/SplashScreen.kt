@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -14,14 +15,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.cangshu.ui.theme.NavyPrimary
+import com.cangshu.ui.theme.BrandGreenDeep
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
  * Compose 启动页（约 3 秒）：
  * 0.8s 缩放 0.92→1.0 + 淡入 → 0.4s 副标题淡入 → 3.0s 整体放大 1.04 + 淡出 → 跳主页
- * 文案：「藏书」 + 「让藏书，梳理你的生活」
+ * 文案：「藏书」 + 「让藏书，梳理你的生活」（白底 + 深墨字 + 绿色副题，对齐「有数」风格）
  */
 @Composable
 fun SplashScreen(
@@ -52,7 +53,7 @@ fun SplashScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(NavyPrimary),
+            .background(MaterialTheme.colorScheme.background),
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -63,20 +64,20 @@ fun SplashScreen(
         ) {
             Text(
                 text = "藏书",
-                color = Color.White,
-                fontSize = 42.sp,
-                fontWeight = FontWeight.Medium,
-                letterSpacing = 12.sp,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 40.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 10.sp,
                 modifier = Modifier
                     .scale(scale.value)
                     .alpha(alpha.value)
             )
             Text(
                 text = "让藏书，梳理你的生活",
-                color = Color.White.copy(alpha = 0.85f),
+                color = BrandGreenDeep,
                 fontSize = 14.sp,
                 modifier = Modifier
-                    .padding(top = 20.dp)
+                    .padding(top = 16.dp)
                     .alpha(subtitleAlpha.value)
             )
         }

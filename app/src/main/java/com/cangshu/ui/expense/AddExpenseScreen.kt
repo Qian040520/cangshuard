@@ -28,6 +28,8 @@ import androidx.core.content.ContextCompat
 import com.cangshu.domain.Bill
 import com.cangshu.domain.PaymentMethod
 import com.cangshu.ui.components.AssetImageView
+import com.cangshu.ui.theme.cangshuFilterChipColors
+import com.cangshu.ui.theme.cangshuTextFieldColors
 import com.cangshu.util.ImageStorage
 import com.cangshu.viewmodel.ExpenseViewModel
 import com.google.android.gms.location.LocationServices
@@ -81,14 +83,18 @@ private fun AddExpenseForm(
 ) {
     val context = LocalContext.current
 
+    // OCR 快捷记账草稿：预填充表单字段，消费后清空
+    val draft = remember { viewModel.ocrDraft.value }
+    LaunchedEffect(Unit) { viewModel.ocrDraft.value = null }
+
     var isExpense by remember { mutableStateOf(existing?.isExpense ?: true) }
-    var amount by remember { mutableStateOf(existing?.amount?.toString() ?: "") }
-    var merchant by remember { mutableStateOf(existing?.merchant ?: "") }
-    var location by remember { mutableStateOf(existing?.location ?: "") }
-    var paymentMethod by remember { mutableStateOf(existing?.paymentMethod ?: PaymentMethod.WECHAT.label) }
+    var amount by remember { mutableStateOf(existing?.amount?.toString() ?: draft?.amount?.toString() ?: "") }
+    var merchant by remember { mutableStateOf(existing?.merchant ?: draft?.merchant ?: "") }
+    var location by remember { mutableStateOf(existing?.location ?: draft?.location ?: "") }
+    var paymentMethod by remember { mutableStateOf(existing?.paymentMethod ?: draft?.paymentMethod ?: PaymentMethod.WECHAT.label) }
     var note by remember { mutableStateOf(existing?.note ?: "") }
-    var dateMs by remember { mutableStateOf(existing?.date ?: System.currentTimeMillis()) }
-    var backgroundPath by remember { mutableStateOf(existing?.backgroundImagePath ?: snapshotPath) }
+    var dateMs by remember { mutableStateOf(existing?.date ?: draft?.dateMs ?: System.currentTimeMillis()) }
+    var backgroundPath by remember { mutableStateOf(existing?.backgroundImagePath ?: snapshotPath ?: draft?.snapshotPath) }
     var locating by remember { mutableStateOf(false) }
     var showDateTimePicker by remember { mutableStateOf(false) }
     var amountFieldError by remember { mutableStateOf(false) }
@@ -177,7 +183,8 @@ private fun AddExpenseForm(
     }
 
     Scaffold(
-        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        // 不透明背景：覆盖底层 startDestination（tab_assets）残留，避免"藏书"标题透出
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = { Text(if (existing == null) "新增账单" else "编辑账单") },
@@ -187,7 +194,10 @@ private fun AddExpenseForm(
                     }
                 },
                 actions = {
-                    TextButton(onClick = ::save) { Text("保存") }
+                    TextButton(
+                        onClick = ::save,
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
+                    ) { Text("保存") }
                 }
             )
         }
@@ -229,8 +239,8 @@ private fun AddExpenseForm(
             // 收支切换
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = isExpense, onClick = { isExpense = true }, label = { Text("支出") })
-                    FilterChip(selected = !isExpense, onClick = { isExpense = false }, label = { Text("收入") })
+                    FilterChip(selected = isExpense, onClick = { isExpense = true }, label = { Text("支出") }, colors = cangshuFilterChipColors())
+                    FilterChip(selected = !isExpense, onClick = { isExpense = false }, label = { Text("收入") }, colors = cangshuFilterChipColors())
                 }
             }
 
@@ -251,6 +261,7 @@ private fun AddExpenseForm(
                         if (amountFieldError) Text("请输入有效的非负金额")
                     },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    colors = cangshuTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -261,6 +272,7 @@ private fun AddExpenseForm(
                     value = merchant,
                     onValueChange = { merchant = it },
                     label = { Text("商户") },
+                    colors = cangshuTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -308,6 +320,7 @@ private fun AddExpenseForm(
                     supportingText = {
                         Text(if (locating) "定位中…" else "可自动获取或手动填写")
                     },
+                    colors = cangshuTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -335,6 +348,7 @@ private fun AddExpenseForm(
                     value = note,
                     onValueChange = { note = it },
                     label = { Text("备注") },
+                    colors = cangshuTextFieldColors(),
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 3
                 )

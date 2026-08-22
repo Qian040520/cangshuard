@@ -2,17 +2,21 @@ package com.cangshu.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import com.cangshu.data.config.AssetConfigStore
 import com.cangshu.data.repository.AssetRepository
 import com.cangshu.data.repository.BillRepository
 
 /**
  * 简单 ViewModel Factory（手动 DI，不引入 Hilt）
  */
-class AssetViewModelFactory(private val repo: AssetRepository) : ViewModelProvider.Factory {
+class AssetViewModelFactory(
+    private val repo: AssetRepository,
+    private val config: AssetConfigStore
+) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(AssetViewModel::class.java)) {
-            return AssetViewModel(repo) as T
+            return AssetViewModel(repo, config) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
     }

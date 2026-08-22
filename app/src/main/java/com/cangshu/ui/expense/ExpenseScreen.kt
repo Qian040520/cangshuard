@@ -24,8 +24,16 @@ import com.cangshu.ui.components.BillCard
 import com.cangshu.ui.components.EmptyState
 import com.cangshu.ui.components.GlassBar
 import com.cangshu.ui.components.formatCurrency
+import com.cangshu.ui.theme.LocalEmphasis
+import com.cangshu.ui.theme.cangshuFilterChipColors
+import com.cangshu.util.ImageStorage
+import com.cangshu.util.OcrHelper
 import com.cangshu.viewmodel.ExpenseStats
 import com.cangshu.viewmodel.ExpenseViewModel
+import com.cangshu.viewmodel.OcrDraft
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -49,14 +57,35 @@ fun ExpenseScreen(
 
     var showSortSheet by remember { mutableStateOf(false) }
     var showStatsSheet by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
-    // 快捷记账：选一张支付截图 → 自动带图进入表单（对齐 iOS 双击相机键）
+    // 快捷记账：选一张支付截图 → OCR 提取字段 → 预填充记账表单（免屏幕录制授权，稳定可靠）
     val pickSnapshot = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()
     ) { uri ->
-        uri?.let {
-            val path = com.cangshu.util.ImageStorage.saveImage(context, it, "snap")
-            if (path != null) onSnapshotBill(path)
+        uri?.let { selected ->
+            val path = ImageStorage.saveImage(context, selected, "snap")
+            if (path != null) {
+                scope.launch {
+                    val bitmap = withContext(Dispatchers.Default) {
+                        OcrHelper.decode(context, selected)
+                    }
+                    val ocr = bitmap?.let { b ->
+                        val r = withContext(Dispatchers.Default) { OcrHelper.recognize(b) }
+                        b.recycle()
+                        r
+                    }
+                    viewModel.ocrDraft.value = OcrDraft(
+                        amount = ocr?.amount,
+                        merchant = ocr?.merchant,
+                        location = ocr?.location,
+                        paymentMethod = ocr?.paymentMethod,
+                        dateMs = ocr?.dateMs,
+                        snapshotPath = path
+                    )
+                    onSnapshotBill(path)
+                }
+            }
         }
     }
 
@@ -128,14 +157,16 @@ fun ExpenseScreen(
                     FilterChip(
                         selected = filterMode == mode && customRange == null,
                         onClick = { viewModel.setFilterMode(mode) },
-                        label = { Text(mode.label) }
+                        label = { Text(mode.label) },
+                        colors = cangshuFilterChipColors()
                     )
                 }
                 if (customRange != null) {
                     FilterChip(
                         selected = true,
                         onClick = { viewModel.setCustomRange(null, null) },
-                        label = { Text("自定义 ✕") }
+                        label = { Text("自定义 ✕") },
+                        colors = cangshuFilterChipColors()
                     )
                 }
             }
@@ -254,7 +285,12 @@ private fun StatsHeader(viewModel: ExpenseViewModel, stats: ExpenseStats) {
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 StatBlock("总支出", formatCurrency(stats.totalExpense), Modifier.weight(1f))
-                StatBlock("总收入", formatCurrency(stats.totalIncome), Modifier.weight(1f))
+                StatBlock(
+                    "总收入",
+                    formatCurrency(stats.totalIncome),
+                    Modifier.weight(1f),
+                    valueColor = LocalEmphasis.current
+                )
                 StatBlock("净消费", formatCurrency(stats.net), Modifier.weight(1f))
             }
         }
@@ -262,7 +298,12 @@ private fun StatsHeader(viewModel: ExpenseViewModel, stats: ExpenseStats) {
 }
 
 @Composable
-private fun StatBlock(label: String, value: String, modifier: Modifier = Modifier) {
+private fun StatBlock(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+    valueColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface
+) {
     Column(modifier = modifier) {
         Text(
             text = label,
@@ -272,7 +313,7 @@ private fun StatBlock(label: String, value: String, modifier: Modifier = Modifie
         Text(
             text = value,
             style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = valueColor,
             modifier = Modifier.padding(top = 4.dp)
         )
     }

@@ -2,9 +2,9 @@ package com.cangshu.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.cangshu.data.config.AssetConfigStore
 import com.cangshu.data.repository.AssetRepository
 import com.cangshu.domain.Asset
-import com.cangshu.domain.AssetStatus
 import com.cangshu.domain.SortDirection
 import com.cangshu.domain.SortRule
 import com.cangshu.domain.dailyCost
@@ -22,35 +22,36 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 
 /**
- * 藏书 Tab 资产 ViewModel（对齐 iOS AssetViewModel 全部公开 API）
+ * 藏书 Tab 资产 ViewModel（支持自定义状态（上限 4）/ 自定义分类（无上限））
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-class AssetViewModel(private val repo: AssetRepository) : ViewModel() {
+class AssetViewModel(
+    private val repo: AssetRepository,
+    private val config: AssetConfigStore
+) : ViewModel() {
 
     /** 资产 / 心愿切换（true=藏书，false=心愿） */
     val isAsset = MutableStateFlow(true)
 
-    /** 分类筛选（null=全部） */
+    /** 分类筛选（null=全部；"未分类"=空分类） */
     val categoryFilter = MutableStateFlow<String?>(null)
 
-    /** 状态筛选（null=全部） */
+    /** 状态筛选（null=全部；值为自定义状态 id，如 s0/s1） */
     val statusFilter = MutableStateFlow<String?>(null)
 
     /** 标签筛选（null=全部） */
     val tagFilter = MutableStateFlow<String?>(null)
 
-    /** 排序规则 */
+    /** 排序规则 / 方向 / 搜索 / 批量 */
     val sortRule = MutableStateFlow(SortRule.ADDED_TIME)
-
-    /** 排序方向 */
     val sortDirection = MutableStateFlow(SortDirection.DESCENDING)
-
-    /** 搜索关键字 */
     val searchQuery = MutableStateFlow("")
-
-    /** 批量多选状态 */
     val isSelectionMode = MutableStateFlow(false)
     val selectedIds = MutableStateFlow<Set<String>>(emptySet())
+
+    /** 自定义状态 / 分类配置（响应式，设置页修改后实时生效） */
+    val statuses = MutableStateFlow(config.statuses)
+    val categories = MutableStateFlow(config.categories)
 
     /** 原始数据流（随 isAsset 切换） */
     private val source = isAsset.flatMapLatest { isAsset ->
@@ -75,7 +76,6 @@ class AssetViewModel(private val repo: AssetRepository) : ViewModel() {
             sortDirection
         ) { list, category, status, rule, direction ->
             var result = list
-            // 「未分类」需要匹配 category 为 null/空 的资产
             if (category != null) {
                 result = if (category == "未分类") {
                     result.filter { it.category.isNullOrBlank() }
@@ -83,7 +83,7 @@ class AssetViewModel(private val repo: AssetRepository) : ViewModel() {
                     result.filter { it.category == category }
                 }
             }
-            if (status != null) result = result.filter { it.status == status }
+            if (status != null) result = result.filter { statusMatches(it.status, status) }
             sortAssets(result, rule, direction)
         }.combine(tagFilter) { list, tag ->
             if (tag == null) list else list.filter { it.tags.contains(tag) }
@@ -95,9 +95,9 @@ class AssetViewModel(private val repo: AssetRepository) : ViewModel() {
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    /** 总览统计（对齐 iOS：totalAssetValue / totalDailyCost / count） */
+    /** 总览统计（状态分布按自定义状态动态统计） */
     val overview: StateFlow<OverviewStats> =
-        combine(source, categoryFilter, statusFilter) { list, category, status ->
+        combine(source, categoryFilter, statusFilter, statuses) { list, category, status, sts ->
             var result = list
             if (category != null) {
                 result = if (category == "未分类") {
@@ -106,20 +106,65 @@ class AssetViewModel(private val repo: AssetRepository) : ViewModel() {
                     result.filter { it.category == category }
                 }
             }
-            if (status != null) result = result.filter { it.status == status }
+            if (status != null) result = result.filter { statusMatches(it.status, status) }
             val totalValue = result.filter { it.shouldCountInTotal }.sumOf { it.price }
             val totalDaily = result.filter { it.shouldCountInDaily }.sumOf { it.dailyCost }
+            val counts = sts.mapNotNull { s ->
+                val c = result.count { statusMatches(it.status, s.id) }
+                if (c > 0) s.name to c else null
+            }
             OverviewStats(
                 count = result.size,
                 totalAssetValue = totalValue,
                 totalDailyCost = totalDaily,
-                inService = result.count { it.status == AssetStatus.IN_SERVICE.raw },
-                retired = result.count { it.status == AssetStatus.RETIRED.raw },
-                sold = result.count { it.isActuallySold }
+                statusCounts = counts
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), OverviewStats())
 
-    fun availableCategories(): List<String> = listOf("数码", "未分类", "自定义")
+    // ---- 自定义状态 / 分类配置操作 ----
+
+    /** 新增状态；达到上限（4）返回 false 由 UI 提示 */
+    fun addStatus(name: String): Boolean {
+        val ok = config.addStatus(name)
+        if (ok) statuses.value = config.statuses
+        return ok
+    }
+
+    /** 编辑状态名（id 不变，不影响已存数据） */
+    fun renameStatus(id: String, name: String) {
+        config.renameStatus(id, name)
+        statuses.value = config.statuses
+    }
+
+    /** 新增分类（无上限） */
+    fun addCategory(name: String) {
+        config.addCategory(name)
+        categories.value = config.categories
+    }
+
+    /** 删除分类（已有条目的 category 文字保留原值，仅移出可选列表） */
+    fun deleteCategory(name: String) {
+        config.categories = config.categories.filter { it != name }
+        categories.value = config.categories
+        if (categoryFilter.value == name) categoryFilter.value = null
+    }
+
+    /** 状态 id → 名称（兼容旧枚举 raw：inService/retired/sold） */
+    fun statusName(id: String?): String {
+        if (id.isNullOrBlank()) return "未设置"
+        statuses.value.firstOrNull { it.id == id }?.let { return it.name }
+        AssetConfigStore.legacyStatusId(id)?.let { legacy ->
+            statuses.value.firstOrNull { it.id == legacy }?.let { return it.name }
+        }
+        return "未命名"
+    }
+
+    /** 条目状态是否匹配筛选 id（兼容旧 raw 值） */
+    fun statusMatches(assetStatus: String?, filterId: String): Boolean =
+        assetStatus == filterId || AssetConfigStore.legacyStatusId(assetStatus) == filterId
+
+    /** 当前可用分类（动态） */
+    fun availableCategories(): List<String> = categories.value
 
     fun setCategory(category: String?) { categoryFilter.value = category }
     fun setStatus(status: String?) { statusFilter.value = status }
@@ -209,7 +254,6 @@ data class OverviewStats(
     val count: Int = 0,
     val totalAssetValue: Double = 0.0,
     val totalDailyCost: Double = 0.0,
-    val inService: Int = 0,
-    val retired: Int = 0,
-    val sold: Int = 0
+    /** 状态分布（名称 → 数量，自定义状态动态统计，过滤数量为 0） */
+    val statusCounts: List<Pair<String, Int>> = emptyList()
 )

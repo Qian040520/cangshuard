@@ -23,37 +23,89 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cangshu.domain.Asset
 import com.cangshu.domain.AssetStatus
+import com.cangshu.domain.Bill
 import com.cangshu.domain.dailyCost
 import com.cangshu.domain.shouldCountInDaily
 import com.cangshu.domain.shouldCountInTotal
 import com.cangshu.ui.components.EmptyState
 import com.cangshu.ui.components.formatCurrency
-import com.cangshu.ui.theme.StatusInService
-import com.cangshu.ui.theme.StatusRetired
-import com.cangshu.ui.theme.StatusSold
+import com.cangshu.ui.components.statusColor
+import com.cangshu.ui.theme.cangshuFilterChipColors
 import com.cangshu.viewmodel.AssetViewModel
+import com.cangshu.viewmodel.ExpenseViewModel
+import java.util.Calendar
+
+/** 趋势视图数据源：藏书表 / 记账表（两表隔离） */
+private enum class TrendMode(val label: String) {
+    ASSETS("藏书"),
+    BILLS("记账")
+}
 
 /**
- * 趋势 Tab（对齐 iOS TrendsView）
- * 图表使用 Compose Canvas 自绘（环形图 + 水平柱状图），保证构建零风险、视觉与 iOS 一致
+ * 趋势 Tab（双视图切换）：【藏书】读藏书表 / 【记账】读记账表，数据互相隔离
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TrendsScreen(viewModel: AssetViewModel) {
+fun TrendsScreen(
+    viewModel: AssetViewModel,
+    expenseViewModel: ExpenseViewModel
+) {
+    var mode by remember { mutableStateOf(TrendMode.ASSETS) }
+    var modeDropdownOpen by remember { mutableStateOf(false) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        text = "趋势",
+                        style = MaterialTheme.typography.displayLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                },
+                actions = {
+                    Row(
+                        modifier = Modifier.padding(end = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        TrendMode.entries.forEach { m ->
+                            FilterChip(
+                                selected = mode == m,
+                                onClick = { mode = m },
+                                label = { Text(m.label) },
+                                colors = cangshuFilterChipColors()
+                            )
+                        }
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                )
+            )
+        }
+    ) { innerPadding ->
+        when (mode) {
+            TrendMode.ASSETS -> AssetsTrends(viewModel = viewModel, innerPadding = innerPadding)
+            TrendMode.BILLS -> BillsTrends(viewModel = expenseViewModel, innerPadding = innerPadding)
+        }
+    }
+}
+
+/** 藏书视图（读藏书表） */
+@Composable
+private fun AssetsTrends(viewModel: AssetViewModel, innerPadding: PaddingValues) {
     val assets by viewModel.allAssets.collectAsState()
 
-    // 总览横幅数据
     val totalValue = assets.filter { it.shouldCountInTotal }.sumOf { it.price }
     val totalDaily = assets.filter { it.shouldCountInDaily }.sumOf { it.dailyCost }
 
-    // 环形图数据：状态分布
-    val donutData = listOf(
-        assets.count { it.status == AssetStatus.IN_SERVICE.raw } to StatusInService,
-        assets.count { it.status == AssetStatus.RETIRED.raw } to StatusRetired,
-        assets.count { it.status == AssetStatus.SOLD.raw } to StatusSold
-    ).filter { it.first > 0 }
+    // 环形图数据：自定义状态分布（动态）
+    val customStatuses by viewModel.statuses.collectAsState()
+    val donutData = customStatuses.mapNotNull { s ->
+        val c = assets.count { viewModel.statusMatches(it.status, s.id) }
+        if (c > 0) Triple(s.name, c.toDouble(), statusColor(customStatuses.indexOf(s))) else null
+    }
 
-    // 水平柱状图数据
     val categoryData = assets.groupBy { it.category ?: "未分类" }
         .map { (k, v) -> k to v.sumOf { it.price } }
         .sortedByDescending { it.second }
@@ -69,97 +121,171 @@ fun TrendsScreen(viewModel: AssetViewModel) {
         .take(6)
         .map { it.name.ifBlank { "未命名" } to it.price }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = "趋势",
-                        style = MaterialTheme.typography.displayLarge,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = androidx.compose.ui.graphics.Color.Transparent
-                )
-            )
-        }
-    ) { innerPadding ->
-        if (assets.isEmpty()) {
-            EmptyState(message = "暂无数据", modifier = Modifier.padding(innerPadding))
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+    if (assets.isEmpty()) {
+        EmptyState(message = "藏书暂无数据", modifier = Modifier.padding(innerPadding))
+        return
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(innerPadding)
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        OverviewBanner(
+            totalValue = totalValue,
+            totalDaily = totalDaily,
+            count = assets.size
+        )
+
+        ChartCard(title = "资产状态分布") {
+            DonutChart(data = donutData)
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly
             ) {
-                // 总览横幅
-                OverviewBanner(
-                    totalValue = totalValue,
-                    totalDaily = totalDaily,
-                    count = assets.size
+                donutData.forEach { (label, _, color) ->
+                    Legend(color = color, label = label)
+                }
+            }
+        }
+
+        if (categoryData.isNotEmpty()) {
+            ChartCard(title = "分类价值") {
+                HorizontalBarChart(
+                    data = categoryData,
+                    colorProvider = { index -> navyGradient(index) }
                 )
+            }
+        }
 
-                // 环形图：状态分布
-                ChartCard(title = "资产状态分布") {
-                    DonutChart(data = donutData)
-                    Spacer(Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly
-                    ) {
-                        Legend(color = StatusInService, label = "服役中")
-                        Legend(color = StatusRetired, label = "已退役")
-                        Legend(color = StatusSold, label = "已卖出")
-                    }
-                }
+        if (dailyCostData.isNotEmpty()) {
+            ChartCard(title = "每日成本排行（服役中）") {
+                HorizontalBarChart(
+                    data = dailyCostData,
+                    colorProvider = { index -> navyGradient(index) }
+                )
+            }
+        }
 
-                // 分类价值柱状图
-                if (categoryData.isNotEmpty()) {
-                    ChartCard(title = "分类价值") {
-                        HorizontalBarChart(
-                            data = categoryData.map { (label, value) -> label to value },
-                            colorProvider = { index -> navyGradient(index) }
-                        )
-                    }
-                }
-
-                // 每日成本排行（仅服役中）
-                if (dailyCostData.isNotEmpty()) {
-                    ChartCard(title = "每日成本排行（服役中）") {
-                        HorizontalBarChart(
-                            data = dailyCostData,
-                            colorProvider = { index -> navyGradient(index) }
-                        )
-                    }
-                }
-
-                // 资产价值排行（排除不计入项）
-                if (valueData.isNotEmpty()) {
-                    ChartCard(title = "资产价值排行") {
-                        HorizontalBarChart(
-                            data = valueData,
-                            colorProvider = { index -> navyGradient(index) }
-                        )
-                    }
-                }
+        if (valueData.isNotEmpty()) {
+            ChartCard(title = "资产价值排行") {
+                HorizontalBarChart(
+                    data = valueData,
+                    colorProvider = { index -> navyGradient(index) }
+                )
             }
         }
     }
 }
 
-/** 海军蓝渐变取色 */
+/** 记账视图（读记账表，与藏书表隔离） */
+@Composable
+private fun BillsTrends(viewModel: ExpenseViewModel, innerPadding: PaddingValues) {
+    val bills by viewModel.allBills.collectAsState()
+
+    val totalExpense = bills.filter { it.isExpense }.sumOf { it.amount }
+    val totalIncome = bills.filter { !it.isExpense }.sumOf { it.amount }
+    val net = totalExpense - totalIncome
+
+    // 支付方式分布（环形图）
+    val payDonut = bills.groupBy { it.paymentMethod }
+        .map { (k, v) -> k to v.sumOf { it.amount } }
+        .sortedByDescending { it.second }
+        .take(6)
+        .mapIndexed { i, (label, value) -> Triple(label, value, navyGradient(i)) }
+
+    // 近 6 个月支出/收入（月度趋势柱状图）
+    val monthly = (0L..5L).map { back ->
+        val cal = Calendar.getInstance().apply { add(Calendar.MONTH, -back.toInt()) }
+        cal.get(Calendar.YEAR) to (cal.get(Calendar.MONTH) + 1)
+    }.reversed().map { (y, m) ->
+        val monthBills = bills.filter { it.year == y && it.month == m }
+        val expense = monthBills.filter { it.isExpense }.sumOf { it.amount }
+        val income = monthBills.filter { !it.isExpense }.sumOf { it.amount }
+        Triple("${m}月", expense, income)
+    }
+
+    if (bills.isEmpty()) {
+        EmptyState(message = "记账暂无数据", modifier = Modifier.padding(innerPadding))
+        return
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(innerPadding)
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Card(
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                BannerItem("总支出", formatCurrency(totalExpense))
+                BannerItem("总收入", formatCurrency(totalIncome))
+                BannerItem("净消费", formatCurrency(net))
+                BannerItem("账单数", "${bills.size}")
+            }
+        }
+
+        if (payDonut.isNotEmpty()) {
+            ChartCard(title = "支付方式分布") {
+                DonutChart(data = payDonut)
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    payDonut.take(4).forEach { (label, _, color) ->
+                        Legend(color = color, label = label)
+                    }
+                }
+            }
+        }
+
+        ChartCard(title = "近 6 个月收支趋势") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("支出", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                HorizontalBarChart(
+                    data = monthly.map { (label, e, _) -> label to e },
+                    colorProvider = { index -> navyGradient(index) }
+                )
+                Text(
+                    "收入",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+                HorizontalBarChart(
+                    data = monthly.map { (label, _, i) -> label to i },
+                    colorProvider = { index -> navyGradient(index + 3) }
+                )
+            }
+        }
+    }
+}
+
+/** 蓝白主题：柔和蓝渐变取色 */
 private fun navyGradient(index: Int): Color {
     val colors = listOf(
-        Color(0xFF1A3A5C),
-        Color(0xFF2C5480),
-        Color(0xFF3E6EA4),
-        Color(0xFF5088C8),
-        Color(0xFF6CA3DB),
-        Color(0xFF8FBDEB)
+        Color(0xFF3B82F6),
+        Color(0xFF4E90F7),
+        Color(0xFF6FA8F9),
+        Color(0xFF2563EB),
+        Color(0xFF3B82F6),
+        Color(0xFF93BEFB)
     )
     return colors[index % colors.size]
 }
@@ -167,7 +293,7 @@ private fun navyGradient(index: Int): Color {
 @Composable
 private fun OverviewBanner(totalValue: Double, totalDaily: Double, count: Int) {
     Card(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
@@ -205,7 +331,7 @@ private fun BannerItem(label: String, value: String) {
 private fun ChartCard(title: String, content: @Composable ColumnScope.() -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
@@ -242,12 +368,10 @@ private fun Legend(color: Color, label: String) {
     }
 }
 
-/**
- * 环形图（Canvas 自绘）
- */
+/** 环形图（Canvas 自绘，按数值占比画弧） */
 @Composable
-private fun DonutChart(data: List<Pair<Int, Color>>) {
-    val total = data.sumOf { it.first }.coerceAtLeast(1)
+private fun DonutChart(data: List<Triple<String, Double, Color>>) {
+    val total = data.sumOf { it.second }.coerceAtLeast(0.01)
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
@@ -255,12 +379,12 @@ private fun DonutChart(data: List<Pair<Int, Color>>) {
     ) {
         val strokeWidth = size.minDimension * 0.16f
         var startAngle = -90f
-        data.forEach { (value, color) ->
-            val sweep = value.toFloat() / total * 360f
+        data.forEach { (_, value, color) ->
+            val sweep = (value / total * 360f).toFloat()
             drawArc(
                 color = color,
                 startAngle = startAngle,
-                sweepAngle = sweep - 2f, // 留缝
+                sweepAngle = sweep - 2f,
                 useCenter = false,
                 topLeft = Offset(
                     (size.width - size.minDimension) / 2f + strokeWidth / 2f,
@@ -274,9 +398,7 @@ private fun DonutChart(data: List<Pair<Int, Color>>) {
     }
 }
 
-/**
- * 水平柱状图（Canvas 自绘，数值标注在柱尾）
- */
+/** 水平柱状图（Canvas 自绘，数值标注在柱尾） */
 @Composable
 private fun HorizontalBarChart(
     data: List<Pair<String, Double>>,
@@ -293,19 +415,17 @@ private fun HorizontalBarChart(
     )
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val maxValue = data.maxOfOrNull { it.second }?.coerceAtLeast(0.01) ?: 0.01
         data.forEachIndexed { index, (label, value) ->
-            val maxValue = data.maxOf { it.second }.coerceAtLeast(0.01)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // 标签（固定宽）
                 val labelLayout = textMeasurer.measure(label, labelStyle)
-                Canvas(modifier = Modifier.width(72.dp).height(16.dp)) {
+                Canvas(modifier = Modifier.width(52.dp).height(16.dp)) {
                     drawText(labelLayout, topLeft = Offset(0f, (size.height - labelLayout.size.height) / 2f))
                 }
                 Spacer(Modifier.width(8.dp))
-                // 柱体 + 数值
                 Box(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Canvas(

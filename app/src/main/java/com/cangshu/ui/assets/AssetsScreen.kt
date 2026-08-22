@@ -35,8 +35,9 @@ import com.cangshu.domain.AssetStatus
 import com.cangshu.domain.SortDirection
 import com.cangshu.domain.SortRule
 import com.cangshu.ui.components.AssetCard
-import com.cangshu.ui.components.EmptyState
 import com.cangshu.ui.components.OverviewCard
+import com.cangshu.ui.theme.cangshuFilterChipColors
+import com.cangshu.ui.theme.cangshuTextFieldColors
 import com.cangshu.viewmodel.AssetViewModel
 
 /**
@@ -151,41 +152,35 @@ fun AssetsScreen(
         }
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-            if (assets.isEmpty()) {
-                EmptyState(
-                    message = "空空如也",
-                    modifier = Modifier.padding(16.dp)
-                )
-            } else {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
-                    contentPadding = PaddingValues(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(2) }) {
-                        // 头部：总览 + 筛选（放在网格首行，随内容滚动）
-                        AssetsHeader(
-                            overviewText = overview,
-                            viewModel = viewModel,
-                            category = category,
-                            status = status,
-                            activeTag = tag,
-                            onShowSort = { showSortSheet = true },
-                            onShowTags = { showTagSheet = true },
-                            onEnterSelection = { viewModel.enterSelectionMode() }
-                        )
-                    }
-                    items(assets, key = { it.id }) { asset ->
-                        AssetCard(
-                            asset = asset,
-                            onClick = {
-                                if (isSelectionMode) viewModel.toggleSelected(asset.id)
-                                else onOpenAsset(asset)
-                            },
-                            modifier = Modifier.padding(4.dp)
-                        )
-                    }
+            // 不管有没有商品，都完整展示藏书页布局：顶部 + 总览 + 筛选 + 列表/FAB
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                contentPadding = PaddingValues(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(2) }) {
+                    // 头部：总览 + 筛选（放在网格首行，随内容滚动）
+                    AssetsHeader(
+                        overviewText = overview,
+                        viewModel = viewModel,
+                        category = category,
+                        status = status,
+                        activeTag = tag,
+                        onShowSort = { showSortSheet = true },
+                        onShowTags = { showTagSheet = true },
+                        onEnterSelection = { viewModel.enterSelectionMode() }
+                    )
+                }
+                items(assets, key = { it.id }) { asset ->
+                    AssetCard(
+                        asset = asset,
+                        onClick = {
+                            if (isSelectionMode) viewModel.toggleSelected(asset.id)
+                            else onOpenAsset(asset)
+                        },
+                        modifier = Modifier.padding(4.dp)
+                    )
                 }
             }
         }
@@ -218,6 +213,8 @@ fun AssetsScreen(
 
     if (showBatchCategorySheet) {
         BatchCategorySheet(
+            categories = viewModel.availableCategories(),
+            onAddCategory = { viewModel.addCategory(it) },
             onSelect = { c ->
                 viewModel.setCategoryForSelected(c)
                 showBatchCategorySheet = false
@@ -280,8 +277,9 @@ private fun AssetsHeader(
             }
         }
 
-        // 分类标签栏
-        val categories = listOf<String?>(null) + viewModel.availableCategories()
+        // 分类标签栏（自定义分类，动态）
+        val customCategories by viewModel.categories.collectAsState()
+        val categories = listOf<String?>(null) + customCategories
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -293,13 +291,15 @@ private fun AssetsHeader(
                 FilterChip(
                     selected = category == c,
                     onClick = { viewModel.setCategory(c) },
-                    label = { Text(c ?: "全部") }
+                    label = { Text(c ?: "全部") },
+                    colors = cangshuFilterChipColors()
                 )
             }
         }
 
-        // 状态筛选
-        val statuses = listOf<String?>(null) + AssetStatus.entries.map { it.raw }
+        // 状态筛选（自定义状态，动态）
+        val customStatuses by viewModel.statuses.collectAsState()
+        val statusOptions = listOf<String?>(null) + customStatuses.map { it.id }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -307,11 +307,12 @@ private fun AssetsHeader(
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            statuses.forEach { s ->
+            statusOptions.forEach { s ->
                 FilterChip(
                     selected = status == s,
                     onClick = { viewModel.setStatus(s) },
-                    label = { Text(if (s == null) "全部状态" else AssetStatus.from(s).label) }
+                    label = { Text(if (s == null) "全部状态" else viewModel.statusName(s)) },
+                    colors = cangshuFilterChipColors()
                 )
             }
         }
@@ -358,14 +359,17 @@ private fun BottomBarAction(
 }
 
 /**
- * 批量修改分类弹窗
+ * 批量修改分类弹窗（动态自定义分类 + 支持新增）
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun BatchCategorySheet(
+    categories: List<String>,
+    onAddCategory: (String) -> Unit,
     onSelect: (String?) -> Unit,
     onDismiss: () -> Unit
 ) {
+    var newCategory by remember { mutableStateOf("") }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -378,7 +382,37 @@ private fun BatchCategorySheet(
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
-            listOf<String?>(null, "数码", "未分类", "自定义").forEach { c ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = newCategory,
+                    onValueChange = { newCategory = it },
+                    label = { Text("新增分类（无上限）") },
+                    singleLine = true,
+                    colors = cangshuTextFieldColors(),
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = {
+                    if (newCategory.isNotBlank()) {
+                        onAddCategory(newCategory.trim())
+                        newCategory = ""
+                    }
+                }) {
+                    Icon(Icons.Filled.Add, contentDescription = "新增分类")
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp)
+                    .clickable { onSelect(null) },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "清除分类",
+                    style = MaterialTheme.typography.bodyLarge
+                )
+            }
+            categories.forEach { c ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -387,7 +421,7 @@ private fun BatchCategorySheet(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = c ?: "清除分类",
+                        text = c,
                         style = MaterialTheme.typography.bodyLarge
                     )
                 }

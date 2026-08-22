@@ -6,12 +6,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -24,12 +25,11 @@ import com.cangshu.domain.Asset
 import com.cangshu.domain.AssetStatus
 import com.cangshu.domain.dailyCost
 import com.cangshu.domain.serviceDays
-import com.cangshu.ui.theme.StatusInService
-import com.cangshu.ui.theme.StatusRetired
-import com.cangshu.ui.theme.StatusSold
+import com.cangshu.ui.theme.LocalEmphasis
 
 /**
- * 资产卡片（液态玻璃版，两列网格）：图 + 状态标 + 名称 + 价格 + 服役天数 + 日均消耗
+ * 资产卡片（「有数」风格双列网格）：
+ * 左上缩略图 + 名称 / 价格（绿色高亮）/ 时长分层排版 + 右上角状态小圆点
  */
 @Composable
 fun AssetCard(
@@ -41,31 +41,35 @@ fun AssetCard(
         modifier = modifier
             .fillMaxWidth()
             .clickable { onClick() },
-        cornerRadius = 20.dp,
+        cornerRadius = 24.dp,
         elevation = 1.dp
     ) {
-        Column {
-            // 图片区 + 状态标签
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            // 左上角缩略图 + 右上角状态圆点
             Box {
                 AssetImageView(
                     imagePath = asset.imagePath,
                     imageData = asset.imageData,
                     contentDescription = asset.name,
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1.2f)
-                        .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+                        .size(72.dp)
+                        .clip(RoundedCornerShape(16.dp))
                 )
-                StatusBadge(
+                StatusDot(
                     status = asset.status,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(8.dp)
+                        .padding(4.dp)
                 )
             }
 
-            // 内容区
-            Column(modifier = Modifier.padding(14.dp)) {
+            Spacer(Modifier.width(12.dp))
+
+            // 信息分层：名称 → 价格（绿）→ 时长/日均
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = asset.name.ifBlank { "未命名" },
                     style = MaterialTheme.typography.bodyLarge,
@@ -76,8 +80,8 @@ fun AssetCard(
                 Text(
                     text = formatCurrency(asset.price),
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(top = 4.dp)
+                    color = LocalEmphasis.current,
+                    modifier = Modifier.padding(top = 6.dp)
                 )
                 Row(
                     modifier = Modifier.padding(top = 6.dp),
@@ -92,7 +96,7 @@ fun AssetCard(
                     Text(
                         text = "¥${String.format(java.util.Locale.CHINA, "%.2f", asset.dailyCost)}/天",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary
+                        color = LocalEmphasis.current
                     )
                 }
             }
@@ -101,24 +105,19 @@ fun AssetCard(
 }
 
 /**
- * 状态标签（右上角彩色 chip）
+ * 右上角状态小圆点（自定义状态按顺序取色；兼容旧固定状态）
  */
 @Composable
-fun StatusBadge(status: String, modifier: Modifier = Modifier) {
-    val (label, color) = when (AssetStatus.from(status)) {
-        AssetStatus.IN_SERVICE -> "服役中" to StatusInService
-        AssetStatus.RETIRED -> "已退役" to StatusRetired
-        AssetStatus.SOLD -> "已卖出" to StatusSold
+fun StatusDot(status: String?, modifier: Modifier = Modifier) {
+    val index = when {
+        status?.startsWith("s") == true -> status.removePrefix("s").toIntOrNull() ?: 0
+        else -> AssetStatus.from(status ?: "").ordinal
     }
     Box(
         modifier = modifier
-            .background(color.copy(alpha = 0.92f), RoundedCornerShape(6.dp))
-            .padding(horizontal = 8.dp, vertical = 3.dp)
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = Color.White
-        )
-    }
+            .size(10.dp)
+            .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(5.dp))
+            .padding(1.5.dp)
+            .background(statusColor(index), RoundedCornerShape(5.dp))
+    )
 }

@@ -67,6 +67,14 @@ class ExpenseViewModel(private val repo: BillRepository) : ViewModel() {
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    /** 全量账单（趋势模块使用，不受筛选影响，与藏书表隔离） */
+    val allBills: StateFlow<List<Bill>> =
+        repo.observeAll()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** OCR 快捷记账草稿（识别字段预填充，消费后置空） */
+    val ocrDraft = MutableStateFlow<OcrDraft?>(null)
+
     /** 收支统计 */
     val stats: StateFlow<ExpenseStats> =
         source.map { list ->
@@ -143,6 +151,18 @@ data class ExpenseStats(
     val totalExpense: Double = 0.0,
     val totalIncome: Double = 0.0,
     val net: Double = 0.0
+)
+
+/**
+ * OCR 快捷记账识别结果草稿（用于预填充新增账单表单）
+ */
+data class OcrDraft(
+    val amount: Double? = null,
+    val merchant: String? = null,
+    val location: String? = null,
+    val paymentMethod: String? = null,
+    val dateMs: Long? = null,
+    val snapshotPath: String? = null
 )
 
 /** 账单时间展示格式 */

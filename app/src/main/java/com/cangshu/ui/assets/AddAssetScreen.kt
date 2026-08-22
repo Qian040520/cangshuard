@@ -6,10 +6,12 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -28,6 +30,8 @@ import androidx.compose.ui.unit.dp
 import com.cangshu.domain.*
 import com.cangshu.ui.components.AssetImageView
 import com.cangshu.ui.components.formatCurrency
+import com.cangshu.ui.theme.cangshuFilterChipColors
+import com.cangshu.ui.theme.cangshuTextFieldColors
 import com.cangshu.util.ImageStorage
 import com.cangshu.viewmodel.AssetViewModel
 import java.util.Calendar
@@ -101,7 +105,14 @@ private fun AddAssetForm(
     var isPinned by remember { mutableStateOf(existing?.isPinned ?: false) }
     var excludeFromTotal by remember { mutableStateOf(existing?.excludeFromTotal ?: false) }
     var excludeFromDailyCost by remember { mutableStateOf(existing?.excludeFromDailyCost ?: false) }
-    var isSold by remember { mutableStateOf(existing?.isSold ?: false) }
+    // 自定义状态（兼容旧 raw 值；isSold 由所选状态名推断）
+    var statusId by remember {
+        mutableStateOf(
+            com.cangshu.data.config.AssetConfigStore.legacyStatusId(existing?.status)
+                ?: existing?.status
+                ?: "s0"
+        )
+    }
     var notes by remember { mutableStateOf(existing?.notes ?: "") }
     var mainImagePath by remember { mutableStateOf(existing?.imagePath) }
     var additionalImages: MutableList<String> by remember {
@@ -129,7 +140,8 @@ private fun AddAssetForm(
     }
 
     Scaffold(
-        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        // 不透明背景：覆盖底层 startDestination（tab_assets）残留，避免"藏书"标题透出
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
                 title = { Text(if (existing == null) "新增资产" else "编辑资产") },
@@ -148,21 +160,24 @@ private fun AddAssetForm(
                             priceFieldError = priceError
                             if (nameError || priceError) return@TextButton
 
+                            // 自定义状态：isSold 由状态名是否含"卖/售"推断
+                            val statusNameNow = viewModel.statusName(statusId)
+                            val soldByStatus = statusNameNow.contains("卖") || statusNameNow.contains("售")
+
                             val asset = Asset(
                                 id = existing?.id ?: java.util.UUID.randomUUID().toString(),
                                 name = name.trim(),
                                 category = category,
                                 price = price.toDoubleOrNull() ?: 0.0,
                                 purchaseDate = purchaseDate,
-                                status = if (isSold) AssetStatus.SOLD.raw
-                                else existing?.status ?: AssetStatus.IN_SERVICE.raw,
+                                status = statusId,
                                 costCalcRule = costCalcRule,
                                 targetDailyMode = targetDailyMode,
                                 targetDailyValue = targetDailyValue.toDoubleOrNull() ?: 0.0,
                                 marketPrice = marketPrice.toDoubleOrNull() ?: 0.0,
                                 isAsset = isAsset,
                                 isPinned = isPinned,
-                                isSold = isSold,
+                                isSold = soldByStatus,
                                 excludeFromTotal = excludeFromTotal,
                                 excludeFromDailyCost = excludeFromDailyCost,
                                 imagePath = mainImagePath,
@@ -175,7 +190,8 @@ private fun AddAssetForm(
                             ).copyWithTimestamp()
                             viewModel.upsert(asset)
                             onClose()
-                        }
+                        },
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
                     ) { Text("保存") }
                 }
             )
@@ -230,6 +246,7 @@ private fun AddAssetForm(
                     supportingText = {
                         if (nameFieldError) Text("请填写物品名称")
                     },
+                    colors = cangshuTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -251,6 +268,7 @@ private fun AddAssetForm(
                         if (priceFieldError) Text("请输入有效的非负价格")
                     },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    colors = cangshuTextFieldColors(),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -259,8 +277,29 @@ private fun AddAssetForm(
             item {
                 Text("类型", style = MaterialTheme.typography.titleSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = isAsset, onClick = { isAsset = true }, label = { Text("资产") })
-                    FilterChip(selected = !isAsset, onClick = { isAsset = false }, label = { Text("心愿") })
+                    FilterChip(selected = isAsset, onClick = { isAsset = true }, label = { Text("资产") }, colors = cangshuFilterChipColors())
+                    FilterChip(selected = !isAsset, onClick = { isAsset = false }, label = { Text("心愿") }, colors = cangshuFilterChipColors())
+                }
+            }
+
+            // 4.5 状态（自定义状态，最多 4 项）
+            item {
+                Text("状态", style = MaterialTheme.typography.titleSmall)
+                val customStatuses by viewModel.statuses.collectAsState()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    customStatuses.forEach { s ->
+                        FilterChip(
+                            selected = statusId == s.id || viewModel.statusMatches(statusId, s.id),
+                            onClick = { statusId = s.id },
+                            label = { Text(s.name) },
+                            colors = cangshuFilterChipColors()
+                        )
+                    }
                 }
             }
 
@@ -277,15 +316,23 @@ private fun AddAssetForm(
                 }
             }
 
-            // 6. 类别
+            // 6. 类别（自定义分类，动态，无上限）
             item {
                 Text("类别", style = MaterialTheme.typography.titleSmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf<String?>(null, "数码", "未分类", "自定义").forEach { c ->
+                val customCategories by viewModel.categories.collectAsState()
+                val categories = listOf<String?>(null) + customCategories
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    categories.forEach { c ->
                         FilterChip(
                             selected = category == c,
                             onClick = { category = c },
-                            label = { Text(c ?: "未分类") }
+                            label = { Text(c ?: "未分类") },
+                            colors = cangshuFilterChipColors()
                         )
                     }
                 }
@@ -448,7 +495,6 @@ private fun AddAssetForm(
                     SwitchRow("置顶", isPinned) { isPinned = it }
                     SwitchRow("不计入总资产", excludeFromTotal) { excludeFromTotal = it }
                     SwitchRow("不计入日均", excludeFromDailyCost) { excludeFromDailyCost = it }
-                    SwitchRow("已卖出", isSold) { isSold = it }
                 }
             }
 

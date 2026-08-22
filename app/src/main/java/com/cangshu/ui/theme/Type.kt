@@ -7,42 +7,46 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 /**
- * 藏书 排版（设计规范 2.2）
+ * 「有数」排版层级：
+ * 页面大标题 粗黑大号 / 模块标题 半粗 / 正文 常规 / 辅助 小号浅灰 / 金额 加粗放大
  */
 val Typography = Typography(
-    // 大标题「藏书」：42sp Medium + 12sp 字距
+    // 页面大标题：粗黑、大号、正常字距（参考 #111 粗体）
     displayLarge = TextStyle(
         fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
-        fontSize = 42.sp,
-        letterSpacing = 12.sp
+        fontWeight = FontWeight.Bold,
+        fontSize = 32.sp,
+        letterSpacing = 0.sp
     ),
-    // 正文 14sp
+    // 模块标题：半粗
+    titleLarge = TextStyle(
+        fontFamily = FontFamily.Default,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 20.sp,
+        letterSpacing = 0.sp
+    ),
+    // 正文：常规
     bodyLarge = TextStyle(
         fontFamily = FontFamily.Default,
         fontWeight = FontWeight.Normal,
-        fontSize = 14.sp
+        fontSize = 15.sp
     ),
-    // 辅助文字 12sp
+    // 辅助说明：小号
     bodySmall = TextStyle(
         fontFamily = FontFamily.Default,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp
     ),
-    // 卡片价格 16sp Bold
+    // 金额数字：加粗放大（重点高亮由调用方用主色）
     titleMedium = TextStyle(
         fontFamily = FontFamily.Default,
         fontWeight = FontWeight.Bold,
-        fontSize = 16.sp
+        fontSize = 18.sp
     ),
-    titleLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 20.sp
-    ),
+    // 模块小标题：半粗
     titleSmall = TextStyle(
         fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 14.sp
     )
 )
