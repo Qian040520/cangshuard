@@ -2,11 +2,18 @@ package com.cangshu.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import android.content.Context
+import android.net.Uri
 import com.cangshu.data.repository.BillRepository
 import com.cangshu.domain.Bill
 import com.cangshu.domain.BillFilterMode
 import com.cangshu.domain.BillSortRule
+import com.cangshu.util.ImageStorage
+import com.cangshu.util.OcrHelper
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -14,6 +21,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -75,6 +83,37 @@ class ExpenseViewModel(private val repo: BillRepository) : ViewModel() {
     /** OCR 快捷记账草稿（识别字段预填充，消费后置空） */
     val ocrDraft = MutableStateFlow<OcrDraft?>(null)
 
+    /** 快照识别完成信号（携带保存好的图片路径，UI 订阅后跳转表单） */
+    private val _snapshotProcessed = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val snapshotProcessed: SharedFlow<String> = _snapshotProcessed
+
+    /**
+     * 处理付款截图：落盘 → OCR 识别 → 预填草稿。
+     * 跑在 viewModelScope，识别中退出页面/旋转屏幕也不会丢结果（旧实现用 rememberCoroutineScope，随组合取消）。
+     */
+    fun processSnapshot(context: Context, uri: Uri) {
+        viewModelScope.launch {
+            val path = withContext(Dispatchers.IO) {
+                ImageStorage.saveImage(context, uri, "snap")
+            }
+            val ocr = withContext(Dispatchers.IO) {
+                val bitmap = OcrHelper.decode(context, uri)
+                val result = bitmap?.let { OcrHelper.recognize(it) }
+                bitmap?.recycle()
+                result
+            }
+            ocrDraft.value = OcrDraft(
+                amount = ocr?.amount,
+                merchant = ocr?.merchant,
+                location = ocr?.location,
+                paymentMethod = ocr?.paymentMethod,
+                dateMs = ocr?.dateMs,
+                snapshotPath = path
+            )
+            if (path != null) _snapshotProcessed.tryEmit(path)
+        }
+    }
+
     /** 收支统计 */
     val stats: StateFlow<ExpenseStats> =
         source.map { list ->
@@ -135,16 +174,28 @@ class ExpenseViewModel(private val repo: BillRepository) : ViewModel() {
         currentDate.value = cal
     }
 
-    fun upsert(bill: Bill) = viewModelScope.launch {
-        repo.upsert(bill)
+    /** 写操作错误提示（一次性，UI 消费后清空） */
+    val writeError = MutableStateFlow<String?>(null)
+
+    fun consumeWriteError() {
+        writeError.value = null
     }
+
+    private fun launchWrite(block: suspend () -> Unit) = viewModelScope.launch {
+        try {
+            block()
+        } catch (e: Exception) {
+            android.util.Log.e("ExpenseViewModel", "写操作失败", e)
+            writeError.value = "操作失败，请重试"
+        }
+    }
+
+    fun upsert(bill: Bill) = launchWrite { repo.upsert(bill) }
 
     /** 按 id 加载单个账单（编辑模式用） */
     suspend fun getById(id: String): Bill? = repo.getById(id)
 
-    fun delete(bill: Bill) = viewModelScope.launch {
-        repo.delete(bill)
-    }
+    fun delete(bill: Bill) = launchWrite { repo.delete(bill) }
 }
 
 data class ExpenseStats(

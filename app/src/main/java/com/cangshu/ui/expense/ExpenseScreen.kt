@@ -26,14 +26,8 @@ import com.cangshu.ui.components.GlassBar
 import com.cangshu.ui.components.formatCurrency
 import com.cangshu.ui.theme.LocalEmphasis
 import com.cangshu.ui.theme.cangshuFilterChipColors
-import com.cangshu.util.ImageStorage
-import com.cangshu.util.OcrHelper
 import com.cangshu.viewmodel.ExpenseStats
 import com.cangshu.viewmodel.ExpenseViewModel
-import com.cangshu.viewmodel.OcrDraft
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -57,36 +51,18 @@ fun ExpenseScreen(
 
     var showSortSheet by remember { mutableStateOf(false) }
     var showStatsSheet by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
 
     // 快捷记账：选一张支付截图 → OCR 提取字段 → 预填充记账表单（免屏幕录制授权，稳定可靠）
+    // 识别跑在 viewModelScope，退出页面/旋转屏幕也不丢结果
     val pickSnapshot = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()
     ) { uri ->
-        uri?.let { selected ->
-            val path = ImageStorage.saveImage(context, selected, "snap")
-            if (path != null) {
-                scope.launch {
-                    val bitmap = withContext(Dispatchers.Default) {
-                        OcrHelper.decode(context, selected)
-                    }
-                    val ocr = bitmap?.let { b ->
-                        val r = withContext(Dispatchers.Default) { OcrHelper.recognize(b) }
-                        b.recycle()
-                        r
-                    }
-                    viewModel.ocrDraft.value = OcrDraft(
-                        amount = ocr?.amount,
-                        merchant = ocr?.merchant,
-                        location = ocr?.location,
-                        paymentMethod = ocr?.paymentMethod,
-                        dateMs = ocr?.dateMs,
-                        snapshotPath = path
-                    )
-                    onSnapshotBill(path)
-                }
-            }
-        }
+        uri?.let { viewModel.processSnapshot(context, it) }
+    }
+
+    // 识别完成 → 跳转记账表单
+    LaunchedEffect(Unit) {
+        viewModel.snapshotProcessed.collect { path -> onSnapshotBill(path) }
     }
 
     Scaffold(

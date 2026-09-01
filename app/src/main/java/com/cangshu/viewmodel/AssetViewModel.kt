@@ -179,36 +179,49 @@ class AssetViewModel(
         selectedIds.value = emptySet()
     }
 
-    fun upsert(asset: Asset) = viewModelScope.launch {
-        repo.upsert(asset)
+    /** 写操作错误提示（一次性，UI 消费后清空） */
+    val writeError = MutableStateFlow<String?>(null)
+
+    fun consumeWriteError() {
+        writeError.value = null
     }
+
+    /** 统一写操作兜底：异常不崩溃，记录日志并暴露给 UI 提示 */
+    private fun launchWrite(block: suspend () -> Unit) = viewModelScope.launch {
+        try {
+            block()
+        } catch (e: Exception) {
+            android.util.Log.e("AssetViewModel", "写操作失败", e)
+            writeError.value = "操作失败，请重试"
+        }
+    }
+
+    fun upsert(asset: Asset) = launchWrite { repo.upsert(asset) }
 
     /** 按 id 加载单个资产（编辑模式用），挂起函数供 LaunchedEffect 调用 */
     suspend fun getById(id: String): Asset? = repo.getById(id)
 
-    fun delete(asset: Asset) = viewModelScope.launch {
-        repo.delete(asset)
-    }
+    fun delete(asset: Asset) = launchWrite { repo.delete(asset) }
 
-    fun deleteSelected() = viewModelScope.launch {
+    fun deleteSelected() = launchWrite {
         repo.deleteMany(selectedIds.value.toList())
         exitSelectionMode()
     }
 
     /** 批量转为心愿（藏书→心愿） */
-    fun moveSelectedToWishlist() = viewModelScope.launch {
+    fun moveSelectedToWishlist() = launchWrite {
         repo.updateIsAsset(selectedIds.value.toList(), false)
         exitSelectionMode()
     }
 
     /** 批量修改分类 */
-    fun setCategoryForSelected(category: String?) = viewModelScope.launch {
+    fun setCategoryForSelected(category: String?) = launchWrite {
         repo.updateCategory(selectedIds.value.toList(), category)
         exitSelectionMode()
     }
 
     /** 批量添加标签 */
-    fun addTagForSelected(tag: String) = viewModelScope.launch {
+    fun addTagForSelected(tag: String) = launchWrite {
         repo.addTags(selectedIds.value.toList(), tag)
         exitSelectionMode()
     }

@@ -59,6 +59,7 @@ import com.cangshu.viewmodel.AssetViewModelFactory
 import com.cangshu.viewmodel.ExpenseViewModel
 import com.cangshu.viewmodel.ExpenseViewModelFactory
 import com.cangshu.viewmodel.OcrDraft
+import kotlinx.coroutines.flow.combine
 
 /** 底部导航目的地（5 Tab：记账（首页）→ 藏书 → 心愿 → 趋势 → 设置） */
 private data class TabDestination(
@@ -97,6 +98,19 @@ fun MainScaffold() {
     )
 
     val navController = rememberNavController()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    // ---- 写操作错误提示：统一 Snackbar（两个 ViewModel 的 writeError 合并监听）----
+    LaunchedEffect(assetViewModel, expenseViewModel) {
+        combine(assetViewModel.writeError, expenseViewModel.writeError) { a, b -> a ?: b }
+            .collect { msg ->
+                if (msg != null) {
+                    snackbarHostState.showSnackbar(msg)
+                    assetViewModel.consumeWriteError()
+                    expenseViewModel.consumeWriteError()
+                }
+            }
+    }
 
     // ---- 快捷记账：消费无障碍读取结果（冷启动直接取一次 + 后续磁贴触发经 Coordinator 订阅）----
     LaunchedEffect(Unit) {
@@ -130,6 +144,7 @@ fun MainScaffold() {
     GradientBackground {
     Scaffold(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             if (currentRoute?.startsWith("tab_") == true) {
                 Box(
