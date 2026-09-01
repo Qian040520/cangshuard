@@ -373,11 +373,12 @@ const STAGE_SUB = {
   M4:"仓库与构建卫生"
 };
 
-const KEY = "cangshu-checklist-v5";
-// 已修复并构建验证：
-// M1 全部(0-4) + M2 数据层迁移(5 Migration/6 去BLOB/8 JSON拆表) 与架构(7/9/10/11/12/13/15/16)
-// 未完成 M2：14 无障碍合规（需渠道政策确认）
-const SEED = { 0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true, 11: true, 12: true, 13: true, 15: true, 16: true };
+const KEY = "cangshu-checklist-v8";
+// 已修复并构建/测试验证：
+// M1 全部(0-4) + M2(5/6/7/8/9/10/11/12/13/15/16，仅剩 14 无障碍合规待渠道政策)
+// M3(17/18/22/24) + M4(25 死代码 / 29 R8 / 30 签名 / 32 依赖清理)
+// 未完成：19/20/21(需设备)、23(需账号)、26 文案、27 大文件移出、31 CI
+const SEED = { 0: true, 1: true, 2: true, 3: true, 4: true, 5: true, 6: true, 7: true, 8: true, 9: true, 10: true, 11: true, 12: true, 13: true, 15: true, 16: true, 17: true, 18: true, 22: true, 24: true, 25: true, 29: true, 30: true, 32: true };
 let state = { ...SEED };
 try { state = { ...SEED, ...(JSON.parse(localStorage.getItem(KEY)) || {}) }; } catch(e){ state = { ...SEED }; }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){} };

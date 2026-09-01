@@ -10,3 +10,7 @@
 #-keepclassmembers class fqcn.of.javascript.interface.for.webview {
 #   public *;
 #}
+
+# Gson 序列化：保留字段名（R8 混淆会改字段名导致 JSON 键漂移、备份/配置反序列化失败）
+-keep class com.cangshu.domain.** { *; }
+-keep class com.cangshu.util.BackupPayload { *; }

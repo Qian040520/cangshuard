@@ -19,3 +19,13 @@ local.properties
 .idea/
 *.hprof
 .workbuddy/
+
+# 仓库卫生：与 Android 项目无关的产物 / 个人文件（不进版本控制）
+*.dmg
+*.zip
+.trae-html-share-packages/
+cangshuard-analysis/
+cangshuard-landing/
+ppt/
+ui-redesign-apple/
+优化版简历-钱正奇/

@@ -32,20 +32,21 @@ android {
     signingConfigs {
         create("release") {
             val storeFilePath = localProperties.getProperty("RELEASE_STORE_FILE")
-            if (!storeFilePath.isNullOrBlank()) {
-                storeFile = file(storeFilePath)
-                storePassword = localProperties.getProperty("RELEASE_STORE_PASSWORD")
-                keyAlias = localProperties.getProperty("RELEASE_KEY_ALIAS")
-                keyPassword = localProperties.getProperty("RELEASE_KEY_PASSWORD")
-            }
+            // 缺失时指向不存在的占位文件：release 签名任务会显式失败，
+            // 避免静默产出「装不上/渠道拒收」的未签名包。debug 不涉及此配置，不受影响。
+            storeFile = file(storeFilePath ?: "missing-release-keystore.jks")
+            storePassword = localProperties.getProperty("RELEASE_STORE_PASSWORD") ?: ""
+            keyAlias = localProperties.getProperty("RELEASE_KEY_ALIAS") ?: ""
+            keyPassword = localProperties.getProperty("RELEASE_KEY_PASSWORD") ?: ""
         }
     }
 
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName("release")
+            // 开启代码压缩 + 资源缩减 + 混淆（R8），Gson 相关 keep 规则见 src/main/keepRules/rules.keep
             optimization {
-                enable = false
+                enable = true
             }
         }
     }

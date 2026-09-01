@@ -5,8 +5,6 @@ import com.cangshu.data.local.CangshuDatabase
 import com.cangshu.data.repository.AssetRepository
 import com.cangshu.data.repository.BillRepository
 import com.cangshu.data.repository.ImageFileCleaner
-import com.cangshu.data.sync.LocalOnlySyncRepository
-import com.cangshu.data.sync.SyncRepository
 import com.cangshu.util.ImageStorage
 import java.io.File
 
@@ -28,7 +26,6 @@ class CangshuApp : Application() {
     val billRepository: BillRepository by lazy {
         BillRepository(database.billDao(), imageCleaner)
     }
-    val syncRepository: SyncRepository by lazy { LocalOnlySyncRepository() }
 
     /** 估算本地存储占用（数据库 + 图片目录） */
     fun storageUsage(): String {

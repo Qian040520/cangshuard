@@ -28,14 +28,7 @@ object DataBackup {
 
     private const val DATA_FILE = "data.json"
     private const val IMAGE_PREFIX = "images/"
-    private const val BACKUP_VERSION = 1
-
-    private data class Payload(
-        val version: Int = BACKUP_VERSION,
-        val exportedAt: Long = 0L,
-        val assets: List<Asset> = emptyList(),
-        val bills: List<Bill> = emptyList()
-    )
+    internal const val BACKUP_VERSION = 1
 
     /** 导出全量数据与图片，返回导出条数（藏书 + 心愿 + 账单） */
     suspend fun export(
@@ -49,7 +42,7 @@ object DataBackup {
             val assets = assetRepository.getAllOnce(true) + assetRepository.getAllOnce(false)
             val bills = billRepository.getAllOnce()
             val json = Gson().toJson(
-                Payload(BACKUP_VERSION, System.currentTimeMillis(), assets, bills)
+                BackupPayload(BACKUP_VERSION, System.currentTimeMillis(), assets, bills)
             )
 
             // 收集数据库引用的图片文件（去重）
@@ -112,7 +105,7 @@ object DataBackup {
             } ?: error("无法读取所选文件")
 
             val text = json ?: error("文件中没有 data.json，不是有效的藏书备份")
-            val payload = Gson().fromJson(text, Payload::class.java)
+            val payload = Gson().fromJson(text, BackupPayload::class.java)
                 ?: error("备份文件格式无法解析")
             require(payload.version <= BACKUP_VERSION) {
                 "备份版本（${payload.version}）高于当前 App，请先升级"
@@ -124,3 +117,11 @@ object DataBackup {
         }
     }
 }
+
+/** 备份数据载荷（顶层 internal，便于 R8 混淆时保留字段名） */
+internal data class BackupPayload(
+    val version: Int = DataBackup.BACKUP_VERSION,
+    val exportedAt: Long = 0L,
+    val assets: List<Asset> = emptyList(),
+    val bills: List<Bill> = emptyList()
+)
