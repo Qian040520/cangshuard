@@ -7,11 +7,19 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.FavoriteBorder
@@ -19,6 +27,7 @@ import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -40,6 +49,7 @@ import com.cangshu.domain.Bill
 import com.cangshu.ui.assets.AddAssetScreen
 import com.cangshu.ui.assets.AssetDetailSheet
 import com.cangshu.ui.assets.AssetsScreen
+import com.cangshu.ui.ai.AiAssistantScreen
 import com.cangshu.ui.components.GlassBar
 import com.cangshu.ui.expense.AddExpenseScreen
 import com.cangshu.ui.expense.BillDetailSheet
@@ -54,6 +64,8 @@ import com.cangshu.ui.theme.ThemeState
 import com.cangshu.ui.trends.TrendsScreen
 import com.cangshu.ui.wishlist.WishlistScreen
 import com.cangshu.util.LocationLookup
+import com.cangshu.viewmodel.AiAssistantViewModel
+import com.cangshu.viewmodel.AiAssistantViewModelFactory
 import com.cangshu.viewmodel.AssetViewModel
 import com.cangshu.viewmodel.AssetViewModelFactory
 import com.cangshu.viewmodel.ExpenseViewModel
@@ -61,7 +73,7 @@ import com.cangshu.viewmodel.ExpenseViewModelFactory
 import com.cangshu.viewmodel.OcrDraft
 import kotlinx.coroutines.flow.combine
 
-/** 底部导航目的地（5 Tab：记账（首页）→ 藏书 → 心愿 → 趋势 → 设置） */
+/** 底部导航目的地（6 Tab：记账（首页）→ 藏书 → 心愿 → AI 助手 → 趋势 → 设置） */
 private data class TabDestination(
     val route: String,
     val label: String,
@@ -72,6 +84,7 @@ private val tabs = listOf(
     TabDestination("tab_expense", "记账", Icons.Outlined.ReceiptLong),
     TabDestination("tab_assets", "藏书", Icons.Outlined.Book),
     TabDestination("tab_wishlist", "心愿", Icons.Outlined.FavoriteBorder),
+    TabDestination("tab_ai", "AI", Icons.Outlined.AutoAwesome),
     TabDestination("tab_trends", "趋势", Icons.Outlined.BarChart),
     TabDestination("tab_settings", "设置", Icons.Outlined.Settings)
 )
@@ -141,6 +154,21 @@ fun MainScaffold() {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
+    // 底部 Tab 点击：切换藏书 / 心愿数据源视角后导航
+    val onTabClick: (TabDestination) -> Unit = { tab ->
+        when (tab.route) {
+            "tab_assets" -> assetViewModel.isAsset.value = true
+            "tab_wishlist" -> assetViewModel.isAsset.value = false
+        }
+        navController.navigate(tab.route) {
+            popUpTo(navController.graph.findStartDestination().id) {
+                saveState = true
+            }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+
     GradientBackground {
     Scaffold(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
@@ -156,38 +184,18 @@ fun MainScaffold() {
                         modifier = Modifier.fillMaxWidth(),
                         cornerRadius = 28.dp
                     ) {
-                        NavigationBar(
-                            containerColor = androidx.compose.ui.graphics.Color.Transparent,
-                            tonalElevation = 0.dp
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(64.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             tabs.forEach { tab ->
-                                NavigationBarItem(
+                                BottomTabItem(
+                                    tab = tab,
                                     selected = currentRoute == tab.route,
-                                    onClick = {
-                                        // 藏书 / 心愿共用 assets 表，靠 isAsset 视角区分数据源
-                                        when (tab.route) {
-                                            "tab_assets" -> assetViewModel.isAsset.value = true
-                                            "tab_wishlist" -> assetViewModel.isAsset.value = false
-                                        }
-                                        navController.navigate(tab.route) {
-                                            popUpTo(navController.graph.findStartDestination().id) {
-                                                saveState = true
-                                            }
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
-                                    },
-                                    icon = {
-                                        Icon(tab.icon, contentDescription = tab.label)
-                                    },
-                                    label = { Text(tab.label) },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                                        selectedTextColor = MaterialTheme.colorScheme.primary,
-                                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                        unselectedIconColor = MaterialTheme.colorScheme.onSurface,
-                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                    onClick = { onTabClick(tab) },
+                                    modifier = Modifier.weight(1f)
                                 )
                             }
                         }
@@ -261,6 +269,17 @@ fun MainScaffold() {
                     viewModel = assetViewModel,
                     expenseViewModel = expenseViewModel
                 )
+            }
+            // AI 助手
+            composable("tab_ai") {
+                val aiViewModel: AiAssistantViewModel = viewModel(
+                    factory = AiAssistantViewModelFactory(
+                        app.assetRepository,
+                        app.billRepository,
+                        app.aiConfigStore
+                    )
+                )
+                AiAssistantScreen(viewModel = aiViewModel)
             }
             // 设置（底部 Tab 入口）
             composable("tab_settings") {
@@ -371,4 +390,35 @@ fun MainScaffold() {
         )
     }
     } // GradientBackground
+}
+
+/** 底部 Tab 单项（图标 + 文字，选中态用强调色） */
+@Composable
+private fun BottomTabItem(
+    tab: TabDestination,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxHeight()
+            .clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            tab.icon,
+            contentDescription = tab.label,
+            tint = if (selected) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            tab.label,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (selected) MaterialTheme.colorScheme.primary
+            else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
 }

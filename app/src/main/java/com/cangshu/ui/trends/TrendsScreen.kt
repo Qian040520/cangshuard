@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -49,7 +51,8 @@ private enum class TrendMode(val label: String) {
 @Composable
 fun TrendsScreen(
     viewModel: AssetViewModel,
-    expenseViewModel: ExpenseViewModel
+    expenseViewModel: ExpenseViewModel,
+    onBack: (() -> Unit)? = null
 ) {
     var mode by remember { mutableStateOf(TrendMode.ASSETS) }
     var modeDropdownOpen by remember { mutableStateOf(false) }
@@ -63,6 +66,16 @@ fun TrendsScreen(
                         style = MaterialTheme.typography.displayLarge,
                         color = MaterialTheme.colorScheme.primary
                     )
+                },
+                navigationIcon = {
+                    if (onBack != null) {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                Icons.AutoMirrored.Outlined.ArrowBack,
+                                contentDescription = "返回"
+                            )
+                        }
+                    }
                 },
                 actions = {
                     Row(
