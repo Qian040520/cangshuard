@@ -52,7 +52,6 @@ fun AssetCard(
             Box {
                 AssetImageView(
                     imagePath = asset.imagePath,
-                    imageData = asset.imageData,
                     contentDescription = asset.name,
                     modifier = Modifier
                         .size(72.dp)

@@ -217,7 +217,6 @@ private fun AddExpenseForm(
                 ) {
                     AssetImageView(
                         imagePath = backgroundPath,
-                        imageData = existing?.backgroundImageData,
                         contentDescription = "背景图",
                         modifier = Modifier.fillMaxSize()
                     )

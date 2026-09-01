@@ -43,7 +43,6 @@ fun AssetDetailSheet(
             // 头部图片
             AssetImageView(
                 imagePath = asset.imagePath,
-                imageData = asset.imageData,
                 contentDescription = asset.name,
                 modifier = Modifier
                     .fillMaxWidth()

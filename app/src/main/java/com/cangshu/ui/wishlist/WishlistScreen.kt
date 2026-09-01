@@ -189,7 +189,6 @@ private fun WishCard(wish: Asset, onClick: () -> Unit) {
         Column {
             AssetImageView(
                 imagePath = wish.imagePath,
-                imageData = wish.imageData,
                 contentDescription = wish.name,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -240,7 +239,6 @@ private fun WishDetailSheet(
         ) {
             AssetImageView(
                 imagePath = wish.imagePath,
-                imageData = wish.imageData,
                 contentDescription = wish.name,
                 modifier = Modifier
                     .fillMaxWidth()

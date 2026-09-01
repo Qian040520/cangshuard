@@ -5,11 +5,12 @@ import androidx.room.Entity
 import androidx.room.PrimaryKey
 import androidx.room.TypeConverters
 import com.cangshu.domain.Asset
-import com.cangshu.domain.CustomField
-import com.cangshu.domain.RevenueRecord
 
 /**
  * 资产 / 心愿共用表（对齐 CoreData AssetEntity）
+ *
+ * v2 变更：去掉 imageData（BLOB）与 tags / revenueRecords / customFields（JSON 列），
+ * 分别迁移为文件路径与三张子表（asset_tags / revenue_records / custom_fields）。
  */
 @Entity(tableName = "assets")
 @TypeConverters(Converters::class)
@@ -29,17 +30,14 @@ data class AssetEntity(
     val isSold: Boolean,
     val excludeFromTotal: Boolean,
     val excludeFromDailyCost: Boolean,
-    @ColumnInfo(typeAffinity = ColumnInfo.BLOB) val imageData: ByteArray?,
     val imagePath: String?,
     val notes: String?,
-    val tags: List<String>,
-    val revenueRecords: List<RevenueRecord>,
-    val customFields: List<CustomField>,
     val additionalImages: List<String>,
     val createdAt: Long,
     val updatedAt: Long
 )
 
+/** 标量字段 → domain；tags / revenueRecords / customFields 由关系查询（AssetWithRelations）填充 */
 fun AssetEntity.toDomain(): Asset = Asset(
     id = id,
     name = name,
@@ -56,17 +54,17 @@ fun AssetEntity.toDomain(): Asset = Asset(
     isSold = isSold,
     excludeFromTotal = excludeFromTotal,
     excludeFromDailyCost = excludeFromDailyCost,
-    imageData = imageData,
     imagePath = imagePath,
     notes = notes,
-    tags = tags,
-    revenueRecords = revenueRecords,
-    customFields = customFields,
+    tags = emptyList(),
+    revenueRecords = emptyList(),
+    customFields = emptyList(),
     additionalImages = additionalImages,
     createdAt = createdAt,
     updatedAt = updatedAt
 )
 
+/** 标量字段 → entity；tags / revenueRecords / customFields 需拆成子表（见 AssetRepository） */
 fun Asset.toEntity(): AssetEntity = AssetEntity(
     id = id,
     name = name,
@@ -83,12 +81,8 @@ fun Asset.toEntity(): AssetEntity = AssetEntity(
     isSold = isSold,
     excludeFromTotal = excludeFromTotal,
     excludeFromDailyCost = excludeFromDailyCost,
-    imageData = imageData,
     imagePath = imagePath,
     notes = notes,
-    tags = tags,
-    revenueRecords = revenueRecords,
-    customFields = customFields,
     additionalImages = additionalImages,
     createdAt = createdAt,
     updatedAt = updatedAt

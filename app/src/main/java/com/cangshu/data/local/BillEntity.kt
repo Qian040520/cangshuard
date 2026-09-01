@@ -1,6 +1,5 @@
 package com.cangshu.data.local
 
-import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import androidx.room.TypeConverters
@@ -8,6 +7,8 @@ import com.cangshu.domain.Bill
 
 /**
  * 记账表（对齐 CoreData BillEntity）
+ *
+ * v2 变更：去掉 backgroundImageData（BLOB），图片统一走 backgroundImagePath 文件。
  */
 @Entity(tableName = "bills")
 @TypeConverters(Converters::class)
@@ -23,7 +24,6 @@ data class BillEntity(
     val location: String?,
     val paymentMethod: String,
     val note: String?,
-    @ColumnInfo(typeAffinity = ColumnInfo.BLOB) val backgroundImageData: ByteArray?,
     val backgroundImagePath: String?,
     val createdAt: Long,
     val updatedAt: Long
@@ -41,7 +41,6 @@ fun BillEntity.toDomain(): Bill = Bill(
     location = location,
     paymentMethod = paymentMethod,
     note = note,
-    backgroundImageData = backgroundImageData,
     backgroundImagePath = backgroundImagePath,
     createdAt = createdAt,
     updatedAt = updatedAt
@@ -59,7 +58,6 @@ fun Bill.toEntity(): BillEntity = BillEntity(
     location = location,
     paymentMethod = paymentMethod,
     note = note,
-    backgroundImageData = backgroundImageData,
     backgroundImagePath = backgroundImagePath,
     createdAt = createdAt,
     updatedAt = updatedAt

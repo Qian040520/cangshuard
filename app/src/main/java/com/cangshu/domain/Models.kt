@@ -41,8 +41,7 @@ data class Asset(
     val isSold: Boolean = false,
     val excludeFromTotal: Boolean = false,
     val excludeFromDailyCost: Boolean = false,
-    val imageData: ByteArray? = null,
-    val imagePath: String? = null,   // 主图文件路径（App 私有目录），优先级高于 imageData
+    val imagePath: String? = null,   // 主图文件路径（App 私有目录）
     val notes: String? = null,
     val tags: List<String> = emptyList(),
     val revenueRecords: List<RevenueRecord> = emptyList(),
@@ -75,7 +74,6 @@ data class Bill(
     val location: String? = null,
     val paymentMethod: String = PaymentMethod.WECHAT.label,
     val note: String? = null,
-    val backgroundImageData: ByteArray? = null,
     val backgroundImagePath: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()

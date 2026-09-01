@@ -10,8 +10,14 @@ import androidx.room.TypeConverters
  * 本地数据库（对齐 CoreData 主上下文）
  */
 @Database(
-    entities = [AssetEntity::class, BillEntity::class],
-    version = 1,
+    entities = [
+        AssetEntity::class,
+        BillEntity::class,
+        AssetTagEntity::class,
+        RevenueRecordEntity::class,
+        CustomFieldEntity::class
+    ],
+    version = 2,
     // 导出 schema 到 app/schemas/（KSP room.schemaLocation 配置），
     // 作为后续 Room Migration 的基线快照，必须提交进 Git
     exportSchema = true
@@ -32,7 +38,9 @@ abstract class CangshuDatabase : RoomDatabase() {
                     context.applicationContext,
                     CangshuDatabase::class.java,
                     "cangshu.db"
-                ).build().also { INSTANCE = it }
+                )
+                    .addMigrations(Migration1To2(context.applicationContext))
+                    .build().also { INSTANCE = it }
             }
     }
 }

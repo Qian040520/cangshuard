@@ -37,10 +37,9 @@ fun BillCard(
         modifier = modifier.fillMaxWidth()
     ) {
         Column {
-            if (bill.backgroundImagePath != null || bill.backgroundImageData != null) {
+            if (bill.backgroundImagePath != null) {
                 AssetImageView(
                     imagePath = bill.backgroundImagePath,
-                    imageData = bill.backgroundImageData,
                     contentDescription = bill.merchant ?: "账单",
                     modifier = Modifier
                         .fillMaxWidth()

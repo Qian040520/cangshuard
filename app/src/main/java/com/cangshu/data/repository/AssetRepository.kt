@@ -1,6 +1,7 @@
 package com.cangshu.data.repository
 
 import com.cangshu.data.local.AssetDao
+import com.cangshu.data.local.AssetTagEntity
 import com.cangshu.data.local.toDomain
 import com.cangshu.data.local.toEntity
 import com.cangshu.domain.Asset
@@ -32,23 +33,28 @@ class AssetRepository(
     fun observeAssets(isAsset: Boolean): Flow<List<Asset>> =
         dao.observeAssets(isAsset).map { list -> list.map { it.toDomain() } }
 
-    fun observeByStatus(isAsset: Boolean, status: String): Flow<List<Asset>> =
-        dao.observeByStatus(isAsset, status).map { list -> list.map { it.toDomain() } }
-
     suspend fun getAllOnce(isAsset: Boolean): List<Asset> =
         dao.getAllOnce(isAsset).map { it.toDomain() }
 
     suspend fun getById(id: String): Asset? = dao.getById(id)?.toDomain()
 
-    suspend fun upsert(asset: Asset) = dao.upsert(asset.toEntity())
+    /** 写：标量字段 + 三个子表（同事务，见 AssetDao.upsertWithRelations） */
+    suspend fun upsert(asset: Asset) {
+        dao.upsertWithRelations(
+            asset = asset.toEntity(),
+            tags = asset.tags.map { AssetTagEntity(asset.id, it) },
+            revenue = asset.revenueRecords.map { it.toEntity(asset.id) },
+            custom = asset.customFields.map { it.toEntity(asset.id) }
+        )
+    }
 
-    /** 删除单条：先删库再清理引用的图片文件 */
+    /** 删除单条：先删库（子表级联）再清理引用的图片文件 */
     suspend fun delete(asset: Asset) {
         dao.delete(asset.toEntity())
         cleaner.deleteAll(asset.imagePaths)
     }
 
-    /** 批量删除：先读出实体取图片路径，再删库、清文件 */
+    /** 批量删除：先读出实体取图片路径，再删库（子表级联）、清文件 */
     suspend fun deleteMany(ids: List<String>) {
         if (ids.isEmpty()) return
         val paths = dao.getByIds(ids).flatMap { it.toDomain().imagePaths }
@@ -68,14 +74,10 @@ class AssetRepository(
     suspend fun updateStatus(ids: List<String>, status: String, isSold: Boolean) =
         dao.updateStatus(ids, status, isSold)
 
-    /** 批量添加标签（读-改-写，去重） */
+    /** 批量添加标签（asset_tags 主键去重，IGNORE 跳过已存在） */
     suspend fun addTags(ids: List<String>, newTag: String) {
-        if (newTag.isBlank()) return
-        ids.forEach { id ->
-            val entity = dao.getById(id) ?: return@forEach
-            if (!entity.tags.contains(newTag)) {
-                dao.upsert(entity.copy(tags = entity.tags + newTag))
-            }
-        }
+        val tag = newTag.trim()
+        if (tag.isEmpty()) return
+        dao.insertTags(ids.map { AssetTagEntity(it, tag) })
     }
 }

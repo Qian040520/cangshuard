@@ -32,10 +32,9 @@ fun BillDetailSheet(
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 32.dp)
         ) {
-            if (bill.backgroundImagePath != null || bill.backgroundImageData != null) {
+            if (bill.backgroundImagePath != null) {
                 AssetImageView(
                     imagePath = bill.backgroundImagePath,
-                    imageData = bill.backgroundImageData,
                     contentDescription = "账单图",
                     modifier = Modifier
                         .fillMaxWidth()

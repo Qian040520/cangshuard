@@ -220,7 +220,6 @@ private fun AddAssetForm(
                 ) {
                     AssetImageView(
                         imagePath = mainImagePath,
-                        imageData = existing?.imageData,
                         contentDescription = "主图",
                         modifier = Modifier
                             .fillMaxSize()
@@ -545,7 +544,6 @@ private fun AddAssetForm(
                             Box {
                                 AssetImageView(
                                     imagePath = path,
-                                    imageData = null,
                                     contentDescription = "附加图 ${index + 1}",
                                     modifier = Modifier
                                         .size(72.dp)
