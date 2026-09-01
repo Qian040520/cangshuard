@@ -44,6 +44,7 @@ import java.util.Calendar
 fun AddAssetScreen(
     viewModel: AssetViewModel,
     assetId: String?,
+    defaultIsAsset: Boolean = true,
     onClose: () -> Unit
 ) {
     // 编辑模式：按 id 异步加载；新增模式 assetId = null
@@ -66,6 +67,7 @@ fun AddAssetScreen(
         AddAssetForm(
             viewModel = viewModel,
             existing = existing,
+            defaultIsAsset = defaultIsAsset,
             onClose = onClose
         )
     }
@@ -76,6 +78,7 @@ fun AddAssetScreen(
 private fun AddAssetForm(
     viewModel: AssetViewModel,
     existing: Asset?,
+    defaultIsAsset: Boolean,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
@@ -83,24 +86,23 @@ private fun AddAssetForm(
     // ---- 表单状态 ----
     var name by remember { mutableStateOf(existing?.name ?: "") }
     var price by remember { mutableStateOf(existing?.price?.toString() ?: "") }
-    var isAsset by remember { mutableStateOf(existing?.isAsset ?: true) }
+    var isAsset by remember { mutableStateOf(existing?.isAsset ?: defaultIsAsset) }
     var purchaseDate by remember { mutableStateOf(existing?.purchaseDate) }
     var category by remember { mutableStateOf(existing?.category) }
-    var tags: MutableList<String> by remember {
-        mutableStateOf(existing?.tags?.toMutableList() ?: mutableListOf())
+    // Snapshot 状态列表：原地增删也能触发重组（修复「添加后界面不刷新」）
+    val tags = remember {
+        mutableStateListOf<String>().apply { existing?.tags?.let(::addAll) }
     }
     var tagInput by remember { mutableStateOf("") }
     var costCalcRule by remember { mutableStateOf(existing?.costCalcRule ?: CostCalcRule.PER_DAY.raw) }
     var targetDailyMode by remember { mutableStateOf(existing?.targetDailyMode ?: TargetDailyMode.NOT_SET.raw) }
     var targetDailyValue by remember { mutableStateOf(existing?.targetDailyValue?.toString() ?: "") }
-    val initialRevenue = remember { (existing?.revenueRecords ?: emptyList()).toMutableList() }
-    var revenueRecords: MutableList<RevenueRecord> by remember {
-        mutableStateOf(initialRevenue)
+    val revenueRecords = remember {
+        mutableStateListOf<RevenueRecord>().apply { existing?.revenueRecords?.let(::addAll) }
     }
     var marketPrice by remember { mutableStateOf(existing?.marketPrice?.toString() ?: "") }
-    val initialCustom = remember { (existing?.customFields ?: emptyList()).toMutableList() }
-    var customFields: MutableList<CustomField> by remember {
-        mutableStateOf(initialCustom)
+    val customFields = remember {
+        mutableStateListOf<CustomField>().apply { existing?.customFields?.let(::addAll) }
     }
     var isPinned by remember { mutableStateOf(existing?.isPinned ?: false) }
     var excludeFromTotal by remember { mutableStateOf(existing?.excludeFromTotal ?: false) }
@@ -115,8 +117,8 @@ private fun AddAssetForm(
     }
     var notes by remember { mutableStateOf(existing?.notes ?: "") }
     var mainImagePath by remember { mutableStateOf(existing?.imagePath) }
-    var additionalImages: MutableList<String> by remember {
-        mutableStateOf(existing?.additionalImages?.toMutableList() ?: mutableListOf())
+    val additionalImages = remember {
+        mutableStateListOf<String>().apply { existing?.additionalImages?.let(::addAll) }
     }
 
     var showDatePicker by remember { mutableStateOf(false) }
@@ -144,7 +146,13 @@ private fun AddAssetForm(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text(if (existing == null) "新增资产" else "编辑资产") },
+                title = {
+                    Text(
+                        if (existing != null) "编辑资产"
+                        else if (defaultIsAsset) "新增资产"
+                        else "新增心愿"
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onClose) {
                         Icon(Icons.Default.Close, contentDescription = "关闭")
@@ -182,10 +190,10 @@ private fun AddAssetForm(
                                 excludeFromDailyCost = excludeFromDailyCost,
                                 imagePath = mainImagePath,
                                 notes = notes,
-                                tags = tags,
-                                revenueRecords = revenueRecords,
-                                customFields = customFields,
-                                additionalImages = additionalImages,
+                                tags = tags.toList(),
+                                revenueRecords = revenueRecords.toList(),
+                                customFields = customFields.toList(),
+                                additionalImages = additionalImages.toList(),
                                 createdAt = existing?.createdAt ?: System.currentTimeMillis()
                             ).copyWithTimestamp()
                             viewModel.upsert(asset)

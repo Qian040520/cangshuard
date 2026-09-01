@@ -12,7 +12,9 @@ import androidx.room.TypeConverters
 @Database(
     entities = [AssetEntity::class, BillEntity::class],
     version = 1,
-    exportSchema = false
+    // 导出 schema 到 app/schemas/（KSP room.schemaLocation 配置），
+    // 作为后续 Room Migration 的基线快照，必须提交进 Git
+    exportSchema = true
 )
 @TypeConverters(Converters::class)
 abstract class CangshuDatabase : RoomDatabase() {

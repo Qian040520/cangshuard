@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>藏书 App 改造清单 · 钱总</title>
+<style>
+  :root{
+    --bg:#16171a; --surface:#1e2024; --surface2:#24272d; --border:#2e3138;
+    --text:#e8e9ea; --text2:#9aa0a6; --text3:#6b7076;
+    --p0:#f09595; --p0bg:#3a1515;
+    --p1:#ef9f27; --p1bg:#3a2a10;
+    --p2:#85b7eb; --p2bg:#12263a;
+    --done:#5dcaa5;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    font-size:14px; line-height:1.6; padding:28px 24px 60px;
+  }
+  .wrap{max-width:1180px;margin:0 auto}
+
+  header{margin-bottom:22px}
+  h1{font-size:20px;font-weight:500;margin-bottom:6px}
+  .sub{color:var(--text2);font-size:13px}
+  .sub b{color:var(--text);font-weight:500}
+
+  .progress-box{
+    background:var(--surface);border:1px solid var(--border);border-radius:10px;
+    padding:16px 18px;margin:18px 0 20px;
+  }
+  .bar{height:8px;background:#2b2e34;border-radius:4px;overflow:hidden;margin:10px 0 12px}
+  .bar > i{display:block;height:100%;background:var(--done);width:0;transition:width .3s}
+  .stats{display:flex;gap:22px;flex-wrap:wrap;font-size:13px;color:var(--text2)}
+  .stats b{color:var(--text);font-weight:500}
+
+  .filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+  .grp{display:flex;gap:6px;align-items:center;margin-right:6px}
+  .grp > span{color:var(--text3);font-size:12px;margin-right:2px}
+  .chip{
+    background:var(--surface);border:1px solid var(--border);color:var(--text2);
+    padding:5px 12px;border-radius:14px;font-size:12px;cursor:pointer;
+    font-family:inherit;transition:.15s;
+  }
+  .chip:hover{border-color:#454a52;color:var(--text)}
+  .chip.on{background:var(--text);color:#16171a;border-color:var(--text)}
+  input[type=search]{
+    background:var(--surface);border:1px solid var(--border);color:var(--text);
+    padding:6px 12px;border-radius:14px;font-size:12px;font-family:inherit;
+    width:200px;outline:none;margin-left:auto;
+  }
+  input[type=search]:focus{border-color:#454a52}
+
+  table{width:100%;border-collapse:collapse;background:var(--surface);
+    border:1px solid var(--border);border-radius:10px;overflow:hidden}
+  th{
+    text-align:left;font-size:12px;font-weight:500;color:var(--text3);
+    padding:11px 12px;border-bottom:1px solid var(--border);background:var(--surface2);
+    white-space:nowrap;
+  }
+  td{padding:11px 12px;border-bottom:1px solid #26292f;vertical-align:top;font-size:13px}
+  tr.row{cursor:pointer;transition:background .12s}
+  tr.row:hover{background:var(--surface2)}
+  tr.row.done td{opacity:.42}
+  tbody tr:last-child td{border-bottom:none}
+
+  .idx{color:var(--text3);font-variant-numeric:tabular-nums;width:38px}
+  .cb{
+    width:17px;height:17px;border:1.5px solid #4a4f57;border-radius:4px;
+    cursor:pointer;display:flex;align-items:center;justify-content:center;
+    flex:0 0 auto;background:transparent;transition:.15s;
+  }
+  .cb:hover{border-color:var(--text2)}
+  .cb.on{background:var(--done);border-color:var(--done)}
+  .cb.on::after{content:"";width:4px;height:8px;border:solid #16171a;
+    border-width:0 2px 2px 0;transform:rotate(45deg) translate(-1px,-1px)}
+
+  .sev{
+    display:inline-block;padding:2px 9px;border-radius:5px;font-size:11px;
+    font-weight:500;white-space:nowrap;
+  }
+  .sev.p0{background:var(--p0bg);color:var(--p0)}
+  .sev.p1{background:var(--p1bg);color:var(--p1)}
+  .sev.p2{background:var(--p2bg);color:var(--p2)}
+
+  .stage{font-size:12px;color:var(--text2);white-space:nowrap}
+  .stage b{display:block;color:var(--text);font-weight:500;font-size:13px}
+  .mod{color:var(--text2);font-size:12px;white-space:nowrap}
+  .desc{max-width:430px}
+  .desc .file{display:block;color:var(--text3);font-size:11.5px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;margin-top:3px;
+    word-break:break-all}
+  .stat{font-size:12px;color:var(--text3);white-space:nowrap}
+
+  tr.detail > td{background:#1a1c20;padding:0;border-bottom:1px solid #26292f}
+  .dwrap{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:16px 12px 18px 67px}
+  .dwrap h4{font-size:11px;font-weight:500;color:var(--text3);margin-bottom:6px;
+    letter-spacing:.04em}
+  .dwrap p{font-size:13px;color:var(--text2);line-height:1.7}
+  .dwrap .fix p{color:var(--text)}
+  .dwrap .acc{list-style:none}
+  .dwrap .acc li{font-size:13px;color:var(--text2);padding-left:15px;
+    position:relative;margin-bottom:4px;line-height:1.65}
+  .dwrap .acc li::before{content:"";position:absolute;left:0;top:9px;
+    width:5px;height:5px;border-radius:50%;background:#454a52}
+  @media(max-width:820px){.dwrap{grid-template-columns:1fr;padding-left:12px}}
+
+  .empty{padding:44px;text-align:center;color:var(--text3);font-size:13px}
+  .foot{margin-top:22px;color:var(--text3);font-size:12px;line-height:1.8}
+  .foot code{background:var(--surface);padding:1px 6px;border-radius:4px;
+    font-family:ui-monospace,Menlo,monospace}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>藏书 App 改造清单</h1>
+  <p class="sub">按 <b>缺陷严重度 → 修复依赖顺序</b> 排列，共 <b id="total">0</b> 项 ·
+     分 4 个里程碑推进 · 生成于 2026-09-01</p>
+</header>
+
+<div class="progress-box">
+  <div class="bar"><i id="bar"></i></div>
+  <div class="stats">
+    <span>已完成 <b id="s-done">0</b></span>
+    <span>剩余 <b id="s-left">0</b></span>
+    <span>P0 未清 <b id="s-p0" style="color:var(--p0)">0</b></span>
+    <span>P1 未清 <b id="s-p1" style="color:var(--p1)">0</b></span>
+    <span>P2 未清 <b id="s-p2" style="color:var(--p2)">0</b></span>
+  </div>
+</div>
+
+<div class="filters">
+  <div class="grp"><span>阶段</span><div id="f-stage"></div></div>
+  <div class="grp"><span>严重度</span><div id="f-sev"></div></div>
+  <div class="grp"><span>状态</span><div id="f-stat"></div></div>
+  <input type="search" id="q" placeholder="搜索模块 / 缺陷 / 文件">
+</div>
+
+<table>
+  <thead><tr>
+    <th style="width:36px"></th>
+    <th style="width:38px">#</th>
+    <th style="width:110px">阶段</th>
+    <th style="width:96px">模块</th>
+    <th>缺陷</th>
+    <th style="width:62px">级别</th>
+    <th style="width:74px">状态</th>
+  </tr></thead>
+  <tbody id="tb"></tbody>
+</table>
+
+<p class="foot">
+  点击任意一行展开 <b>修复动作</b> 与 <b>验收测试点</b>。勾选状态保存在浏览器本地，
+  换设备不同步，重要节点建议直接改代码提交。<br>
+  建议推进顺序：<code>M1 全部做完再动 M2</code>——M1 是会丢用户数据的，其余都是可以带着跑的。
+</p>
+
+</div>
+
+<script>
+const ITEMS = [
+["M1","数据安全止血","设置","清除缓存会删光用户所有图片","SettingsScreen.kt:67-76","P0",
+ "改为只清理数据库未引用的孤儿文件：先扫出 AssetEntity.imagePath / additionalImages / BillEntity.backgroundImagePath 全部引用集合，再对 filesDir/images 求差集删除。同时加二次确认弹窗，文案明确写出「不会删除已保存的图片」。",
+ ["新建一条带主图和附加图的藏书 → 点清除缓存 → 图片仍在、详情页正常显示",
+  "手动往 filesDir/images 丢一个孤儿文件 → 点清除缓存 → 该文件消失，正常图片不受影响",
+  "设置页存储占用数字清除后应下降，且不等于 0（除非本来就没孤儿）"]],
+
+["M1","数据安全止血","藏书表单","列表状态用 MutableList 装进 mutableStateOf，UI 不刷新","AddAssetScreen.kt:89,97,102,118","P0",
+ "tags / revenueRecords / customFields / additionalImages 四处全部改为 mutableStateListOf()。原地 add / remove / [i]=x 会写进 Snapshot 系统，自动触发重组。注意 mutableStateListOf 里的元素若是 data class，编辑时仍要整体替换对象。",
+ ["进入新增资产 → 连点 3 次「添加收益」→ 界面立刻出现 3 行，无需等待其他操作",
+  "点「添加字段」→ 立即出现新字段行；在输入框打字 → 实时回显不丢字符",
+  "多选 6 张附加图 → 6 张缩略图立即排出来",
+  "删除其中一行 → 立即消失且索引不错位（重点验 customFields 的 removeAt(index)）",
+  "编辑已有资产：改动后保存，重进详情页确认改动已落库"]],
+
+["M1","数据安全止血","心愿模块","心愿页 282 行从未挂上导航，条目转入即消失","WishlistScreen.kt · AssetViewModel.kt:221","P0",
+ "二选一，建议恢复 Tab：在 MainActivity 的 tabs 与 NavGraph 中补回「心愿」页，切 Tab 时把 isAsset 置 false。若确定砍掉，则必须同时移除 moveSelectedToWishlist 入口，并写一个一次性迁移把存量 isAsset=false 的数据转回 true，否则用户已转走的数据永久看不见。",
+ ["把一条藏书批量「转为心愿」→ 心愿 Tab 能看到、能编辑、能再转回藏书",
+  "藏书页与心愿页数据完全隔离，筛选/排序不串扰",
+  "若选择砍功能：确认存量 isAsset=false 的记录数为 0 或已全部迁回"]],
+
+["M1","数据安全止血","数据层","Room exportSchema=false，没有迁移基础","CangshuDatabase.kt:15","P0",
+ "改为 exportSchema = true，把生成的 app/schemas/ 提交进 Git。这是后续所有 Migration 的前提，没有 schema 快照就没法写安全迁移，也跑不了 Room 的自动迁移校验。",
+ ["build 后 app/schemas/com.cangshu.data.local.CangshuDatabase/1.json 存在",
+  "该文件已纳入 Git 版本控制",
+  "后续任一 entity 改动，KSP 编译期会报 schema 不一致（说明校验生效）"]],
+
+["M1","数据安全止血","设置","没有任何导出 / 备份，卸载即数据全失","SettingsScreen.kt（全局）","P0",
+ "在设置页加「导出数据」，把 assets + bills 两张表连同图片目录打包成 zip（或单个 JSON + 图片 base64）写到 Downloads / 系统文件选择器；配套做「导入恢复」，导入前先备份当前库。这是记账类 App 的底线功能。",
+ ["导出 → 卸载 App → 重装 → 导入 → 条目数、金额、图片全部一致",
+  "导入时若数据已存在，给出「覆盖 / 合并」选择，不静默覆盖",
+  "导出过程中断（杀进程）不应损坏现有数据库"]],
+
+["M2","架构地基","数据层","没有任何 Migration，改表结构即崩或清库","CangshuDatabase.kt:14","P1",
+ "以 version 2 为目标写一次完整迁移演练：addMigration(MIGRATION_1_2)，配合 MigrationTestHelper 做自动化测试。同时在主线程查询上打开 Room 的严格模式告警。",
+ ["v1 → v2 迁移后老数据条数、金额、图片路径完全一致",
+  "MigrationTestHelper 单测覆盖所有历史版本路径",
+  "主线程跑 DAO 查询时 Logcat 有明确告警"]],
+
+["M2","架构地基","存储","图片既存 BLOB 又存原图，双重膨胀","AssetEntity.kt:32 · BillEntity.kt:26 · ImageStorage.kt","P1",
+ "去掉 imageData / backgroundImageData 两个 BLOB 列（随 M2 迁移一起做），统一只存文件路径。同时给 ImageStorage.saveImage 加压缩：长边压到 1600px、转 WebP quality 80。现在的写法把原图字节流直接写成 .jpg，PNG 截图体积原地不动。",
+ ["新增一条带图记录后，DB 体积增量应远小于图片体积",
+  "连续拍 10 张 4000×3000 照片入库不 OOM、列表滚动不卡",
+  "CursorWindow 不再出现 2MB 溢出告警",
+  "存量 BLOB 数据在迁移时落盘为文件，不得丢失"]],
+
+["M2","架构地基","存储","删除条目不删图片，孤儿文件只增不减","ImageStorage.deleteImage（当前零调用）","P1",
+ "在 AssetRepository.delete / deleteMany 与 BillRepository.delete 里，先读出 imagePath / additionalImages / backgroundImagePath，删完 DB 记录再删文件。注意 deleteMany 是 SQL 批量删除，得先查再删。",
+ ["删除一条带 3 张图的资产 → filesDir/images 对应 3 个文件消失",
+  "批量删除 10 条 → 图片全部清理，无残留",
+  "设置页显示存储占用，删除前后数字对得上"]],
+
+["M2","架构地基","数据层","tags / revenueRecords / customFields 存成 JSON 列","Converters.kt","P1",
+ "拆成独立表：asset_tags(assetId, tag)、revenue_records、custom_fields，各自建索引并配外键级联删除。当前 Gson 塞字符串的做法导致：不能按标签查询、不能部分更新、schema 演进困难、每次改一个收益都要重写整行 JSON。",
+ ["可按标签筛选走 SQL，不再全表载入内存过滤",
+  "改一条收益记录只影响该行，不重写整条资产记录",
+  "删除资产时三张子表数据级联清理，无残留",
+  "迁移后存量 JSON 数据完整转入新表"]],
+
+["M2","架构地基","架构","MainActivity 504 行，导航 + DI + 定位 + 无障碍回调混杂","MainActivity.kt","P1",
+ "拆成四块：CangshuNavGraph（NavHost 与路由定义）、ViewModel 工厂收敛到 CangshuApp 的 DI 容器、QuickAccountHandler（磁贴触发与无障碍结果消费）、LocationProvider（定位与逆地理编码）。目标 MainActivity 压到 150 行以内。",
+ ["MainActivity.kt 行数 < 150",
+  "四个新文件各自职责单一，无互相引用环",
+  "导航、定位、快捷记账三条路径功能回归通过"]],
+
+["M2","架构地基","架构","navController / expenseVm 作为 public var 被外部反向调用","MainActivity.kt:91-92","P1",
+ "这是磁贴流程能工作的关键，也是最脆的地方——Activity 把自己的导航器和 ViewModel 暴露出去给异步回调改。改法：ViewModel 里开一个 Channel 或 SharedFlow 承载「快捷记账一次性事件」，Activity 只在 Composition 里 collect 并导航，不对外暴露任何字段。",
+ ["Activity 上不再有任何 public 可变字段",
+  "磁贴触发 → 自动跳到记账页并预填，功能不变",
+  "Activity 重建（旋转、深色切换）不泄漏、不错位"]],
+
+["M2","架构地基","架构","靠 600ms 魔法延时赌 ViewModel 已就绪","MainActivity.kt:135","P1",
+ "window.decorView.postDelayed(::consumeAutoCapture, 600) 是在猜 ViewModel 什么时候能拿。低端机上首帧超时会让预填静默失效。改用状态驱动：ViewModel 就绪后自己 emit 事件，消费方订阅即可，不依赖任何时间假设。",
+ ["低端机（或开 4x 动画缩放）连续触发磁贴 10 次，10 次都正确预填",
+  "代码中不再出现 postDelayed 形式的时序假设"]],
+
+["M2","架构地基","架构","showSetupGuide 是文件级全局 mutableStateOf","MainActivity.kt:208","P1",
+ "顶层 object 级的可变状态跨 Activity 实例存活、永不重置，弹窗会在不该出现的时候冒出来。移入 ViewModel 或 Activity 内的 remember，随生命周期自然销毁。",
+ ["杀掉进程重建 App，不会残留上一次的设置引导弹窗",
+  "引导弹窗关闭后，再次触发磁贴仍能正常弹出"]],
+
+["M2","架构地基","配置","configChanges 声明过多，Compose 下是反模式","AndroidManifest.xml:33","P1",
+ "当前声明了 keyboard|keyboardHidden|locale|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density。Compose 官方明确不建议用 configChanges 规避重建——它会让资源限定符失效、横竖屏布局不切换、深色模式不刷新。建议全部移除，让系统正常重建。",
+ ["横竖屏切换后布局正确（不是拉伸的竖屏布局）",
+  "分屏 / 折叠屏展开时布局正确",
+  "跟随系统深色模式切换时主题实时生效",
+  "主题切换后所有页面颜色正确，无残留旧配色"]],
+
+["M2","架构地基","合规","无障碍服务读取支付页文本，上架政策风险","AutoAccountService.kt · AndroidManifest.xml","P1",
+ "用 AccessibilityService 抓取微信 / 支付宝页面文字，Google Play 政策明确禁止非无障碍用途的无障碍服务，国内主流商店近两年同样收紧。这是 V1.1 的主打功能，但存在上不了架就白做的风险。建议：① 先确认目标分发渠道的政策口径；② 把已有的「选截图 OCR」路径扶正为主路径（它完全合规且已在 ExpenseScreen 实现）；③ 无障碍路径做成运行时开关，被拒时能一键降级。",
+ ["拿到目标渠道的书面/公开政策结论",
+  "关闭无障碍开关后，App 全部功能仍完整可用",
+  "截图 OCR 路径的识别准确率达到可用水平（配合 M3 的正则单测）"]],
+
+["M2","架构地基","兼容","强依赖 GMS 定位，国内设备不可用且无降级","MainActivity.kt:165 · app/build.gradle.kts","P1",
+ "FusedLocationProviderClient 在无 GMS 设备上抛异常，当前靠 try/catch 静默返回 null——用户完全不知道位置为什么是空的。抽一个 LocationProvider 接口，GMS 实现 + 手动填写降级实现，取不到定位时给「手动选择」入口而不是静默留空。",
+ ["无 GMS 设备上进入记账页不崩、不卡",
+  "定位失败时给用户可见的提示和手动填写入口",
+  "有 GMS 时行为与现在一致"]],
+
+["M2","架构地基","架构","统计口径分散在 UI 层，趋势页与藏书页各算各的","AssetViewModel.kt · TrendsScreen.kt:99-121","P1",
+ "TrendsScreen 自己 filter + sumOf 算总额，AssetViewModel 里又有一套 overview 计算，两处逻辑重复且易漂移。把所有统计收敛成 UseCase 或 ViewModel 的纯函数，UI 只负责渲染。",
+ ["同一份数据在藏书页总览与趋势页显示的金额完全一致",
+  "统计逻辑有独立单测（配合 M3）",
+  "UI 层不再出现 sumOf / filter 业务计算"]],
+
+["M3","质量保障","测试","零测试，7760 行代码无任何覆盖","src/test · src/androidTest（空目录）","P1",
+ "从纯函数开始补，性价比最高：domain 层的 dailyCost、serviceDays、shouldCountInTotal、shouldCountInDaily、isActuallySold 全是纯计算，不需要 Android 环境，几小时就能覆盖完。这是整个 M3 的起点。",
+ ["domain/Models.kt 中所有计算属性单测覆盖 > 90%",
+  "边界用例齐全：购买日期为空、服务天数为 0、已卖出、不计入总额等",
+  "单测跑在 CI 上（配合 M4）"]],
+
+["M3","质量保障","测试","OcrHelper 正则没有任何用例","OcrHelper.kt","P1",
+ "金额、商户、支付方式、日期、位置五类字段，每类至少准备 10 组真实样本（微信付款成功页、支付宝账单页、银行 App、云闪付），做成参数化单测。现在的正则每调用一次就重新编译一遍，顺手把 Regex 提到 companion object 里预编译。",
+ ["五类字段各有 ≥ 10 组样本用例，全部通过",
+  "覆盖常见干扰：页面含多个金额（余额、优惠、实付）、商户名带特殊字符、跨年日期",
+  "Regex 对象改为预编译，不再每次调用重新构造"]],
+
+["M3","质量保障","测试","配置持久化没有测试","AssetConfigStore.kt · ThemePrefs.kt","P2",
+ "重点覆盖：状态改名后 id 不变（存量数据靠 id 关联）、删分类后已有条目 category 保留原值、旧 raw 值 inService/retired/sold 的兼容映射、状态达到 4 个上限后的行为。另外 addStatus 用 \"s${size}\" 生成 id，一旦将来支持删除状态就会 id 撞车，现在就该改成自增或 UUID。",
+ ["改名后存量条目状态显示正确，不串位",
+  "legacyStatusId 对三种旧 raw 值映射正确",
+  "状态 id 生成不再依赖 list.size（避免将来删除时撞 id）"]],
+
+["M3","质量保障","测试","DAO 与数据库没有任何测试","AssetDao.kt · BillDao.kt","P2",
+ "用 Room 内存数据库跑 instrumentation 或 Robolectric 测试，覆盖 CRUD、observe 流、筛选（isAsset / status）、批量操作（deleteMany / updateCategory / updateStatus）、以及 addTags 这类读改写操作。",
+ ["所有 DAO 方法至少一条正向 + 一条边界用例",
+  "observe 流在数据变更后能正确发射新值",
+  "批量操作传入空列表不崩溃"]],
+
+["M3","质量保障","测试","关键 UI 路径无测试","AddAssetScreen.kt · ExpenseScreen.kt","P2",
+ "用 Compose UI Test 覆盖三条主路径：新增资产 → 列表出现 → 详情可开；新增账单 → 列表出现；筛选/排序 → 列表内容正确。这一步能直接兜住 M1 里那个「列表不刷新」的回归。",
+ ["三条主路径的 UI 测试全绿",
+  "「添加收益记录后立即出现新行」有专门的回归用例",
+  "空列表、加载中、错误态各有覆盖"]],
+
+["M3","质量保障","稳定性","错误被静默吞掉，写入失败无任何反馈","全局 catch(_: Exception)","P1",
+ "现在清一色 catch (_: Exception) 什么都不做，Room 写入又是 viewModelScope.launch 发射后不管。用户遇到磁盘满 / DB 锁 / 解码失败时，看到的是「点了保存但没保存上」。改成统一 Result 收口，失败时给 Snackbar 提示并保留用户输入。",
+ ["模拟写入失败（如只读磁盘）→ 用户看到明确错误提示，输入内容不丢",
+  "保存成功后有明确反馈",
+  "全局不再有空的 catch 块"]],
+
+["M3","质量保障","稳定性","没有崩溃与 ANR 上报","全局","P1",
+ "App 已经出过包（release 下有两个 APK），但线上什么情况完全看不见。接入崩溃上报（Bugly / Firebase Crashlytics 任选，注意国内用 Bugly 更稳），并加上关键路径的埋点。没有这个，M1~M3 改完之后你无法判断线上是不是真的变好了。",
+ ["主动制造一次崩溃 → 后台能在 5 分钟内看到堆栈",
+  "上报 SDK 已配置混淆映射上传",
+  "隐私政策中已披露上报内容"]],
+
+["M3","质量保障","稳定性","快照 OCR 用 rememberCoroutineScope，离开组合即取消","ExpenseScreen.kt:60,69","P2",
+ "OCR 识别要走 ML Kit，耗时不短。用组合作用域意味着用户一返回、一旋转屏幕，识别就白跑了。移到 viewModelScope，结果通过 ocrDraft 下发，UI 只订阅。",
+ ["发起识别后立刻返回上一页 → 再进记账页，识别结果仍在",
+  "旋转屏幕不中断识别"]],
+
+["M4","工程化与仓库卫生","清理","约 360 行死代码","ScreenCapture.kt · SyncRepository.kt · WishlistScreen.kt","P2",
+ "ScreenCapture.kt（81 行）含 Thread.sleep 阻塞的 MediaProjection 逻辑，从没被调用；SyncRepository + LocalOnlySyncRepository 只在 CangshuApp 里 new 出来，从不消费；WishlistScreen.kt 见 M1 第 3 项，若决定砍心愿则一并删除。依赖里的 vico 已注释但仍留着版本声明，一并清掉。",
+ ["全项目无未引用符号告警",
+  "libs.versions.toml 中无未使用依赖",
+  "被删功能的引用点全部清理干净"]],
+
+["M4","工程化与仓库卫生","国际化","UI 文案全部硬编码，strings.xml 只有 4 条","全局 · res/values/strings.xml","P2",
+ "全部 UI 文本写死在 Kotlin 里。短期内不影响中文用户，但 lint 检测不到、翻译无从谈起、同一文案改多处易漏。抽到 strings.xml，Compose 侧用 stringResource。至少先把设置页、关于页、错误提示这些抽出来。",
+ ["全局搜索 Kotlin 文件中的中文 UI 字面量，结果为 0（注释除外）",
+  "strings.xml 条目数 > 100",
+  "lint 的 SetTextI18n / 硬编码文案告警清零"]],
+
+["M4","工程化与仓库卫生","仓库","根目录堆了 180MB+ 无关大文件","根目录 · build/ · release/","P2",
+ "WattToolkit_v3.1.0_macos.dmg（10.5MB，与本项目完全无关）、cangshuard-debug.apk（65MB）、build/reports（4MB）、release/ 下两个 APK（112MB）。APK 已被 .gitignore 覆盖，但 dmg 没有。把大文件移出项目目录，.gitignore 补上 *.dmg 和 *.zip。",
+ ["git 仓库体积 < 20MB，全新 clone 秒开",
+  "WattToolkit dmg 已移出项目目录",
+  ".gitignore 覆盖 *.dmg / *.zip / *.aab"]],
+
+["M4","工程化与仓库卫生","仓库","提交纪律：2 次提交承载全部代码，14 个文件未提交","git","P2",
+ "整个 V1.1 压在一次提交里，且当前有 14 个已修改文件 + AutoAccountService.kt 完全未入库——无障碍功能是核心卖点却不在版本控制里，机器一坏就全没了。先提交现有内容，之后按功能拆小提交（feat / fix / refactor 前缀）。",
+ ["git status 工作区干净",
+  "AutoAccountService.kt 已在版本控制中",
+  "提交历史能看出功能演进脉络"]],
+
+["M4","工程化与仓库卫生","构建","release 未开 R8 优化","app/build.gradle.kts:47","P2",
+ "optimization.enable = false 意味着代码压缩、混淆、资源缩减全关。两个 release APK 都是 58MB 左右，开了优化通常能砍掉可观的体积，同时给反向工程加门槛（对含金融数据的 App 有意义）。另外补 baseline profile 提升启动速度。",
+ ["开启优化后所有功能回归通过（重点验 Room 实体与 Gson 序列化）",
+  "APK 体积明显下降并记录基线数字",
+  "混淆规则覆盖 Room / Gson / ML Kit"]],
+
+["M4","工程化与仓库卫生","构建","签名配置缺失时静默产出未签名包","app/build.gradle.kts:30-38","P2",
+ "local.properties 里没有 keystore 配置时，storeFile 不会被赋值，构建照样通过但产出的是未签名 APK——装不上，或者更糟，拿到别的渠道去被拒。改成构建期显式校验，缺配置直接 fail 并给出清晰提示。",
+ ["删除 local.properties 中的签名配置 → 构建明确失败并提示原因",
+  "配置齐全 → 产出正确签名的 release 包",
+  "密钥文件本身不在 Git 中"]],
+
+["M4","工程化与仓库卫生","工程","没有 CI 与 lint 门禁","无","P2",
+ "加一条流水线（GitHub Actions 或 CNB），每次推送跑 assembleDebug + lint + unit test。没有门禁的话，M3 补的测试很快就没人跑了。",
+ ["推送到主分支自动触发构建与测试",
+  "lint 报错或单测失败时流水线红灯",
+  "debug 构建产物可自动留存下载"]],
+
+["M4","工程化与仓库卫生","依赖","依赖清单未清理","gradle/libs.versions.toml","P2",
+ "vico（图表库）已在 build.gradle.kts 中注释掉（趋势图改为 Canvas 自绘），但版本声明还留在 toml 里。coil-network-okhttp 是否用到网络图片加载、gson 在 Room 改造后是否还需要，都值得核一遍。",
+ ["libs.versions.toml 中无未被引用的版本声明",
+  "依赖树中不出现重复或冲突版本",
+  "所有依赖版本有明确的更新来源"]],
+];
+
+const STAGE_NAME = {
+  M1:"M1 数据安全止血", M2:"M2 架构地基", M3:"M3 质量保障", M4:"M4 工程化"
+};
+const STAGE_SUB = {
+  M1:"会丢数据，先做完再动别的",
+  M2:"结构性改造，可边跑边改",
+  M3:"兜住回归，改完才知道有没有变好",
+  M4:"仓库与构建卫生"
+};
+
+const KEY = "cangshu-checklist-v4";
+// 已修复并构建验证：
+// M1 全部(0-4) + M2(7 删除清理 / 9 拆分 / 10 事件流 / 11 去延时 / 12 showSetupGuide /
+//       13 configChanges / 15 GMS降级 / 16 统计口径)
+const SEED = { 0: true, 1: true, 2: true, 3: true, 4: true, 7: true, 9: true, 10: true, 11: true, 12: true, 13: true, 15: true, 16: true };
+let state = { ...SEED };
+try { state = { ...SEED, ...(JSON.parse(localStorage.getItem(KEY)) || {}) }; } catch(e){ state = { ...SEED }; }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){} };
+
+let f = { stage:"ALL", sev:"ALL", stat:"ALL", q:"" };
+const tb = document.getElementById("tb");
+
+function render(){
+  tb.innerHTML = "";
+  let shown = 0;
+  ITEMS.forEach((it, i) => {
+    const [stage, , mod, desc, file, sev, fix, acc] = it;
+    const done = !!state[i];
+
+    if (f.stage !== "ALL" && stage !== f.stage) return;
+    if (f.sev   !== "ALL" && sev   !== f.sev  ) return;
+    if (f.stat  === "done" && !done) return;
+    if (f.stat  === "todo" &&  done) return;
+    const hay = (mod + desc + file + fix + acc.join("")).toLowerCase();
+    if (f.q && !hay.includes(f.q.toLowerCase())) return;
+    shown++;
+
+    const tr = document.createElement("tr");
+    tr.className = "row" + (done ? " done" : "");
+    tr.innerHTML = `
+      <td><div class="cb${done?" on":""}" data-i="${i}"></div></td>
+      <td class="idx">${String(i+1).padStart(2,"0")}</td>
+      <td class="stage"><b>${STAGE_NAME[stage]}</b>${STAGE_SUB[stage]}</td>
+      <td class="mod">${esc(mod)}</td>
+      <td class="desc">${esc(desc)}<span class="file">${esc(file)}</span></td>
+      <td><span class="sev ${sev.toLowerCase()}">${sev}</span></td>
+      <td class="stat">${done ? "已完成" : "待处理"}</td>`;
+
+    const d = document.createElement("tr");
+    d.className = "detail";
+    d.style.display = "none";
+    d.innerHTML = `<td colspan="7"><div class="dwrap">
+        <div class="fix"><h4>修复动作</h4><p>${esc(fix)}</p></div>
+        <div><h4>验收测试点</h4><ul class="acc">
+          ${acc.map(a => `<li>${esc(a)}</li>`).join("")}
+        </ul></div></div></td>`;
+
+    tr.onclick = (e) => {
+      if (e.target.closest(".cb")) return;
+      d.style.display = d.style.display === "none" ? "table-row" : "none";
+    };
+    tb.appendChild(tr);
+    tb.appendChild(d);
+  });
+
+  if (!shown) tb.innerHTML =
+    `<tr><td colspan="7" class="empty">没有符合条件的条目</td></tr>`;
+
+  const doneN = ITEMS.filter((_, i) => state[i]).length;
+  const left = ITEMS.filter((_, i) => !state[i]);
+  document.getElementById("total").textContent = ITEMS.length;
+  document.getElementById("s-done").textContent = doneN;
+  document.getElementById("s-left").textContent = left.length;
+  document.getElementById("bar").style.width = (doneN / ITEMS.length * 100) + "%";
+  ["P0","P1","P2"].forEach(s => {
+    document.getElementById("s-" + s.toLowerCase()).textContent =
+      left.filter(it => it[5] === s).length;
+  });
+
+  tb.querySelectorAll(".cb").forEach(cb => {
+    cb.onclick = (e) => {
+      e.stopPropagation();
+      const i = +cb.dataset.i;
+      state[i] = !state[i];
+      save(); render();
+    };
+  });
+}
+
+function esc(s){
+  return String(s).replace(/[&<>"]/g, c =>
+    ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+}
+
+function chips(elId, opts, key){
+  const el = document.getElementById(elId);
+  el.style.display = "flex"; el.style.gap = "6px";
+  opts.forEach(([val, label]) => {
+    const b = document.createElement("button");
+    b.className = "chip" + (f[key] === val ? " on" : "");
+    b.textContent = label;
+    b.onclick = () => { f[key] = val; render(); syncChips(); };
+    b.dataset.key = key; b.dataset.val = val;
+    el.appendChild(b);
+  });
+}
+function syncChips(){
+  document.querySelectorAll(".chip[data-key]").forEach(b => {
+    b.classList.toggle("on", f[b.dataset.key] === b.dataset.val);
+  });
+}
+
+chips("f-stage", [["ALL","全部"],["M1","M1 止血"],["M2","M2 地基"],["M3","M3 测试"],["M4","M4 工程"]], "stage");
+chips("f-sev",   [["ALL","全部"],["P0","P0"],["P1","P1"],["P2","P2"]], "sev");
+chips("f-stat",  [["ALL","全部"],["todo","待处理"],["done","已完成"]], "stat");
+document.getElementById("q").oninput = (e) => { f.q = e.target.value.trim(); render(); };
+
+render();
+</script>
+</body>
+</html>

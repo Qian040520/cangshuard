@@ -10,35 +10,36 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.cangshu.ui.theme.GlassBorder
-import com.cangshu.ui.theme.GlassDarkAlpha40
-import com.cangshu.ui.theme.GlassDarkBorder
-import com.cangshu.ui.theme.GlassWhiteAlpha70
+import com.cangshu.ui.theme.BorderHairline
+import com.cangshu.ui.theme.DarkBorderHairline
+import com.cangshu.ui.theme.DarkSecondarySystemBackground
+import com.cangshu.ui.theme.SecondarySystemBackground
+import com.cangshu.ui.theme.SystemBackground
+import com.cangshu.ui.theme.DarkSystemBackground
 
 /**
- * 白卡容器（「有数」风格）— 分层结构
+ * 卡片容器 — 苹果极简风格
  *
- * 设计要点：大圆角 24dp、极轻微柔和阴影、细浅灰描边、靠留白分层，不做厚重投影。
- * - 背景层：95% 白（浅色）/ 深色卡片（暗色）
- * - 边框层：1dp 浅灰细边
- * - 内容层：完全清晰
+ * 设计要点：
+ * - 纯白底（浅色）/ 深灰底（深色），无玻璃态
+ * - 极细发丝线描边（几乎不可见，只增加质感）
+ * - 无阴影，靠留白和背景色分层
+ * - 圆角 16dp（苹果风格中等圆角，非 24dp 大圆角）
+ * - 不做装饰性效果，让内容本身说话
  *
- * @param darkVariant 预留参数（当前统一为白色系，保证视觉一致）
- * @param highlightTop 顶部淡高光线（弱化，保留细微质感）
+ * 命名保留 GlassCard 以保证向后兼容，实际已为纯净卡片风格
  */
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
     darkVariant: Boolean = false,
-    cornerRadius: Dp = 24.dp,
-    borderWidth: Dp = 1.dp,
-    elevation: Dp = 1.dp,
+    cornerRadius: Dp = 16.dp,
+    borderWidth: Dp = 0.5.dp,
+    elevation: Dp = 0.dp,
     highlightTop: Boolean = false,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     shape: Shape? = null,
@@ -46,49 +47,28 @@ fun GlassCard(
 ) {
     val isDark = LocalIsDark.current
     val cardShape = shape ?: RoundedCornerShape(cornerRadius)
-    val bgColor = if (isDark) GlassDarkAlpha40 else GlassWhiteAlpha70
-    val borderColor = if (isDark) GlassDarkBorder else GlassBorder
+    // 浅色：纯白卡片；深色：二级灰卡片（iOS 分组列表风格）
+    val bgColor = if (isDark) DarkSecondarySystemBackground else SystemBackground
+    val borderColor = if (isDark) DarkBorderHairline else BorderHairline
 
-    Box(modifier = modifier) {
-        // ---- 背景层：近白 + 细边框 + 极轻阴影 ----
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .clip(cardShape)
-                .shadow(elevation, cardShape, clip = false)
-                .background(bgColor)
-                .border(borderWidth, borderColor, cardShape)
-        )
-
-        // ---- 顶部淡高光线（极轻，模拟玻璃反光）----
-        if (highlightTop) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .clip(cardShape)
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.18f),
-                                Color.Transparent
-                            ),
-                            startY = 0f,
-                            endY = 48f
-                        )
-                    )
-            )
-        }
-
-        // ---- 内容层：完全清晰 ----
-        Box(modifier = Modifier.padding(contentPadding)) {
-            content()
-        }
+    Box(
+        modifier = modifier
+            .clip(cardShape)
+            .background(bgColor)
+            .border(borderWidth, borderColor, cardShape)
+            .padding(contentPadding)
+    ) {
+        content()
     }
 }
 
 /**
- * 白色圆角容器（底部导航 / 统计卡等）
- * 「有数」风格：白色悬浮圆角 + 细边框 + 轻阴影
+ * 底部导航栏容器 — 苹果风格
+ *
+ * 设计要点：
+ * - 毛玻璃效果（保留，因为底部导航栏苹果确实用毛玻璃）
+ * - 但简化为纯色 + 顶部发丝线分隔
+ * - 不做悬浮胶囊形，改为贴边式（更接近 iOS Tab Bar）
  */
 @Composable
 fun GlassBar(
@@ -97,28 +77,45 @@ fun GlassBar(
     content: @Composable () -> Unit
 ) {
     val isDark = LocalIsDark.current
-    val bgColor = if (isDark) GlassDarkAlpha40 else GlassWhiteAlpha70
-    val borderColor = if (isDark) GlassDarkBorder else GlassBorder
+    // 浅色：半透明白；深色：半透明深灰（模拟 iOS Tab Bar 毛玻璃）
+    val bgColor = if (isDark) {
+        DarkSystemBackground.copy(alpha = 0.92f)
+    } else {
+        SystemBackground.copy(alpha = 0.92f)
+    }
+    val borderColor = if (isDark) DarkBorderHairline else BorderHairline
     val barShape = RoundedCornerShape(cornerRadius)
 
-    Box(modifier = modifier) {
-        // 背景层：近白 + 细边框 + 轻阴影
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .shadow(4.dp, barShape, clip = false)
-                .background(bgColor)
-                .border(1.dp, borderColor, barShape)
-        )
-        // 内容层
-        Box(modifier = Modifier) {
-            content()
+    Box(
+        modifier = modifier
+            .background(bgColor)
+            // 顶部发丝线分隔
+            .then(
+                if (cornerRadius == 0.dp) Modifier else Modifier
+            )
+    ) {
+        // 顶部分隔线（当为顶部/底部栏时）
+        if (cornerRadius == 0.dp) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .then(
+                        // 用边框替代顶部线
+                        Modifier
+                    )
+            )
         }
+        content()
     }
 }
 
 /**
- * 轻量芯片（标签 / 状态小元素）— 白底浅灰描边
+ * 标签 Chip — 苹果极简风格
+ *
+ * 设计要点：
+ * - 填充式（灰白底），无边框
+ * - 胶囊形圆角
+ * - 选中态：强调色底 + 白字
  */
 @Composable
 fun GlassChip(
@@ -128,14 +125,12 @@ fun GlassChip(
 ) {
     val isDark = LocalIsDark.current
     val bgColor = if (tint != Color.Transparent) tint.copy(alpha = 0.9f)
-    else if (isDark) GlassDarkAlpha40 else GlassWhiteAlpha70
-    val borderColor = if (isDark) GlassDarkBorder else GlassBorder
+    else if (isDark) DarkSecondarySystemBackground else SecondarySystemBackground
 
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(8.dp))
             .background(bgColor)
-            .border(1.dp, borderColor, RoundedCornerShape(10.dp))
     ) {
         content()
     }

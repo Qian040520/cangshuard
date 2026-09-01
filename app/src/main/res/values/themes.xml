@@ -4,15 +4,19 @@
     <style name="Theme.Cangshuard" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 
-    <!-- 启动主题：海军蓝背景 + 居中白色 logo -->
+    <!-- 启动主题：纯白背景，与主界面无缝衔接
+         去掉了 Logo 图标动画，只保留纯色背景，让启动像直接进入 App 一样自然 -->
     <style name="Theme.Cangshu.Splash" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">@color/navy_primary</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="windowSplashScreenBackground">@color/splash_bg</item>
+        <item name="windowSplashScreenAnimatedIcon">@android:color/transparent</item>
         <item name="postSplashScreenTheme">@style/Theme.Cangshuard</item>
-        <!-- 防御：即使 postSplashScreenTheme 未切换，也绝不显示系统 ActionBar -->
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>

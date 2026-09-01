@@ -58,6 +58,11 @@ android {
     }
 }
 
+// Room schema 导出位置：app/schemas/（需提交进 Git，作为迁移校验基线）
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)

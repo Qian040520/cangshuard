@@ -13,65 +13,106 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 /**
- * 全局暗色状态：由 CangshuTheme(darkTheme) 提供，
- * 各组件（背景渐变、玻璃卡等）统一从这里读取，跟随全局主题而非系统设置。
+ * 全局暗色状态：由 CangshuTheme(darkTheme) 提供
  */
 val LocalIsDark = staticCompositionLocalOf { false }
 
 /**
- * 高亮数字语义色（浅色 #2563EB 深蓝 / 暗色 #6FA8F9 亮蓝），暗色下自动提亮
+ * 高亮数字语义色（浅色 Accent / 深色 Accent）
  */
-val LocalEmphasis = staticCompositionLocalOf { BrandBlueDark }
+val LocalEmphasis = staticCompositionLocalOf { Accent }
 
-/**
- * 蓝白主题：柔和低饱和蓝主色 + 浅灰白底
- */
+// ===== 浅色主题：苹果极简 =====
 private val LightColorScheme = lightColorScheme(
-    primary = BrandBlue,
+    primary = Accent,
     onPrimary = Color.White,
-    primaryContainer = BrandBlueLight,
-    onPrimaryContainer = BrandBlueDeep,
-    secondary = InkBlack,
+    primaryContainer = AccentSoft,
+    onPrimaryContainer = AccentPressed,
+
+    // 次级：不使用额外色，统一为强调色
+    secondary = Accent,
     onSecondary = Color.White,
-    secondaryContainer = BrandBlueLight,
-    onSecondaryContainer = InkBlack,
-    tertiary = BrandBlue,
-    background = LightBackground,
-    onBackground = InkBlack,
-    surface = LightSurface,
-    onSurface = InkBlack,
-    surfaceVariant = Color(0xFFF2F5F9),
-    onSurfaceVariant = InkSecondary,
-    outline = InkOutline,
-    outlineVariant = InkOutlineVariant,
-    error = ErrorRed,
-    onError = Color.White
+    secondaryContainer = AccentSoft,
+    onSecondaryContainer = AccentPressed,
+
+    tertiary = Accent,
+    onTertiary = Color.White,
+    tertiaryContainer = AccentSoft,
+    onTertiaryContainer = AccentPressed,
+
+    // 背景：纯白（苹果风格）
+    background = SystemBackground,
+    onBackground = LabelPrimary,
+
+    // 表面：纯白
+    surface = SystemBackground,
+    onSurface = LabelPrimary,
+    surfaceVariant = SecondarySystemBackground,
+    onSurfaceVariant = LabelSecondary,
+
+    // 描边：极细发丝线
+    outline = Separator,
+    outlineVariant = SeparatorOpaque,
+
+    // 错误
+    error = SystemRed,
+    onError = Color.White,
+    errorContainer = Color(0xFFFFE5E3),
+    onErrorContainer = Color(0xFFC0392B),
+
+    // 表面色调
+    surfaceTint = Accent,
+    inverseSurface = LabelPrimary,
+    inverseOnSurface = SystemBackground,
+    inversePrimary = Color.White,
+    scrim = Color.Black
 )
 
+// ===== 深色主题：iOS 深色系统风格 =====
 private val DarkColorScheme = darkColorScheme(
-    primary = Color(0xFF6FA8F9),
-    onPrimary = InkBlack,
-    primaryContainer = DarkPrimaryContainer,
-    onPrimaryContainer = Color(0xFFC9DCFC),
-    secondary = Color(0xFFF2F4F8),
-    onSecondary = InkBlack,
-    secondaryContainer = Color(0xFF1B2A4A),
-    onSecondaryContainer = Color(0xFFC9DCFC),
-    tertiary = Color(0xFF6FA8F9),
-    background = DarkBackground,
-    onBackground = DarkOnSurface,
-    surface = DarkSurface,
-    onSurface = DarkOnSurface,
-    surfaceVariant = Color(0xFF20242E),
-    onSurfaceVariant = DarkOnSurfaceVariant,
-    outline = DarkOutline,
-    outlineVariant = DarkOutline,
-    error = Color(0xFFE57368),
-    onError = Color.Black
+    primary = Color(0xFF0A84FF),       // iOS 深色蓝
+    onPrimary = Color.White,
+    primaryContainer = Color(0xFF1C2A4A),
+    onPrimaryContainer = Color(0xFF94B8FF),
+
+    secondary = Color(0xFF0A84FF),
+    onSecondary = Color.White,
+    secondaryContainer = Color(0xFF1C2A4A),
+    onSecondaryContainer = Color(0xFF94B8FF),
+
+    tertiary = Color(0xFF0A84FF),
+    onTertiary = Color.White,
+    tertiaryContainer = Color(0xFF1C2A4A),
+    onTertiaryContainer = Color(0xFF94B8FF),
+
+    // 背景：iOS 深色
+    background = DarkSystemBackground,
+    onBackground = DarkLabelPrimary,
+
+    // 表面
+    surface = DarkSystemBackground,
+    onSurface = DarkLabelPrimary,
+    surfaceVariant = DarkSecondarySystemBackground,
+    onSurfaceVariant = DarkLabelSecondary,
+
+    // 描边
+    outline = DarkSeparator,
+    outlineVariant = DarkSeparatorOpaque,
+
+    // 错误
+    error = Color(0xFFFF453A),
+    onError = Color.Black,
+    errorContainer = Color(0xFF3A1A18),
+    onErrorContainer = Color(0xFFFFB4AB),
+
+    surfaceTint = Color(0xFF0A84FF),
+    inverseSurface = DarkLabelPrimary,
+    inverseOnSurface = DarkSystemBackground,
+    inversePrimary = Color(0xFF0A84FF),
+    scrim = Color.Black
 )
 
 @Composable
@@ -81,7 +122,7 @@ fun CangshuTheme(
 ) {
     CompositionLocalProvider(
         LocalIsDark provides darkTheme,
-        LocalEmphasis provides if (darkTheme) Color(0xFF6FA8F9) else BrandBlueDark
+        LocalEmphasis provides if (darkTheme) Color(0xFF0A84FF) else Accent
     ) {
         MaterialTheme(
             colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
@@ -92,8 +133,8 @@ fun CangshuTheme(
 }
 
 /**
- * 浅灰白背景 + 顶部淡蓝渐变（蓝白主题，让白色卡片自然分层）；
- * 暗色模式自动切换为深色渐变（跟随全局主题）
+ * 页面背景：纯白（苹果风格）
+ * 取代原渐变背景 — 苹果极简不使用装饰性渐变
  */
 @Composable
 fun GradientBackground(
@@ -101,50 +142,49 @@ fun GradientBackground(
     content: @Composable () -> Unit
 ) {
     val isDark = LocalIsDark.current
-    val brush = if (isDark) {
-        Brush.verticalGradient(
-            colors = listOf(DarkBackgroundTop, DarkBackgroundBottom)
-        )
-    } else {
-        Brush.verticalGradient(
-            colors = listOf(LightBackgroundTop, LightBackgroundBottom)
-        )
-    }
+    val bgColor = if (isDark) DarkSystemBackground else SystemBackground
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(brush)
+            .background(bgColor)
     ) {
         content()
     }
 }
 
 /**
- * 共享 Tab/标签样式（蓝白主题）：选中蓝底白字，未选中 surface 底描边黑字；暗色自动适配
+ * FilterChip 样式 — 苹果极简风格
+ * - 未选中：灰白底 + 无边框
+ * - 选中：强调色底 + 白字
+ * - 圆角：胶囊形
  */
 @Composable
 fun cangshuFilterChipColors() = FilterChipDefaults.filterChipColors(
-    containerColor = MaterialTheme.colorScheme.surface,
-    labelColor = MaterialTheme.colorScheme.onSurface,
-    iconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-    selectedContainerColor = MaterialTheme.colorScheme.primary,
-    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-    selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary,
-    selectedTrailingIconColor = MaterialTheme.colorScheme.onPrimary
+    containerColor = SecondarySystemBackground,
+    labelColor = LabelPrimary,
+    iconColor = LabelSecondary,
+    selectedContainerColor = Accent,
+    selectedLabelColor = Color.White,
+    selectedLeadingIconColor = Color.White,
+    selectedTrailingIconColor = Color.White
 )
 
 /**
- * 共享输入框样式（蓝白主题）：surface 底 + 浅灰细边框 + 蓝光标，聚焦蓝边；暗色自动适配
+ * 输入框样式 — 苹果极简风格
+ * - 填充式（非描边式），更接近 iOS TextField
+ * - 聚焦时无硬边框，靠底部细线指示
  */
 @Composable
 fun cangshuTextFieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedBorderColor = MaterialTheme.colorScheme.primary,
-    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-    focusedContainerColor = MaterialTheme.colorScheme.surface,
-    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-    cursorColor = MaterialTheme.colorScheme.primary,
-    focusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-    unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-    focusedTextColor = MaterialTheme.colorScheme.onSurface,
-    unfocusedTextColor = MaterialTheme.colorScheme.onSurface
+    focusedBorderColor = Accent,
+    unfocusedBorderColor = Color.Transparent,
+    focusedContainerColor = SecondarySystemBackground,
+    unfocusedContainerColor = SecondarySystemBackground,
+    cursorColor = Accent,
+    focusedLabelColor = LabelSecondary,
+    unfocusedLabelColor = LabelTertiary,
+    focusedTextColor = LabelPrimary,
+    unfocusedTextColor = LabelPrimary,
+    focusedPlaceholderColor = LabelTertiary,
+    unfocusedPlaceholderColor = LabelTertiary
 )

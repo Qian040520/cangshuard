@@ -19,24 +19,38 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.cangshu.ui.theme.Accent
+import com.cangshu.ui.theme.AmountStyle
+import com.cangshu.ui.theme.LabelSecondary
 import com.cangshu.ui.theme.LocalEmphasis
 import com.cangshu.viewmodel.OverviewStats
 
-/** 自定义状态色板（按状态顺序取色） */
+/**
+ * 自定义状态色板（苹果语义色，按状态顺序取色）
+ * 颜色更克制，不使用高饱和色
+ */
 fun statusColor(index: Int): Color {
     val palette = listOf(
-        Color(0xFF3B82F6), // 蓝
-        Color(0xFFB8C0C8), // 灰
-        Color(0xFFFF5B4D), // 红
-        Color(0xFFF59E0B), // 橙
-        Color(0xFF10B981)  // 绿
+        Accent,                     // 蓝 - 服役中
+        Color(0xFFC7C7CC),          // 灰 - 已退役
+        Color(0xFFFF3B30),          // 红 - 已卖出
+        Color(0xFFFF9500),          // 橙
+        Color(0xFF34C759)           // 绿
     )
     return palette[index % palette.size]
 }
 
 /**
- * 资产总览卡片：物品数 / 总资产（蓝色高亮）/ 日均 + 自定义状态分布分段条（动态）
+ * 资产总览卡片 — 苹果极简风格
+ *
+ * 设计要点：
+ * - 数字是绝对主角，标签文字极轻
+ * - 左对齐而非居中，更像 iOS 小组件
+ * - 总资产用大号强调色，其他数据用标准字重
+ * - 分段条更细（4dp），圆角更圆润
+ * - 充足的留白，呼吸感强
  */
 @Composable
 fun OverviewCard(
@@ -45,38 +59,46 @@ fun OverviewCard(
 ) {
     GlassCard(
         modifier = modifier.fillMaxWidth(),
-        cornerRadius = 24.dp,
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 24.dp)
+        cornerRadius = 18.dp,
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 22.dp)
     ) {
         Column {
+            // 主统计区：总资产（大号突出）+ 物品数 / 日均
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Bottom
             ) {
+                // 物品数 - 小号
                 StatItem(
                     label = "物品数",
                     value = "${stats.count}",
-                    valueColor = MaterialTheme.colorScheme.onSurface,
+                    valueSize = StatSize.Small,
                     modifier = Modifier.weight(1f)
                 )
+                // 总资产 - 大号突出（视觉中心）
                 StatItem(
                     label = "总资产",
                     value = formatCurrency(stats.totalAssetValue),
                     valueColor = LocalEmphasis.current,
-                    valueStyle = MaterialTheme.typography.titleLarge,
+                    valueSize = StatSize.Large,
+                    textAlign = TextAlign.Center,
                     modifier = Modifier.weight(1.5f)
                 )
+                // 日均 - 小号
                 StatItem(
                     label = "日均",
                     value = formatCurrency(stats.totalDailyCost),
-                    valueColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1.5f)
+                    valueColor = LabelSecondary,
+                    valueSize = StatSize.Small,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.weight(1f)
                 )
             }
 
+            // 状态分布条
             if (stats.statusCounts.isNotEmpty()) {
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(24.dp))
                 StatusSegmentedBar(stats)
                 Spacer(Modifier.height(12.dp))
                 Row(
@@ -92,19 +114,51 @@ fun OverviewCard(
     }
 }
 
+/**
+ * 统计项尺寸规格
+ */
+private enum class StatSize {
+    Small,  // 辅助数据
+    Medium, // 标准数据
+    Large   // 突出数据
+}
+
 @Composable
 private fun StatItem(
     label: String,
     value: String,
-    valueColor: Color,
-    valueStyle: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.titleMedium,
+    valueColor: Color = MaterialTheme.colorScheme.onSurface,
+    valueSize: StatSize = StatSize.Medium,
+    textAlign: TextAlign = TextAlign.Start,
     modifier: Modifier = Modifier
 ) {
-    Column(modifier = modifier) {
+    val (labelStyle, valueStyle) = when (valueSize) {
+        StatSize.Small -> Pair(
+            MaterialTheme.typography.bodySmall,
+            MaterialTheme.typography.titleMedium
+        )
+        StatSize.Medium -> Pair(
+            MaterialTheme.typography.bodySmall,
+            MaterialTheme.typography.headlineSmall
+        )
+        StatSize.Large -> Pair(
+            MaterialTheme.typography.bodySmall,
+            AmountStyle
+        )
+    }
+
+    Column(
+        modifier = modifier,
+        horizontalAlignment = when (textAlign) {
+            TextAlign.Center -> Alignment.CenterHorizontally
+            TextAlign.End -> Alignment.End
+            else -> Alignment.Start
+        }
+    ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = labelStyle,
+            color = LabelSecondary
         )
         Text(
             text = value,
@@ -115,7 +169,10 @@ private fun StatItem(
     }
 }
 
-/** 分段进度条：按自定义状态数量占比着色（动态） */
+/**
+ * 分段进度条 — 苹果风格
+ * 更细（4dp）、更圆润、背景色更浅
+ */
 @Composable
 private fun StatusSegmentedBar(stats: OverviewStats) {
     val total = stats.statusCounts.sumOf { it.second }.coerceAtLeast(1)
@@ -123,10 +180,10 @@ private fun StatusSegmentedBar(stats: OverviewStats) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(8.dp)
+            .height(6.dp)
             .background(
-                color = Color(0xFFF2F2F2),
-                shape = RoundedCornerShape(4.dp)
+                color = Color(0xFFE8E8ED),
+                shape = RoundedCornerShape(3.dp)
             )
     ) {
         stats.statusCounts.forEachIndexed { index, (_, count) ->
@@ -135,8 +192,8 @@ private fun StatusSegmentedBar(stats: OverviewStats) {
                     modifier = Modifier
                         .weight(count.toFloat() / total)
                         .fillMaxWidth()
-                        .height(8.dp)
-                        .background(statusColor(index), RoundedCornerShape(4.dp))
+                        .height(6.dp)
+                        .background(statusColor(index), RoundedCornerShape(3.dp))
                 )
             }
         }
@@ -148,14 +205,14 @@ private fun LegendItem(color: Color, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             modifier = Modifier
-                .size(8.dp)
-                .background(color, RoundedCornerShape(4.dp))
+                .size(6.dp)
+                .background(color, RoundedCornerShape(3.dp))
         )
         Spacer(Modifier.width(6.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = LabelSecondary
         )
     }
 }

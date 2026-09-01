@@ -2,6 +2,8 @@ package com.cangshu.data.config
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.cangshu.domain.AssetStats
+import com.cangshu.domain.StatusOption
 import com.google.gson.Gson
 
 /**
@@ -9,7 +11,9 @@ import com.google.gson.Gson
  * - 状态：默认 3 项（服役中/已退役/已卖出），用户可新增（上限 4）、编辑（改名）
  * - 分类：默认若干项，用户可新增，无数量上限
  */
-data class StatusItem(val id: String, val name: String)
+
+/** 状态项实体定义在 domain 层（统计口径要用），此处保留旧名兼容既有调用 */
+typealias StatusItem = StatusOption
 
 class AssetConfigStore(context: Context) {
 
@@ -77,12 +81,7 @@ class AssetConfigStore(context: Context) {
             "数码", "图书", "服饰", "家居", "美妆", "食品", "运动", "游戏", "收藏", "其他"
         )
 
-        /** 旧固定枚举 raw → 新配置 id 兼容映射（存量数据） */
-        fun legacyStatusId(raw: String?): String? = when (raw) {
-            "inService" -> "s0"
-            "retired" -> "s1"
-            "sold" -> "s2"
-            else -> null
-        }
+        /** 旧固定枚举 raw → 新配置 id 兼容映射（存量数据），实现收敛在 domain 层 */
+        fun legacyStatusId(raw: String?): String? = AssetStats.legacyStatusId(raw)
     }
 }

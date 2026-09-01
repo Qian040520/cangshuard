@@ -85,6 +85,19 @@ object OcrHelper {
         )
     }
 
+    /**
+     * 无障碍屏幕文本行解析（磁贴一键记账）：
+     * 先对整页文本跑通用正则；金额 / 商户识别不到时按行级规则回退
+     * （「金额」关键字邻行、独立数字行、向X付款等界面文案）。
+     */
+    fun parseScreenLines(lines: List<String>): OcrResult {
+        val base = parse(lines.joinToString("\n"))
+        return base.copy(
+            amount = base.amount ?: extractAmountFromLines(lines),
+            merchant = base.merchant ?: extractMerchantFromLines(lines)
+        )
+    }
+
     /** 金额：优先 ¥/￥ 前缀，其次"xx 元" */
     private fun extractAmount(text: String): Double? {
         Regex("""[¥￥]\s*([0-9]+(?:\.[0-9]{1,2})?)""").find(text)?.let {
@@ -157,10 +170,68 @@ object OcrHelper {
             val name = it.groupValues[1].trim()
             if (name.isNotBlank()) return name
         }
-        // 常见支付文案行："已支付给 XXX"
-        Regex("""(?:已支付给|付款给|向)[：:\s]*([^\n]{2,20})""").find(text)?.let {
+        // 常见支付文案行："已支付给 XXX" / "付款给 XXX"
+        Regex("""(?:已支付给|付款给|支付给|转账给)[：:\s]*([^\n]{2,20})""").find(text)?.let {
             val name = it.groupValues[1].trim()
             if (name.isNotBlank()) return name
+        }
+        // "向 XXX 付款/转账/收钱"（惰性匹配，避免把"付款"吞进名字）
+        Regex("""向[：:\s]*([^\n]{2,20}?)[：:\s]*(?:付款|转账|收钱)""").find(text)?.let {
+            val name = it.groupValues[1].trim()
+            if (name.length >= 2) return name
+        }
+        return null
+    }
+
+    /** 行级金额回退：①「金额/应付/实付」同行 ② 关键字下一行 ③ 独立金额数字行（带小数） */
+    private fun extractAmountFromLines(lines: List<String>): Double? {
+        for (line in lines) {
+            Regex("""(?:金额|应付|实付)[：:\s]*[¥￥]?\s*([0-9,]+(?:\.[0-9]{1,2})?)""")
+                .find(line)?.let { m ->
+                    m.groupValues[1].replace(",", "").toDoubleOrNull()?.let { v ->
+                        if (v > 0) return v
+                    }
+                }
+        }
+        for (i in lines.indices) {
+            if (Regex("""(金额|应付|实付)""").containsMatchIn(lines[i])) {
+                val next = lines.getOrNull(i + 1)?.trim() ?: continue
+                Regex("""^[¥￥]?\s*([0-9,]+(?:\.[0-9]{1,2})?)\s*元?$""").find(next)?.let { m ->
+                    m.groupValues[1].replace(",", "").toDoubleOrNull()?.let { v ->
+                        if (v > 0) return v
+                    }
+                }
+            }
+        }
+        lines.map { it.trim() }
+            .firstOrNull { Regex("""^[0-9,]+\.[0-9]{1,2}$""").matches(it) }
+            ?.replace(",", "")?.toDoubleOrNull()?.let { v ->
+                if (v > 0) return v
+            }
+        return null
+    }
+
+    /** 行级商户回退：「付款给X/向X付款」同行，或「收款方」标签的下一行 */
+    private fun extractMerchantFromLines(lines: List<String>): String? {
+        val patterns = listOf(
+            Regex("""^(?:付款给|支付给|转账给)\s*(.{2,20})$"""),
+            Regex("""^向\s*(.+?)\s*(?:付款|转账|收钱)$"""),
+            Regex("""^向\s*([\u4e00-\u9fa5A-Za-z0-9·]{2,20})$""")
+        )
+        for (i in lines.indices) {
+            val line = lines[i].trim()
+            for (p in patterns) {
+                p.find(line)?.let { m ->
+                    val name = m.groupValues[1].trim()
+                    if (name.length >= 2) return name
+                }
+            }
+            if (Regex("""^(收款方|收款人|交易对方|对方|商户|商家)[：:]?\s*$""").matches(line)) {
+                val next = lines.getOrNull(i + 1)?.trim() ?: continue
+                if (next.length in 2..24 && !next.contains("¥") && !next.contains("￥")) {
+                    return next
+                }
+            }
         }
         return null
     }

@@ -22,6 +22,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cangshu.domain.Asset
+import com.cangshu.domain.AssetStats
 import com.cangshu.domain.AssetStatus
 import com.cangshu.domain.Bill
 import com.cangshu.domain.dailyCost
@@ -60,7 +61,7 @@ fun TrendsScreen(
                     Text(
                         text = "趋势",
                         style = MaterialTheme.typography.displayLarge,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.primary
                     )
                 },
                 actions = {
@@ -79,7 +80,7 @@ fun TrendsScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    containerColor = androidx.compose.ui.graphics.Color.Transparent
                 )
             )
         }
@@ -96,30 +97,21 @@ fun TrendsScreen(
 private fun AssetsTrends(viewModel: AssetViewModel, innerPadding: PaddingValues) {
     val assets by viewModel.allAssets.collectAsState()
 
-    val totalValue = assets.filter { it.shouldCountInTotal }.sumOf { it.price }
-    val totalDaily = assets.filter { it.shouldCountInDaily }.sumOf { it.dailyCost }
+    // 统计口径统一走 domain/AssetStats，与藏书页总览同源，避免两处数字漂移
+    val customStatuses by viewModel.statuses.collectAsState()
+    val summary = AssetStats.summarize(assets, customStatuses)
+    val totalValue = summary.totalValue
+    val totalDaily = summary.totalDailyCost
 
     // 环形图数据：自定义状态分布（动态）
-    val customStatuses by viewModel.statuses.collectAsState()
     val donutData = customStatuses.mapNotNull { s ->
-        val c = assets.count { viewModel.statusMatches(it.status, s.id) }
+        val c = assets.count { AssetStats.statusMatches(it.status, s.id) }
         if (c > 0) Triple(s.name, c.toDouble(), statusColor(customStatuses.indexOf(s))) else null
     }
 
-    val categoryData = assets.groupBy { it.category ?: "未分类" }
-        .map { (k, v) -> k to v.sumOf { it.price } }
-        .sortedByDescending { it.second }
-        .take(6)
-
-    val dailyCostData = assets.filter { it.shouldCountInDaily }
-        .sortedByDescending { it.dailyCost }
-        .take(6)
-        .map { it.name.ifBlank { "未命名" } to it.dailyCost }
-
-    val valueData = assets.filter { it.shouldCountInTotal }
-        .sortedByDescending { it.price }
-        .take(6)
-        .map { it.name.ifBlank { "未命名" } to it.price }
+    val categoryData = AssetStats.topByCategory(assets)
+    val dailyCostData = AssetStats.topByDailyCost(assets)
+    val valueData = AssetStats.topByValue(assets)
 
     if (assets.isEmpty()) {
         EmptyState(message = "藏书暂无数据", modifier = Modifier.padding(innerPadding))
@@ -224,7 +216,7 @@ private fun BillsTrends(viewModel: ExpenseViewModel, innerPadding: PaddingValues
     ) {
         Card(
             shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
         ) {
             Row(
@@ -233,10 +225,10 @@ private fun BillsTrends(viewModel: ExpenseViewModel, innerPadding: PaddingValues
                     .padding(20.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                BannerItem("总支出", formatCurrency(totalExpense))
-                BannerItem("总收入", formatCurrency(totalIncome))
-                BannerItem("净消费", formatCurrency(net))
-                BannerItem("账单数", "${bills.size}")
+                BannerItem("总支出", formatCurrency(totalExpense), true)
+                BannerItem("总收入", formatCurrency(totalIncome), false)
+                BannerItem("净消费", formatCurrency(net), false)
+                BannerItem("账单数", "${bills.size}", false)
             }
         }
 
@@ -294,7 +286,7 @@ private fun navyGradient(index: Int): Color {
 private fun OverviewBanner(totalValue: Double, totalDaily: Double, count: Int) {
     Card(
         shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Row(
@@ -303,25 +295,26 @@ private fun OverviewBanner(totalValue: Double, totalDaily: Double, count: Int) {
                 .padding(20.dp),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            BannerItem("总资产", formatCurrency(totalValue))
-            BannerItem("日均消耗", formatCurrency(totalDaily))
-            BannerItem("物品数", "$count")
+            BannerItem("总资产", formatCurrency(totalValue), true)
+            BannerItem("日均消耗", formatCurrency(totalDaily), false)
+            BannerItem("物品数", "$count", false)
         }
     }
 }
 
 @Composable
-private fun BannerItem(label: String, value: String) {
+private fun BannerItem(label: String, value: String, isPrimary: Boolean = false) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f)
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Text(
             text = value,
             style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onPrimary,
+            color = if (isPrimary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            fontWeight = if (isPrimary) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium,
             modifier = Modifier.padding(top = 4.dp)
         )
     }

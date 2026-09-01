@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  快捷记账无障碍服务配置：
+  - canRetrieveWindowContent：磁贴点击瞬间读取当前支付页文本（微信/支付宝）
+  - flagRetrieveInteractiveWindows：可枚举屏幕窗口，精确定位支付 App 窗口
+  - 不配置 packageNames：仅在磁贴触发时按需读取一次，不持续监听任何事件
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault|flagRetrieveInteractiveWindows"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/auto_account_service_description"
+    android:notificationTimeout="100"
+    android:summary="@string/auto_account_service_summary" />

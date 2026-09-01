@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.cangshu.data.config.AssetConfigStore
 import com.cangshu.data.repository.AssetRepository
 import com.cangshu.domain.Asset
+import com.cangshu.domain.AssetStats
 import com.cangshu.domain.SortDirection
 import com.cangshu.domain.SortRule
 import com.cangshu.domain.dailyCost
@@ -75,16 +76,7 @@ class AssetViewModel(
             sortRule,
             sortDirection
         ) { list, category, status, rule, direction ->
-            var result = list
-            if (category != null) {
-                result = if (category == "未分类") {
-                    result.filter { it.category.isNullOrBlank() }
-                } else {
-                    result.filter { it.category == category }
-                }
-            }
-            if (status != null) result = result.filter { statusMatches(it.status, status) }
-            sortAssets(result, rule, direction)
+            sortAssets(AssetStats.filter(list, category, status), rule, direction)
         }.combine(tagFilter) { list, tag ->
             if (tag == null) list else list.filter { it.tags.contains(tag) }
         }.combine(searchQuery) { list, query ->
@@ -95,29 +87,15 @@ class AssetViewModel(
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    /** 总览统计（状态分布按自定义状态动态统计） */
+    /** 总览统计（口径与趋势页共用 domain/AssetStats，避免两处各算各的） */
     val overview: StateFlow<OverviewStats> =
         combine(source, categoryFilter, statusFilter, statuses) { list, category, status, sts ->
-            var result = list
-            if (category != null) {
-                result = if (category == "未分类") {
-                    result.filter { it.category.isNullOrBlank() }
-                } else {
-                    result.filter { it.category == category }
-                }
-            }
-            if (status != null) result = result.filter { statusMatches(it.status, status) }
-            val totalValue = result.filter { it.shouldCountInTotal }.sumOf { it.price }
-            val totalDaily = result.filter { it.shouldCountInDaily }.sumOf { it.dailyCost }
-            val counts = sts.mapNotNull { s ->
-                val c = result.count { statusMatches(it.status, s.id) }
-                if (c > 0) s.name to c else null
-            }
+            val s = AssetStats.summarize(list, sts, category, status)
             OverviewStats(
-                count = result.size,
-                totalAssetValue = totalValue,
-                totalDailyCost = totalDaily,
-                statusCounts = counts
+                count = s.count,
+                totalAssetValue = s.totalValue,
+                totalDailyCost = s.totalDailyCost,
+                statusCounts = s.statusCounts
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), OverviewStats())
 
@@ -159,9 +137,9 @@ class AssetViewModel(
         return "未命名"
     }
 
-    /** 条目状态是否匹配筛选 id（兼容旧 raw 值） */
+    /** 条目状态是否匹配筛选 id（兼容旧 raw 值），实现收敛在 domain 层 */
     fun statusMatches(assetStatus: String?, filterId: String): Boolean =
-        assetStatus == filterId || AssetConfigStore.legacyStatusId(assetStatus) == filterId
+        AssetStats.statusMatches(assetStatus, filterId)
 
     /** 当前可用分类（动态） */
     fun availableCategories(): List<String> = categories.value

@@ -4,8 +4,10 @@ import android.app.Application
 import com.cangshu.data.local.CangshuDatabase
 import com.cangshu.data.repository.AssetRepository
 import com.cangshu.data.repository.BillRepository
+import com.cangshu.data.repository.ImageFileCleaner
 import com.cangshu.data.sync.LocalOnlySyncRepository
 import com.cangshu.data.sync.SyncRepository
+import com.cangshu.util.ImageStorage
 import java.io.File
 
 /**
@@ -15,8 +17,17 @@ class CangshuApp : Application() {
 
     private val database by lazy { CangshuDatabase.getInstance(this) }
 
-    val assetRepository: AssetRepository by lazy { AssetRepository(database.assetDao()) }
-    val billRepository: BillRepository by lazy { BillRepository(database.billDao()) }
+    // 删除记录时同步清理磁盘图片，避免孤儿文件只增不减
+    private val imageCleaner = ImageFileCleaner { paths ->
+        paths.forEach(ImageStorage::deleteImage)
+    }
+
+    val assetRepository: AssetRepository by lazy {
+        AssetRepository(database.assetDao(), imageCleaner)
+    }
+    val billRepository: BillRepository by lazy {
+        BillRepository(database.billDao(), imageCleaner)
+    }
     val syncRepository: SyncRepository by lazy { LocalOnlySyncRepository() }
 
     /** 估算本地存储占用（数据库 + 图片目录） */
@@ -34,5 +45,22 @@ class CangshuApp : Application() {
             bytes < 1024 * 1024 -> String.format(java.util.Locale.CHINA, "%.1f KB", bytes / 1024.0)
             else -> String.format(java.util.Locale.CHINA, "%.1f MB", bytes / 1024.0 / 1024.0)
         }
+    }
+
+    /**
+     * 收集数据库仍在引用的全部图片路径（藏书主图 / 附加图 / 账单背景图）。
+     * 清除缓存时以此为白名单，只删未引用的孤儿文件，避免误删用户图片。
+     */
+    suspend fun referencedImagePaths(): Set<String> {
+        val paths = HashSet<String>()
+        // 藏书（isAsset=true）与心愿（isAsset=false）共用 assets 表，两边都要收集
+        (assetRepository.getAllOnce(true) + assetRepository.getAllOnce(false)).forEach { a ->
+            a.imagePath?.let(paths::add)
+            paths.addAll(a.additionalImages)
+        }
+        billRepository.getAllOnce().forEach { b ->
+            b.backgroundImagePath?.let(paths::add)
+        }
+        return paths
     }
 }

@@ -2,67 +2,152 @@ package com.cangshu.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// ============ 蓝白主题设计系统：柔和低饱和蓝 + 浅灰白底 ============
+// ============ 苹果极简设计系统：中性层次 + 精炼强调色 ============
+//
+// 设计哲学：
+// - 用排版和间距创造层级，而非色彩
+// - 强调色只用于关键交互点，绝不滥用
+// - 背景纯白，分割靠极细描边和留白
+// - 深色模式遵循 iOS 15+ 系统色规范
 
-// ---- 品牌主色（柔和低饱和蓝）----
-val BrandBlue = Color(0xFF3B82F6)           // 主色：柔和蓝（tab选中/底部导航激活/开关/悬浮按钮）
-val BrandBlueDark = Color(0xFF2563EB)       // 高亮数字 / 强调
-val BrandBlueLight = Color(0xFFE8F1FD)      // 淡蓝容器底
-val BrandBlueDeep = Color(0xFF1E4FD8)       // 蓝底深字
+// ---- 品牌强调色（苹果蓝调，克制使用）----
+// 仅用于：主按钮、选中态、链接、关键数字高亮
+val Accent = Color(0xFF007AFF)           // 苹果系统蓝（精炼）
+val AccentPressed = Color(0xFF0051D5)    // 按压态
+val AccentSoft = Color(0xFFE8F0FF)       // 淡蓝容器（极克制）
 
-// ---- 中性墨色（大标题#111 正文#222 辅助#888）----
-val InkBlack = Color(0xFF111111)            // 大标题 / 深文字
-val InkBody = Color(0xFF222222)             // 正文
-val InkSecondary = Color(0xFF888888)        // 辅助次要文字
-val InkOutline = Color(0xFFE5E5E5)          // 浅灰描边
-val InkOutlineVariant = Color(0xFFEDEDED)   // 更浅描边/分割线
-val InkCardBorder = Color(0xFFF0F0F0)       // 卡片细边框
+// ---- 中性墨色层级（苹果语义色）----
+// 层级靠透明度和灰度区分，而非不同色相
+val LabelPrimary = Color(0xFF1D1D1F)     // 主要文字（深灰黑，非纯黑）
+val LabelSecondary = Color(0xFF86868B)   // 次要文字（中灰，苹果系统灰）
+val LabelTertiary = Color(0xFFC7C7CC)    // 三级文字/占位符
+val LabelQuaternary = Color(0xFFE8E8ED)  // 四级（最浅）
 
-// ---- 背景（浅灰白 + 顶部淡蓝渐变）----
-val LightBackground = Color(0xFFF7F9FC)     // 页面底色
-val LightBackgroundTop = Color(0xFFEFF5FE)  // 渐变顶：淡蓝
-val LightBackgroundBottom = Color(0xFFF7F9FC) // 渐变底
-val LightSurface = Color(0xFFFFFFFF)         // 纯白卡片
-val LightOnSurface = Color(0xFF111111)       // 深色文字
-val LightOnSurfaceVariant = Color(0xFF888888) // 浅灰辅助
-val LightOutline = Color(0xFFE5E5E5)         // 浅灰描边
-val ErrorRed = Color(0xFFD04545)
+// ---- 分隔线 & 描边 ----
+// 统一为极细发丝线，存在感极低
+val Separator = Color(0xFFE5E5EA)        // 主分隔线
+val SeparatorOpaque = Color(0xFFF2F2F7)  // 不透明分隔线（列表背景）
+val BorderHairline = Color(0xFFEDEDED)   // 卡片细边（极浅，几乎不可见）
 
-// ---- 卡片材质（95% 白 + 浅灰细边，轻量简约）----
+// ---- 背景层级（苹果分组样式）----
+val SystemBackground = Color(0xFFFFFFFF)         // 主背景（纯白）
+val SecondarySystemBackground = Color(0xFFF2F2F7) // 二级背景（分组卡片底）
+val TertiarySystemBackground = Color(0xFFFFFFFF)  // 三级背景
+
+// ---- 填充色（苹果 Fill 语义色）----
+val FillPrimary = Color(0x14000000)       // 一级填充（透明度 7.8%）
+val FillSecondary = Color(0x0A000000)     // 二级填充（4.7%）
+val FillTertiary = Color(0x05000000)      // 三级填充（2%）
+
+// ---- 深色模式：iOS 深色系统色 ----
+val DarkLabelPrimary = Color(0xFFF5F5F7)
+val DarkLabelSecondary = Color(0xFF98989D)
+val DarkLabelTertiary = Color(0xFF636366)
+val DarkLabelQuaternary = Color(0xFF3A3A3C)
+
+val DarkSeparator = Color(0xFF38383A)
+val DarkSeparatorOpaque = Color(0xFF2C2C2E)
+val DarkBorderHairline = Color(0xFF2C2C2E)
+
+val DarkSystemBackground = Color(0xFF1C1C1E)     // 主背景
+val DarkSecondarySystemBackground = Color(0xFF2C2C2E) // 二级
+val DarkTertiarySystemBackground = Color(0xFF3A3A3C)  // 三级
+
+val DarkFillPrimary = Color(0x1FFFFFFF)
+val DarkFillSecondary = Color(0x14FFFFFF)
+val DarkFillTertiary = Color(0x0AFFFFFF)
+
+// ---- 功能色（苹果语义色）----
+val SystemRed = Color(0xFFFF3B30)
+val SystemGreen = Color(0xFF34C759)
+val SystemOrange = Color(0xFFFF9500)
+val SystemYellow = Color(0xFFFFCC00)
+val SystemPurple = Color(0xFFAF52DE)
+val SystemPink = Color(0xFFFF2D55)
+val SystemTeal = Color(0xFF30B0C7)
+val SystemIndigo = Color(0xFF5856D6)
+
+// ---- 状态小圆点（沿用系统语义色）----
+val StatusInService = Accent              // 服役中：强调色
+val StatusRetired = LabelTertiary         // 已退役：三级灰
+val StatusSold = SystemRed                // 已卖出：系统红
+
+// ---- 兼容旧引用名（平滑过渡用）----
+@Deprecated("Use Accent instead", ReplaceWith("Accent"))
+val BrandGreenDeep = AccentPressed
+@Deprecated("Use Accent instead", ReplaceWith("Accent"))
+val BrandBlue = Accent
+@Deprecated("Use Accent instead", ReplaceWith("Accent"))
+val BrandBlueDark = Accent
+@Deprecated("Use AccentSoft instead", ReplaceWith("AccentSoft"))
+val BrandBlueLight = AccentSoft
+@Deprecated("Use AccentPressed instead", ReplaceWith("AccentPressed"))
+val BrandBlueDeep = AccentPressed
+
+@Deprecated("Use LabelPrimary instead", ReplaceWith("LabelPrimary"))
+val InkBlack = LabelPrimary
+@Deprecated("Use LabelPrimary instead", ReplaceWith("LabelPrimary"))
+val InkBody = LabelPrimary
+@Deprecated("Use LabelSecondary instead", ReplaceWith("LabelSecondary"))
+val InkSecondary = LabelSecondary
+@Deprecated("Use Separator instead", ReplaceWith("Separator"))
+val InkOutline = Separator
+@Deprecated("Use SeparatorOpaque instead", ReplaceWith("SeparatorOpaque"))
+val InkOutlineVariant = SeparatorOpaque
+@Deprecated("Use BorderHairline instead", ReplaceWith("BorderHairline"))
+val InkCardBorder = BorderHairline
+
+@Deprecated("Use SystemBackground instead", ReplaceWith("SystemBackground"))
+val LightBackground = SystemBackground
+@Deprecated("Use SystemBackground instead", ReplaceWith("SystemBackground"))
+val LightBackgroundTop = SystemBackground
+@Deprecated("Use SystemBackground instead", ReplaceWith("SystemBackground"))
+val LightBackgroundBottom = SystemBackground
+@Deprecated("Use SystemBackground instead", ReplaceWith("SystemBackground"))
+val LightSurface = SystemBackground
+@Deprecated("Use LabelPrimary instead", ReplaceWith("LabelPrimary"))
+val LightOnSurface = LabelPrimary
+@Deprecated("Use LabelSecondary instead", ReplaceWith("LabelSecondary"))
+val LightOnSurfaceVariant = LabelSecondary
+@Deprecated("Use Separator instead", ReplaceWith("Separator"))
+val LightOutline = Separator
+@Deprecated("Use SystemRed instead", ReplaceWith("SystemRed"))
+val ErrorRed = SystemRed
+
+// 玻璃态系列（苹果风格不使用玻璃态，统一为纯白 + 极细边）
+@Deprecated("Apple style uses pure white cards, not glass effect")
 val GlassWhite = Color(0xFFFFFFFF)
-val GlassWhiteAlpha70 = Color(0xF2FFFFFF)
-val GlassWhiteAlpha50 = Color(0xE6FFFFFF)
-val GlassWhiteAlpha30 = Color(0xCCFFFFFF)
-val GlassBorder = Color(0xFFF0F0F0)
-val GlassBorderStrong = Color(0xFFE5E5E5)
+@Deprecated("Apple style uses pure white cards, not glass effect")
+val GlassWhiteAlpha70 = Color(0xFFFFFFFF)
+@Deprecated("Apple style uses pure white cards, not glass effect")
+val GlassWhiteAlpha50 = Color(0xFFFFFFFF)
+@Deprecated("Apple style uses pure white cards, not glass effect")
+val GlassWhiteAlpha30 = Color(0xFFFFFFFF)
+@Deprecated("Use BorderHairline instead", ReplaceWith("BorderHairline"))
+val GlassBorder = BorderHairline
+@Deprecated("Use Separator instead", ReplaceWith("Separator"))
+val GlassBorderStrong = Separator
 
-// ---- 深色模式 ----
-val DarkBackground = Color(0xFF111318)
-val DarkBackgroundTop = Color(0xFF161A22)
-val DarkBackgroundBottom = Color(0xFF0E1014)
-val DarkSurface = Color(0xFF1A1E26)
-val DarkOnSurface = Color(0xFFF2F4F8)
-val DarkOnSurfaceVariant = Color(0xFF9AA3B2)
-val DarkOutline = Color(0xFF2A2F3A)
+// 深色模式兼容
+@Deprecated("Use DarkSecondarySystemBackground instead", ReplaceWith("DarkSecondarySystemBackground"))
+val GlassDarkAlpha40 = DarkSecondarySystemBackground
+@Deprecated("Use DarkBorderHairline instead", ReplaceWith("DarkBorderHairline"))
+val GlassDarkBorder = DarkBorderHairline
+
+// 深色旧引用
+@Deprecated("Use DarkSystemBackground instead", ReplaceWith("DarkSystemBackground"))
+val DarkBackground = DarkSystemBackground
+@Deprecated("Use DarkSystemBackground instead", ReplaceWith("DarkSystemBackground"))
+val DarkBackgroundTop = DarkSystemBackground
+@Deprecated("Use DarkSystemBackground instead", ReplaceWith("DarkSystemBackground"))
+val DarkBackgroundBottom = DarkSystemBackground
+@Deprecated("Use DarkSecondarySystemBackground instead", ReplaceWith("DarkSecondarySystemBackground"))
+val DarkSurface = DarkSecondarySystemBackground
+@Deprecated("Use DarkLabelPrimary instead", ReplaceWith("DarkLabelPrimary"))
+val DarkOnSurface = DarkLabelPrimary
+@Deprecated("Use DarkLabelSecondary instead", ReplaceWith("DarkLabelSecondary"))
+val DarkOnSurfaceVariant = DarkLabelSecondary
+@Deprecated("Use DarkSeparator instead", ReplaceWith("DarkSeparator"))
+val DarkOutline = DarkSeparator
+@Deprecated("Use AccentSoft (dark) instead")
 val DarkPrimaryContainer = Color(0xFF1B2A4A)
-val GlassDarkAlpha40 = Color(0xE61A1E26)
-val GlassDarkBorder = Color(0xFF2A2F3A)
-
-// ---- 状态小圆点 ----
-val StatusInService = Color(0xFF3B82F6)     // 服役中：蓝点
-val StatusRetired = Color(0xFFB8C0C8)       // 已退役：灰点
-val StatusSold = Color(0xFFFF5B4D)          // 已卖出：红点
-
-// ---- 兼容旧引用名（内部已不再使用，防止遗漏编译错）----
-val NavyPrimary = BrandBlue
-val NavyLight = BrandBlueDark
-val SkyBlue = BrandBlue
-val SkyBlueLight = BrandBlueLight
-val NavyPrimaryContainer = BrandBlueLight
-val NavyOnPrimary = Color.White
-val BrandGreen = BrandBlue
-val BrandGreenDark = BrandBlueDark
-val BrandGreenLight = BrandBlueLight
-val BrandGreenDeep = BrandBlueDeep
-val GlassNavyAlpha60 = Color(0xF2FFFFFF)
-val GlassNavyAlpha40 = Color(0xE6FFFFFF)

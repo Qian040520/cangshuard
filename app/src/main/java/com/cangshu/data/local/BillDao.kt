@@ -35,6 +35,10 @@ interface BillDao {
     @Query("SELECT * FROM bills WHERE id = :id")
     suspend fun getById(id: String): BillEntity?
 
+    /** 批量取实体（删除前先读出图片路径，用于同步清理文件） */
+    @Query("SELECT * FROM bills WHERE id IN (:ids)")
+    suspend fun getByIds(ids: List<String>): List<BillEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(bill: BillEntity)
 

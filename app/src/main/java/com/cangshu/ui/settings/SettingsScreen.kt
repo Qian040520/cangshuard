@@ -1,6 +1,11 @@
 package com.cangshu.ui.settings
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -8,7 +13,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Person
@@ -19,16 +23,25 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import com.cangshu.AutoAccountService
 import com.cangshu.CangshuApp
 import com.cangshu.ui.theme.ThemeMode
 import com.cangshu.ui.theme.cangshuFilterChipColors
-import java.io.File
+import com.cangshu.util.DataBackup
+import com.cangshu.util.ImageStorage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * 设置页：
  * ① 常规设置（占位，可扩展）
- * ② 快捷记账磁贴引导（下拉通知栏添加快捷记账入口）
+ * ② 快捷记账（磁贴一键识别支付页 + 一次性设置引导）
  * ③ 缓存管理（清除缓存）
  * ④ 关于软件（作者：别凶小怪兽）
  */
@@ -54,15 +67,68 @@ fun SettingsScreen(
     }
 
     var storageUsage by remember { mutableStateOf(app.storageUsage()) }
+    var showClearConfirm by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
+    /**
+     * 清除图片缓存：只删数据库未引用的孤儿文件，绝不动用户已保存的图片。
+     * 旧实现直接删空 filesDir/images，而藏书主图 / 附加图 / 账单截图都存在这里，会永久丢图。
+     */
     fun clearCache() {
-        try {
-            val dir = File(context.filesDir, "images")
-            if (dir.exists()) dir.walkTopDown().sortedByDescending { it.absolutePath.length }.forEach { it.delete() }
+        scope.launch {
+            val removed = withContext(Dispatchers.IO) {
+                val referenced = app.referencedImagePaths()
+                ImageStorage.deleteOrphans(context, referenced)
+            }
             storageUsage = app.storageUsage()
-            Toast.makeText(context, "缓存已清除", Toast.LENGTH_SHORT).show()
-        } catch (e: Exception) {
-            Toast.makeText(context, "清除失败", Toast.LENGTH_SHORT).show()
+            Toast.makeText(
+                context,
+                if (removed > 0) "已清除 $removed 个未使用的图片" else "没有可清除的缓存",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    // ---- 数据备份：导出 / 导入（SAF 系统文件选择器，无需存储权限） ----
+    var showImportConfirm by remember { mutableStateOf(false) }
+    var backupBusy by remember { mutableStateOf(false) }
+
+    fun backupFileName(): String =
+        "cangshu-backup-" + java.text.SimpleDateFormat("yyyyMMdd-HHmm", java.util.Locale.CHINA)
+            .format(java.util.Date()) + ".zip"
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                backupBusy = true
+                val result = DataBackup.export(context, app.assetRepository, app.billRepository, uri)
+                backupBusy = false
+                result.onSuccess { n ->
+                    Toast.makeText(context, "已导出 $n 条记录（含图片）", Toast.LENGTH_LONG).show()
+                }.onFailure { e ->
+                    Toast.makeText(context, "导出失败：${e.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                backupBusy = true
+                val result = DataBackup.import(context, app.assetRepository, app.billRepository, uri)
+                backupBusy = false
+                storageUsage = app.storageUsage()
+                result.onSuccess { n ->
+                    Toast.makeText(context, "已导入 $n 条记录", Toast.LENGTH_LONG).show()
+                }.onFailure { e ->
+                    Toast.makeText(context, "导入失败：${e.message}", Toast.LENGTH_LONG).show()
+                }
+            }
         }
     }
 
@@ -73,16 +139,11 @@ fun SettingsScreen(
                     Text(
                         text = "设置",
                         style = MaterialTheme.typography.displayLarge,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.primary
                     )
                 },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "返回")
-                    }
-                },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+                    containerColor = androidx.compose.ui.graphics.Color.Transparent
                 )
             )
         }
@@ -92,7 +153,8 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // ① 常规设置
@@ -141,32 +203,15 @@ fun SettingsScreen(
                 )
             }
 
-            // ② 快捷记账磁贴引导
+            // ② 快捷记账（磁贴一键识别支付页）
             SettingsCard(title = "快捷记账") {
                 Text(
-                    text = "在通知栏快捷设置中点击「快捷记账」，即可从相册选择付款页面截图，自动识别金额、收款方等信息并预填账单。",
+                    text = "在微信 / 支付宝付款页，下拉通知栏点一下「快捷记账」磁贴：金额、商户、支付方式自动识别，时间取当下，位置自动定位，全部填入新账单卡片；商品图片可加可不加。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.TouchApp, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(10.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("如何添加磁贴", style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            "① 下拉通知栏 → ② 点击右上角铅笔（编辑） → ③ 将「快捷记账」拖入快捷设置区 → ④ 完成后点一下即可快捷记账",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    text = "小贴士：先在支付页按系统截屏键截图，再点磁贴选择该截图；识别不到的字段可手动补录。",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                QuickAccountSetupSection()
             }
 
             // ③ 缓存管理
@@ -184,9 +229,35 @@ fun SettingsScreen(
                             Text(storageUsage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    TextButton(onClick = ::clearCache) {
+                    TextButton(onClick = { showClearConfirm = true }) {
                         Icon(Icons.Outlined.DeleteSweep, contentDescription = null, modifier = Modifier.padding(end = 4.dp))
                         Text("清除")
+                    }
+                }
+            }
+
+            // ③ 数据备份（导出 zip 含图片 / 导入合并恢复）
+            SettingsCard(title = "数据备份") {
+                Text(
+                    text = "所有数据只存在本机，卸载或换机会丢失。定期导出备份，可随时完整恢复（含图片）。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { exportLauncher.launch(backupFileName()) },
+                        enabled = !backupBusy,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(if (backupBusy) "处理中…" else "导出备份", maxLines = 1)
+                    }
+                    OutlinedButton(
+                        onClick = { showImportConfirm = true },
+                        enabled = !backupBusy,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("导入恢复", maxLines = 1)
                     }
                 }
             }
@@ -222,6 +293,52 @@ fun SettingsScreen(
             }
         }
     }
+
+    // 清除缓存二次确认：文案明确说明不会删除已保存的图片
+    if (showClearConfirm) {
+        AlertDialog(
+            onDismissRequest = { showClearConfirm = false },
+            title = { Text("清除图片缓存？") },
+            text = {
+                Text(
+                    "仅删除未被任何藏书或账单引用的图片；你已保存的藏书主图、附加图和账单截图不受影响。",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showClearConfirm = false
+                    clearCache()
+                }) { Text("清除") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearConfirm = false }) { Text("取消") }
+            }
+        )
+    }
+
+    // 导入前确认：说明合并策略（同 id 覆盖，其余保留），避免误以为会清空现有数据
+    if (showImportConfirm) {
+        AlertDialog(
+            onDismissRequest = { showImportConfirm = false },
+            title = { Text("导入备份？") },
+            text = {
+                Text(
+                    "导入将与现有数据合并：相同记录会被备份覆盖，现有其他记录保留不动。建议先导出一份当前数据。",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showImportConfirm = false
+                    importLauncher.launch(arrayOf("application/zip", "application/octet-stream"))
+                }) { Text("选择备份文件") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showImportConfirm = false }) { Text("取消") }
+            }
+        )
+    }
 }
 
 @Composable
@@ -247,6 +364,99 @@ private fun SettingsCard(
             )
             content()
         }
+    }
+}
+
+/**
+ * 快捷记账一次性设置区：无障碍服务状态（从系统设置返回时自动刷新）
+ * + 跳转开启入口 + 定位授权入口 + 三步说明
+ */
+@Composable
+private fun QuickAccountSetupSection() {
+    val context = LocalContext.current
+    var serviceOn by remember { mutableStateOf(AutoAccountService.isRunning()) }
+    var locationGranted by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED
+        )
+    }
+
+    // 从系统「无障碍 / 权限」设置页返回时刷新状态
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                serviceOn = AutoAccountService.isRunning()
+                locationGranted = ContextCompat.checkSelfPermission(
+                    context, Manifest.permission.ACCESS_FINE_LOCATION
+                ) == PackageManager.PERMISSION_GRANTED
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val locationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted -> locationGranted = granted }
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        // 服务运行状态
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .background(
+                        if (serviceOn) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                        RoundedCornerShape(4.dp)
+                    )
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = if (serviceOn) "识别服务运行中 · 磁贴即点即记"
+                else "识别服务未开启 · 点击磁贴会弹出引导",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        // 操作入口：无障碍设置 + 定位授权
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = {
+                    context.startActivity(
+                        Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                    )
+                },
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(Icons.Outlined.TouchApp, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(if (serviceOn) "查看服务" else "开启服务", maxLines = 1)
+            }
+            OutlinedButton(
+                onClick = { locationLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION) },
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(if (locationGranted) "定位已授权" else "授权定位", maxLines = 1)
+            }
+        }
+
+        // 三步说明（均为一次性操作）
+        Text(
+            text = "① 下拉通知栏，点铅笔编辑，把「快捷记账」拖入快捷设置区\n" +
+                "② 系统设置 → 无障碍 → 开启「快捷记账（点击磁贴瞬间读取支付页）」\n" +
+                "③ 授权定位（一次即可，用于自动填写位置）",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = "小贴士：识别结果先填入表单，确认无误后点「保存」即生成账单卡片；金额识别不到时手动补一下即可。",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 

@@ -113,4 +113,11 @@ val Asset.shouldCountInDaily: Boolean
 val Asset.isActuallySold: Boolean
     get() = isSold || status == AssetStatus.SOLD.raw
 
+/** 引用的全部图片文件路径（删除记录 / 清理孤儿缓存时用） */
+val Asset.imagePaths: List<String>
+    get() = listOfNotNull(imagePath) + additionalImages
+
+val Bill.imagePaths: List<String>
+    get() = listOfNotNull(backgroundImagePath)
+
 fun Asset.copyWithTimestamp(): Asset = copy(updatedAt = System.currentTimeMillis())

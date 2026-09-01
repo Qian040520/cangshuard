@@ -25,6 +25,10 @@ interface AssetDao {
     @Query("SELECT * FROM assets WHERE id = :id")
     suspend fun getById(id: String): AssetEntity?
 
+    /** 批量取实体（删除前先读出图片路径，用于同步清理文件） */
+    @Query("SELECT * FROM assets WHERE id IN (:ids)")
+    suspend fun getByIds(ids: List<String>): List<AssetEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(asset: AssetEntity)
 

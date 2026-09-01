@@ -1,3 +1,8 @@
 <resources>
     <string name="app_name">藏书</string>
+
+    <!-- 快捷记账无障碍服务 -->
+    <string name="auto_account_service_label">快捷记账</string>
+    <string name="auto_account_service_summary">点击磁贴瞬间读取支付页文字，自动填账</string>
+    <string name="auto_account_service_description">仅在点击通知栏「快捷记账」磁贴的瞬间，读取当前支付页面（微信、支付宝等）中的金额与商户文字，用于自动填写账单。本服务不持续监听屏幕，不保存、不上传任何页面内容。</string>
 </resources>
