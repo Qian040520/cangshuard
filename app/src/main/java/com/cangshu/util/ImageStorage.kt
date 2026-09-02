@@ -76,9 +76,10 @@ object ImageStorage {
     /** 先读边界算 inSampleSize，再解码，避免大图直接进内存导致 OOM */
     private fun decodeSampled(context: Context, uri: Uri): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        context.contentResolver.openInputStream(uri)?.use {
-            BitmapFactory.decodeStream(it, null, bounds)
-        } ?: return null
+        // inJustDecodeBounds 模式下 decodeStream 返回 null（只填充 outWidth/outHeight），
+        // 不能用 `?: return null` 判空，否则 bounds 阶段就提前返回、图片永远保存失败。
+        val boundsStream = context.contentResolver.openInputStream(uri) ?: return null
+        boundsStream.use { BitmapFactory.decodeStream(it, null, bounds) }
         val w = bounds.outWidth
         val h = bounds.outHeight
         if (w <= 0 || h <= 0) return null

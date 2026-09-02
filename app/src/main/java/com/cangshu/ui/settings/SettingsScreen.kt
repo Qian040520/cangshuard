@@ -203,10 +203,10 @@ fun SettingsScreen(
                 )
             }
 
-            // ② 快捷记账（磁贴一键识别支付页）
+            // ② 快捷记账（主推选付款截图 OCR，无障碍读支付页为可开关的实验选项）
             SettingsCard(title = "快捷记账") {
                 Text(
-                    text = "在微信 / 支付宝付款页，下拉通知栏点一下「快捷记账」磁贴：金额、商户、支付方式自动识别，时间取当下，位置自动定位，全部填入新账单卡片；商品图片可加可不加。",
+                    text = "付款后截一张图，点记账页右上角相机图标（或下拉通知栏点「快捷记账」磁贴），选这张支付截图，金额、商户、支付方式自动识别并填入新账单。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -368,12 +368,17 @@ private fun SettingsCard(
 }
 
 /**
- * 快捷记账一次性设置区：无障碍服务状态（从系统设置返回时自动刷新）
- * + 跳转开启入口 + 定位授权入口 + 三步说明
+ * 快捷记账设置区：
+ * - 主路径为选付款截图 OCR（无需任何授权）
+ * - 无障碍读支付页为可开关的实验选项，默认关闭；打开后显示服务状态与开启入口
+ * - 定位授权（可选，无障碍路径静默定位用）
  */
 @Composable
 private fun QuickAccountSetupSection() {
     val context = LocalContext.current
+    val app = context.applicationContext as CangshuApp
+    var autoCaptureEnabled by remember { mutableStateOf(app.quickAccountConfigStore.autoCaptureEnabled) }
+
     var serviceOn by remember { mutableStateOf(AutoAccountService.isRunning()) }
     var locationGranted by remember {
         mutableStateOf(
@@ -402,58 +407,74 @@ private fun QuickAccountSetupSection() {
     ) { granted -> locationGranted = granted }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // 服务运行状态
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .background(
-                        if (serviceOn) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                        RoundedCornerShape(4.dp)
-                    )
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = if (serviceOn) "识别服务运行中 · 磁贴即点即记"
-                else "识别服务未开启 · 点击磁贴会弹出引导",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+        // 无障碍读支付页开关（实验性，默认关闭）
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("无障碍读支付页（实验性）", style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    "在微信/支付宝付款页下拉通知栏点磁贴，直接读取页面金额。部分手机读不到、且可能影响应用商店审核，默认关闭。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Switch(
+                checked = autoCaptureEnabled,
+                onCheckedChange = { checked ->
+                    autoCaptureEnabled = checked
+                    app.quickAccountConfigStore.autoCaptureEnabled = checked
+                }
             )
         }
 
-        // 操作入口：无障碍设置 + 定位授权
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
-                onClick = {
-                    context.startActivity(
-                        Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                    )
-                },
-                modifier = Modifier.weight(1f)
-            ) {
-                Icon(Icons.Outlined.TouchApp, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(if (serviceOn) "查看服务" else "开启服务", maxLines = 1)
+        // 开关打开后显示无障碍服务状态 + 开启入口 + 定位授权
+        if (autoCaptureEnabled) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(8.dp)
+                        .background(
+                            if (serviceOn) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                            RoundedCornerShape(4.dp)
+                        )
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = if (serviceOn) "识别服务运行中 · 磁贴直接读支付页"
+                    else "识别服务未开启 · 点磁贴会退回截图记账",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-            OutlinedButton(
-                onClick = { locationLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION) },
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(if (locationGranted) "定位已授权" else "授权定位", maxLines = 1)
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = {
+                        context.startActivity(
+                            Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                        )
+                    },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Outlined.TouchApp, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (serviceOn) "查看服务" else "开启服务", maxLines = 1)
+                }
+                OutlinedButton(
+                    onClick = { locationLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION) },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(if (locationGranted) "定位已授权" else "授权定位", maxLines = 1)
+                }
             }
         }
 
-        // 三步说明（均为一次性操作）
         Text(
-            text = "① 下拉通知栏，点铅笔编辑，把「快捷记账」拖入快捷设置区\n" +
-                "② 系统设置 → 无障碍 → 开启「快捷记账（点击磁贴瞬间读取支付页）」\n" +
-                "③ 授权定位（一次即可，用于自动填写位置）",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = "小贴士：识别结果先填入表单，确认无误后点「保存」即生成账单卡片；金额识别不到时手动补一下即可。",
+            text = "小贴士：截图识别结果先填入表单，确认无误后点「保存」即生成账单卡片；金额识别不到时手动补一下即可。",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

@@ -98,13 +98,13 @@ object OcrHelper {
         )
     }
 
-    /** 金额：优先 ¥/￥ 前缀，其次"xx 元" */
+    /** 金额：优先 ¥/￥ 前缀，其次"xx 元"；支持千分位逗号（¥1,234.56 → 1234.56） */
     private fun extractAmount(text: String): Double? {
-        Regex("""[¥￥]\s*([0-9]+(?:\.[0-9]{1,2})?)""").find(text)?.let {
-            return it.groupValues[1].toDoubleOrNull()
+        Regex("""[¥￥]\s*([0-9,]+(?:\.[0-9]{1,2})?)""").find(text)?.let {
+            return it.groupValues[1].replace(",", "").toDoubleOrNull()
         }
-        Regex("""([0-9]+(?:\.[0-9]{1,2})?)\s*元""").find(text)?.let {
-            return it.groupValues[1].toDoubleOrNull()
+        Regex("""([0-9,]+(?:\.[0-9]{1,2})?)\s*元""").find(text)?.let {
+            return it.groupValues[1].replace(",", "").toDoubleOrNull()
         }
         return null
     }

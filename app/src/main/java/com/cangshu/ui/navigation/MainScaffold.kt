@@ -1,6 +1,9 @@
 package com.cangshu.ui.navigation
 
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -125,7 +128,7 @@ fun MainScaffold() {
             }
     }
 
-    // ---- 快捷记账：消费无障碍读取结果（冷启动直接取一次 + 后续磁贴触发经 Coordinator 订阅）----
+    // ---- 快捷记账（无障碍路径）：消费读取结果（冷启动直接取一次 + 后续磁贴触发经 Coordinator 订阅）----
     LaunchedEffect(Unit) {
         suspend fun consume() {
             val capture = AutoAccountHolder.take() ?: return
@@ -135,7 +138,7 @@ fun MainScaffold() {
                 merchant = capture.merchant,
                 location = location,
                 paymentMethod = capture.paymentMethod,
-                dateMs = System.currentTimeMillis(),
+                dateMs = capture.dateMs ?: System.currentTimeMillis(),
                 snapshotPath = null
             )
             navController.navigate("add_expense") { launchSingleTop = true }
@@ -145,6 +148,26 @@ fun MainScaffold() {
         }
         consume()
         QuickAccountCoordinator.trigger.collect { consume() }
+    }
+
+    // ---- 快捷记账（主路径）：选付款截图 OCR。磁贴 / 记账页右上角按钮统一走这里 ----
+    val pickSnapshot = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        uri?.let { expenseViewModel.processSnapshot(context, it) }
+    }
+    LaunchedEffect(Unit) {
+        QuickAccountCoordinator.snapshotTrigger.collect {
+            pickSnapshot.launch(
+                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+            )
+        }
+    }
+    // 识别完成 → 跳转记账表单（从 ExpenseScreen 上移，磁贴与按钮共用同一出口）
+    LaunchedEffect(Unit) {
+        expenseViewModel.snapshotProcessed.collect { path ->
+            navController.navigate("add_expense?snapshotPath=$path")
+        }
     }
 
     // Sheet 状态（仅详情弹窗；新增/编辑走 Navigation 路由）
@@ -231,9 +254,7 @@ fun MainScaffold() {
                     viewModel = expenseViewModel,
                     onAddBill = { navController.navigate("add_expense") },
                     onOpenBill = { detailBill = it },
-                    onSnapshotBill = { snapshotPath ->
-                        navController.navigate("add_expense?snapshotPath=$snapshotPath")
-                    }
+                    onQuickSnapshot = { QuickAccountCoordinator.requestSnapshot() }
                 )
             }
             // 藏书

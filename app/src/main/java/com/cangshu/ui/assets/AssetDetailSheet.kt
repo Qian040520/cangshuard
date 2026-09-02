@@ -47,7 +47,8 @@ fun AssetDetailSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(200.dp)
-                    .padding(bottom = 16.dp)
+                    .padding(bottom = 16.dp),
+                cornerRadius = 20.dp
             )
 
             // 名称 + 状态

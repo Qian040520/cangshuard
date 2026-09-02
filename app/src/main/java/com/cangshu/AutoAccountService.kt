@@ -38,7 +38,14 @@ object QuickAccountCoordinator {
     )
     val trigger: kotlinx.coroutines.flow.SharedFlow<Unit> = _trigger
 
+    /** 截图记账触发信号（磁贴主路径 / 记账页右上角按钮，拉起系统选图器） */
+    private val _snapshotTrigger = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(
+        extraBufferCapacity = 1
+    )
+    val snapshotTrigger: kotlinx.coroutines.flow.SharedFlow<Unit> = _snapshotTrigger
+
     private var lastRequest = 0L
+    private var lastSnapshotRequest = 0L
 
     /** 请求消费一次无障碍读取结果（自带 2s 去抖，避免 onNewIntent 与首帧重复触发） */
     fun requestAutoAccount() {
@@ -46,6 +53,14 @@ object QuickAccountCoordinator {
         if (now - lastRequest < 2000) return
         lastRequest = now
         _trigger.tryEmit(Unit)
+    }
+
+    /** 请求拉起系统选图器做截图 OCR 记账（自带 2s 去抖） */
+    fun requestSnapshot() {
+        val now = System.currentTimeMillis()
+        if (now - lastSnapshotRequest < 2000) return
+        lastSnapshotRequest = now
+        _snapshotTrigger.tryEmit(Unit)
     }
 }
 

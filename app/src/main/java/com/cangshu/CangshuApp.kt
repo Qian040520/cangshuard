@@ -2,6 +2,7 @@ package com.cangshu
 
 import android.app.Application
 import com.cangshu.data.config.AiConfigStore
+import com.cangshu.data.config.QuickAccountConfigStore
 import com.cangshu.data.local.CangshuDatabase
 import com.cangshu.data.repository.AssetRepository
 import com.cangshu.data.repository.BillRepository
@@ -30,6 +31,9 @@ class CangshuApp : Application() {
 
     /** AI 助手配置（名字 / 人设），SharedPreferences 持久化 */
     val aiConfigStore: AiConfigStore by lazy { AiConfigStore(this) }
+
+    /** 快捷记账配置（无障碍读支付页开关），SharedPreferences 持久化 */
+    val quickAccountConfigStore: QuickAccountConfigStore by lazy { QuickAccountConfigStore(this) }
 
     /** 估算本地存储占用（数据库 + 图片目录） */
     fun storageUsage(): String {

@@ -22,7 +22,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
@@ -223,7 +222,8 @@ private fun AddAssetForm(
                         contentDescription = "主图",
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(4.dp)
+                            .padding(4.dp),
+                        cornerRadius = 16.dp
                     )
                     OutlinedButton(
                         onClick = {
@@ -545,9 +545,8 @@ private fun AddAssetForm(
                                 AssetImageView(
                                     imagePath = path,
                                     contentDescription = "附加图 ${index + 1}",
-                                    modifier = Modifier
-                                        .size(72.dp)
-                                        .clip(RoundedCornerShape(8.dp))
+                                    modifier = Modifier.size(72.dp),
+                                    cornerRadius = 10.dp
                                 )
                                 IconButton(
                                     onClick = {

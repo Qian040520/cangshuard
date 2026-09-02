@@ -17,7 +17,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,9 +52,8 @@ fun AssetCard(
                 AssetImageView(
                     imagePath = asset.imagePath,
                     contentDescription = asset.name,
-                    modifier = Modifier
-                        .size(72.dp)
-                        .clip(RoundedCornerShape(16.dp))
+                    modifier = Modifier.size(72.dp),
+                    cornerRadius = 16.dp
                 )
                 StatusDot(
                     status = asset.status,

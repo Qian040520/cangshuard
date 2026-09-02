@@ -192,7 +192,8 @@ private fun WishCard(wish: Asset, onClick: () -> Unit) {
                 contentDescription = wish.name,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(120.dp)
+                    .height(120.dp),
+                cornerRadius = 24.dp
             )
             Column(modifier = Modifier.padding(12.dp)) {
                 wish.category?.takeIf { it.isNotBlank() }?.let {
@@ -243,7 +244,8 @@ private fun WishDetailSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(180.dp)
-                    .padding(bottom = 16.dp)
+                    .padding(bottom = 16.dp),
+                cornerRadius = 20.dp
             )
             Text(
                 text = wish.name.ifBlank { "未命名" },

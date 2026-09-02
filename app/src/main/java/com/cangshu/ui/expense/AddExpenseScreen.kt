@@ -218,7 +218,8 @@ private fun AddExpenseForm(
                     AssetImageView(
                         imagePath = backgroundPath,
                         contentDescription = "背景图",
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize(),
+                        cornerRadius = 16.dp
                     )
                     OutlinedButton(
                         onClick = {
@@ -329,12 +330,16 @@ private fun AddExpenseForm(
                 Text("支付方式", style = MaterialTheme.typography.titleSmall)
                 PaymentMethod.entries.forEach { method ->
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { paymentMethod = method.label }
+                            .padding(vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RadioButton(
                             selected = paymentMethod == method.label,
-                            onClick = { paymentMethod = method.label }
+                            // 整行可点击，圆点不单独响应，避免「点文字无效」的 UX 坑
+                            onClick = null
                         )
                         Text(method.label)
                     }

@@ -41,29 +41,15 @@ fun ExpenseScreen(
     viewModel: ExpenseViewModel,
     onAddBill: () -> Unit,
     onOpenBill: (Bill) -> Unit,
-    onSnapshotBill: (String) -> Unit
+    onQuickSnapshot: () -> Unit
 ) {
     val bills by viewModel.bills.collectAsState()
     val stats by viewModel.stats.collectAsState()
     val filterMode by viewModel.filterMode.collectAsState()
     val customRange by viewModel.customRange.collectAsState()
-    val context = androidx.compose.ui.platform.LocalContext.current
 
     var showSortSheet by remember { mutableStateOf(false) }
     var showStatsSheet by remember { mutableStateOf(false) }
-
-    // 快捷记账：选一张支付截图 → OCR 提取字段 → 预填充记账表单（免屏幕录制授权，稳定可靠）
-    // 识别跑在 viewModelScope，退出页面/旋转屏幕也不丢结果
-    val pickSnapshot = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()
-    ) { uri ->
-        uri?.let { viewModel.processSnapshot(context, it) }
-    }
-
-    // 识别完成 → 跳转记账表单
-    LaunchedEffect(Unit) {
-        viewModel.snapshotProcessed.collect { path -> onSnapshotBill(path) }
-    }
 
     Scaffold(
         topBar = {
@@ -74,13 +60,7 @@ fun ExpenseScreen(
                 },
                 actions = {
                     // 右上角：快捷记账（选截图）+ 统计面板 + 排序
-                    IconButton(onClick = {
-                        pickSnapshot.launch(
-                            androidx.activity.result.PickVisualMediaRequest(
-                                androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly
-                            )
-                        )
-                    }) {
+                    IconButton(onClick = onQuickSnapshot) {
                         Icon(
                             Icons.Outlined.CameraAlt,
                             contentDescription = "快捷记账",
@@ -296,7 +276,8 @@ private fun StatBlock(
 }
 
 /**
- * 排序弹窗（金额 / 时间 + 正序 / 倒序）
+ * 排序弹窗（金额 / 时间）。选择只更新本地选中态，点「完成」才应用并关闭，
+ * 避免「点一下规则就关窗」导致用户无法继续调整。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -305,6 +286,7 @@ private fun SortSheet(
     onSelect: (BillSortRule) -> Unit,
     onDismiss: () -> Unit
 ) {
+    var selected by remember { mutableStateOf(current) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -324,16 +306,23 @@ private fun SortSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 6.dp)
-                            .clickable { onSelect(rule) },
+                            .clickable { selected = rule },
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RadioButton(
-                            selected = current == rule,
-                            onClick = { onSelect(rule) }
+                            selected = selected == rule,
+                            onClick = { selected = rule }
                         )
                         Text(rule.label, style = MaterialTheme.typography.bodyLarge)
                     }
                 }
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = { onSelect(selected) },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("完成")
+            }
         }
     }
 }

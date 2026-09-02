@@ -44,7 +44,8 @@ fun BillCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1.6f)
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                    cornerRadius = 14.dp
                 )
                 Spacer(Modifier.height(10.dp))
             }

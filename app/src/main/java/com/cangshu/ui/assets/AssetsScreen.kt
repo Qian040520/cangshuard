@@ -64,6 +64,7 @@ fun AssetsScreen(
     var showTagSheet by remember { mutableStateOf(false) }
     var showBatchCategorySheet by remember { mutableStateOf(false) }
     var showBatchTagSheet by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -143,7 +144,7 @@ fun AssetsScreen(
         bottomBar = {
             if (isSelectionMode) {
                 SelectionBottomBar(
-                    onDelete = { viewModel.deleteSelected() },
+                    onDelete = { showDeleteConfirm = true },
                     onMoveToWishlist = { viewModel.moveSelectedToWishlist() },
                     onCategory = { showBatchCategorySheet = true },
                     onTag = { showBatchTagSheet = true }
@@ -230,6 +231,24 @@ fun AssetsScreen(
                 showBatchTagSheet = false
             },
             onDismiss = { showBatchTagSheet = false }
+        )
+    }
+
+    // 批量删除二次确认：删除会连带清理磁盘图片，不可恢复
+    if (showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            title = { Text("删除所选资产？") },
+            text = { Text("将删除已选 ${selectedIds.size} 项资产及其关联图片，此操作不可恢复。") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.deleteSelected()
+                    showDeleteConfirm = false
+                }) { Text("确认删除", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) { Text("取消") }
+            }
         )
     }
 }
@@ -472,7 +491,8 @@ private fun BatchTagSheet(
 }
 
 /**
- * 排序弹窗（7 排序 + 正序/倒序，ModalBottomSheet）
+ * 排序弹窗（7 排序 + 正序/倒序，ModalBottomSheet）。
+ * 选择只更新本地选中态，点「完成」才应用并关闭，避免「选规则即关窗」导致方向选不到。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -482,6 +502,8 @@ private fun SortSheet(
     onSelect: (SortRule, SortDirection) -> Unit,
     onDismiss: () -> Unit
 ) {
+    var selectedRule by remember { mutableStateOf(currentRule) }
+    var selectedDirection by remember { mutableStateOf(currentDirection) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
             Text(
@@ -493,12 +515,13 @@ private fun SortSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 6.dp),
+                        .padding(vertical = 6.dp)
+                        .clickable { selectedRule = rule },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     RadioButton(
-                        selected = currentRule == rule,
-                        onClick = { onSelect(rule, currentDirection) }
+                        selected = selectedRule == rule,
+                        onClick = { selectedRule = rule }
                     )
                     Text(rule.label, style = MaterialTheme.typography.bodyLarge)
                 }
@@ -511,15 +534,24 @@ private fun SortSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 6.dp),
+                        .padding(vertical = 6.dp)
+                        .clickable { selectedDirection = direction },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     RadioButton(
-                        selected = currentDirection == direction,
-                        onClick = { onSelect(currentRule, direction) }
+                        selected = selectedDirection == direction,
+                        onClick = { selectedDirection = direction }
                     )
                     Text(direction.label, style = MaterialTheme.typography.bodyLarge)
                 }
+            }
+
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = { onSelect(selectedRule, selectedDirection) },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("完成")
             }
         }
     }

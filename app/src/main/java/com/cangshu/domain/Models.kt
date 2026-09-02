@@ -49,15 +49,7 @@ data class Asset(
     val additionalImages: List<String> = emptyList(), // 文件路径 / base64
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
-) {
-    override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (other !is Asset) return false
-        return id == other.id
-    }
-
-    override fun hashCode(): Int = id.hashCode()
-}
+)
 
 /**
  * 记账实体（Room 表 bills）
@@ -77,15 +69,7 @@ data class Bill(
     val backgroundImagePath: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
-) {
-    override fun equals(other: Any?): Boolean {
-        if (this === other) return true
-        if (other !is Bill) return false
-        return id == other.id
-    }
-
-    override fun hashCode(): Int = id.hashCode()
-}
+)
 
 /**
  * 计算扩展（对齐 iOS AssetEntity+Extensions，双端结果一致）
