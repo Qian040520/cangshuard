@@ -24,6 +24,16 @@ class OcrHelperTest {
     }
 
     @Test
+    fun amount_withThousandsSeparator() {
+        assertEquals(1234.56, OcrHelper.parseScreenLines(listOf("实付 ¥1,234.56")).amount!!, 0.001)
+    }
+
+    @Test
+    fun amount_withThousandsSeparatorAndYuan() {
+        assertEquals(1234.0, OcrHelper.parseScreenLines(listOf("消费 1,234元")).amount!!, 0.001)
+    }
+
+    @Test
     fun amount_fromKeywordNextLine() {
         assertEquals(88.0, OcrHelper.parseScreenLines(listOf("应付金额", "88.00")).amount!!, 0.001)
     }
