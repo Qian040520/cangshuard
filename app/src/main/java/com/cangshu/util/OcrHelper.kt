@@ -55,19 +55,25 @@ object OcrHelper {
 
     /** 识别付款截图并提取记账字段 */
     suspend fun recognize(bitmap: Bitmap): OcrResult {
-        val recognizer = TextRecognition.getClient(
-            ChineseTextRecognizerOptions.Builder().build()
-        )
         val text = try {
-            val input = InputImage.fromBitmap(bitmap, 0)
-            recognizer.process(input).awaitResult()?.text ?: ""
+            val recognizer = TextRecognition.getClient(
+                ChineseTextRecognizerOptions.Builder().build()
+            )
+            try {
+                val input = InputImage.fromBitmap(bitmap, 0)
+                recognizer.process(input).awaitResult()?.text ?: ""
+            } finally {
+                recognizer.close()
+            }
         } catch (e: Exception) {
             ""
-        } finally {
-            recognizer.close()
         }
         if (text.isBlank()) return OcrResult()
-        return parse(text)
+        return try {
+            parse(text)
+        } catch (e: Exception) {
+            OcrResult()
+        }
     }
 
     private fun parse(text: String): OcrResult {

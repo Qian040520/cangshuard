@@ -54,7 +54,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.cangshu.ai.ChatMessage
-import com.cangshu.ai.LocalLlmEngine
 import com.cangshu.ai.Role
 import com.cangshu.ui.theme.cangshuFilterChipColors
 import com.cangshu.ui.theme.cangshuTextFieldColors
@@ -74,10 +73,12 @@ fun AiAssistantScreen(
     val messages by viewModel.messages.collectAsState()
     val input by viewModel.input.collectAsState()
     val thinking by viewModel.thinking.collectAsState()
-    val modelState by viewModel.modelState.collectAsState()
     val name by viewModel.name.collectAsState()
     val ttsEnabled by viewModel.ttsEnabled.collectAsState()
     val ttsVoiceName by viewModel.ttsVoiceName.collectAsState()
+    val apiBaseUrl by viewModel.apiBaseUrl.collectAsState()
+    val apiKey by viewModel.apiKey.collectAsState()
+    val apiModel by viewModel.apiModel.collectAsState()
     val listState = rememberLazyListState()
     var showSettings by remember { mutableStateOf(false) }
 
@@ -142,10 +143,6 @@ fun AiAssistantScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // 本地模型状态提示（READY 时不显示）
-                if (modelState != LocalLlmEngine.State.READY) {
-                    item { ModelStatusBanner(modelState) }
-                }
                 items(messages) { ChatBubble(it) }
                 if (thinking) {
                     item { TypingIndicator() }
@@ -168,10 +165,16 @@ fun AiAssistantScreen(
             name = name,
             ttsEnabled = ttsEnabled,
             currentVoiceName = ttsVoiceName,
+            apiBaseUrl = apiBaseUrl,
+            apiKey = apiKey,
+            apiModel = apiModel,
             onDismiss = { showSettings = false },
             onNameChange = viewModel::setName,
             onTtsToggle = viewModel::setTtsEnabled,
-            onVoiceSelect = viewModel::setTtsVoice
+            onVoiceSelect = viewModel::setTtsVoice,
+            onApiBaseUrlChange = viewModel::setApiBaseUrl,
+            onApiKeyChange = viewModel::setApiKey,
+            onApiModelChange = viewModel::setApiModel
         )
     }
 }
@@ -220,29 +223,6 @@ private fun TypingIndicator() {
                 .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
             Text("…", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-@Composable
-private fun ModelStatusBanner(state: LocalLlmEngine.State) {
-    val text = when (state) {
-        LocalLlmEngine.State.LOADING -> "本地模型加载中，首次需要一点时间，请稍候…"
-        LocalLlmEngine.State.FAILED -> "本地模型加载失败，请重启 App 后重试。"
-        else -> return
-    }
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(18.dp, 18.dp, 18.dp, 4.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant)
-                .padding(horizontal = 14.dp, vertical = 10.dp)
-        ) {
-            Text(
-                text,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium
-            )
         }
     }
 }
@@ -308,13 +288,22 @@ private fun AiAssistantSettingsSheet(
     name: String,
     ttsEnabled: Boolean,
     currentVoiceName: String?,
+    apiBaseUrl: String,
+    apiKey: String,
+    apiModel: String,
     onDismiss: () -> Unit,
     onNameChange: (String) -> Unit,
     onTtsToggle: (Boolean) -> Unit,
-    onVoiceSelect: (String?) -> Unit
+    onVoiceSelect: (String?) -> Unit,
+    onApiBaseUrlChange: (String) -> Unit,
+    onApiKeyChange: (String) -> Unit,
+    onApiModelChange: (String) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState()
     var nameInput by remember { mutableStateOf(name) }
+    var apiKeyInput by remember { mutableStateOf(apiKey) }
+    var apiModelInput by remember { mutableStateOf(apiModel) }
+    var apiBaseUrlInput by remember { mutableStateOf(apiBaseUrl) }
     val voices = remember { AiTts.chineseVoices() }
 
     ModalBottomSheet(
@@ -404,6 +393,51 @@ private fun AiAssistantSettingsSheet(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+
+            // 云端大模型 API（付费）
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("云端大模型（付费）", style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    "填了 API Key 后 AI 走云端大模型回答；留空则用本地规则引擎。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = apiKeyInput,
+                    onValueChange = { apiKeyInput = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("API Key（DeepSeek 官网申请）") },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = cangshuTextFieldColors(),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = apiModelInput,
+                    onValueChange = { apiModelInput = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("模型名，默认 deepseek-chat") },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = cangshuTextFieldColors(),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = apiBaseUrlInput,
+                    onValueChange = { apiBaseUrlInput = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("API 地址，默认 https://api.deepseek.com") },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = cangshuTextFieldColors(),
+                    singleLine = true
+                )
+                TextButton(
+                    onClick = {
+                        onApiKeyChange(apiKeyInput)
+                        onApiModelChange(apiModelInput)
+                        onApiBaseUrlChange(apiBaseUrlInput)
+                    },
+                    modifier = Modifier.align(Alignment.End)
+                ) { Text("保存") }
             }
         }
     }

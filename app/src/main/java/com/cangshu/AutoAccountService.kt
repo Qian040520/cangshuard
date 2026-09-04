@@ -47,6 +47,10 @@ object QuickAccountCoordinator {
     private var lastRequest = 0L
     private var lastSnapshotRequest = 0L
 
+    /** 磁贴在 Compose 收集器就绪前（冷启动）发出的截图请求先落在此标记上，主界面组合后取一次 */
+    @Volatile
+    private var pendingSnapshotRequest = false
+
     /** 请求消费一次无障碍读取结果（自带 2s 去抖，避免 onNewIntent 与首帧重复触发） */
     fun requestAutoAccount() {
         val now = System.currentTimeMillis()
@@ -60,7 +64,15 @@ object QuickAccountCoordinator {
         val now = System.currentTimeMillis()
         if (now - lastSnapshotRequest < 2000) return
         lastSnapshotRequest = now
+        pendingSnapshotRequest = true
         _snapshotTrigger.tryEmit(Unit)
+    }
+
+    /** 取走待处理的截图请求（取后即清，避免陈旧请求在下次重组时误触发选图器） */
+    fun takePendingSnapshotRequest(): Boolean {
+        val value = pendingSnapshotRequest
+        pendingSnapshotRequest = false
+        return value
     }
 }
 

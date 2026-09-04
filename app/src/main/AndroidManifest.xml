@@ -12,6 +12,8 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- 快捷记账磁贴（下拉通知栏快捷设置） -->
     <uses-permission android:name="android.permission.QUICK_SETTINGS_TILE" />
+    <!-- AI 助手：调用付费云端大模型 API（DeepSeek 等 OpenAI 兼容接口） -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:name=".CangshuApp"
@@ -24,10 +26,14 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.Cangshuard">
+        <!-- singleTop：磁贴/快捷入口用 CLEAR_TOP 拉起时走 onNewIntent 复用实例，
+             否则 standard 模式下每次点磁贴都会销毁重建 Activity，
+             选图器挂在垂死旧实例上、选图结果无处投递（闪退/无记录） -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:label="@string/app_name"
+            android:launchMode="singleTop"
             android:theme="@style/Theme.Cangshu.Splash"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>

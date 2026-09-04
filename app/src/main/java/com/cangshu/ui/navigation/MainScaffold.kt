@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -157,11 +158,16 @@ fun MainScaffold() {
         uri?.let { expenseViewModel.processSnapshot(context, it) }
     }
     LaunchedEffect(Unit) {
-        QuickAccountCoordinator.snapshotTrigger.collect {
+        fun launchPicker() {
+            // 消费后清除待处理标记，避免陈旧请求在 Activity 重建后误弹选图器
+            QuickAccountCoordinator.takePendingSnapshotRequest()
             pickSnapshot.launch(
                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
             )
         }
+        // 冷启动补偿：磁贴在 Compose 收集器就绪前发出的请求先落标记，这里取一次
+        if (QuickAccountCoordinator.takePendingSnapshotRequest()) launchPicker()
+        QuickAccountCoordinator.snapshotTrigger.collect { launchPicker() }
     }
     // 识别完成 → 跳转记账表单（从 ExpenseScreen 上移，磁贴与按钮共用同一出口）
     LaunchedEffect(Unit) {
@@ -233,7 +239,11 @@ fun MainScaffold() {
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
-                .padding(innerPadding),
+                .padding(innerPadding)
+                // 官方要求：Scaffold 内容用 padding 后必须 consume，否则子页面的
+                // Scaffold/TopAppBar/imePadding 会重复叠加系统栏 inset
+                // （AI 聊天页输入栏因此被抬高 ~125dp、与键盘之间出现大空隙）
+                .consumeWindowInsets(innerPadding),
             // iOS 式滑动切换
             enterTransition = {
                 slideInHorizontally(initialOffsetX = { it / 4 }, animationSpec = tween(350)) + fadeIn(tween(350))
@@ -298,7 +308,7 @@ fun MainScaffold() {
                         app.assetRepository,
                         app.billRepository,
                         app.aiConfigStore,
-                        app.localLlmBrain
+                        app.adaptiveBrain
                     )
                 )
                 AiAssistantScreen(viewModel = aiViewModel)

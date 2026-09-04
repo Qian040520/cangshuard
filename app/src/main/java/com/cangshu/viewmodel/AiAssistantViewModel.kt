@@ -6,8 +6,6 @@ import com.cangshu.ai.AiInsights
 import com.cangshu.ai.AssistantBrain
 import com.cangshu.ai.ChatMessage
 import com.cangshu.ai.HealthReport
-import com.cangshu.ai.LocalLlmBrain
-import com.cangshu.ai.LocalLlmEngine
 import com.cangshu.ai.Persona
 import com.cangshu.ai.Role
 import com.cangshu.data.config.AiConfigStore
@@ -36,9 +34,6 @@ class AiAssistantViewModel(
     /** 助手人设 */
     val persona: Persona = Persona.from(config.personaId)
 
-    /** 本地模型加载状态（RuleBasedBrain 时恒为 READY 语义，UI 不展示） */
-    val modelState: StateFlow<LocalLlmEngine.State> = LocalLlmEngine.state
-
     /** 语音朗读开关 */
     private val _ttsEnabled = MutableStateFlow(config.ttsEnabled)
     val ttsEnabled: StateFlow<Boolean> = _ttsEnabled
@@ -46,6 +41,14 @@ class AiAssistantViewModel(
     /** 音色（TTS Voice name，null = 系统默认） */
     private val _ttsVoiceName = MutableStateFlow(config.ttsVoiceName)
     val ttsVoiceName: StateFlow<String?> = _ttsVoiceName
+
+    /** 云端大模型 API 配置（地址 / Key / 模型名） */
+    private val _apiBaseUrl = MutableStateFlow(config.apiBaseUrl)
+    val apiBaseUrl: StateFlow<String> = _apiBaseUrl
+    private val _apiKey = MutableStateFlow(config.apiKey)
+    val apiKey: StateFlow<String> = _apiKey
+    private val _apiModel = MutableStateFlow(config.apiModel)
+    val apiModel: StateFlow<String> = _apiModel
 
     /** 聊天消息流 */
     private val _messages = MutableStateFlow<List<ChatMessage>>(emptyList())
@@ -70,10 +73,6 @@ class AiAssistantViewModel(
 
     init {
         _messages.value = listOf(ChatMessage(Role.ASSISTANT, persona.welcome(_name.value)))
-        // 本地 LLM：进入页面即预加载模型（异步，加载状态经 modelState 暴露）
-        if (brain is LocalLlmBrain) {
-            viewModelScope.launch { (brain as LocalLlmBrain).ensureLoaded() }
-        }
     }
 
     /** 修改助手名字（空名忽略） */
@@ -95,6 +94,22 @@ class AiAssistantViewModel(
     fun setTtsVoice(voiceName: String?) {
         config.ttsVoiceName = voiceName
         _ttsVoiceName.value = voiceName
+    }
+
+    /** 云端 API 配置 */
+    fun setApiBaseUrl(value: String) {
+        config.apiBaseUrl = value
+        _apiBaseUrl.value = value
+    }
+
+    fun setApiKey(value: String) {
+        config.apiKey = value
+        _apiKey.value = value
+    }
+
+    fun setApiModel(value: String) {
+        config.apiModel = value
+        _apiModel.value = value
     }
 
     /** 发送一条用户消息并异步作答 */

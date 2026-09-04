@@ -23,8 +23,8 @@ android {
         applicationId = "com.cangshu"
         minSdk = 26
         targetSdk = 37
-        versionCode = 5
-        versionName = "2.0"
+        versionCode = 6
+        versionName = "2.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -56,10 +56,6 @@ android {
     }
     buildFeatures {
         compose = true
-    }
-    androidResources {
-        // GGUF 模型已量化，APK 打包不二次压缩，加快加载并支持 mmap
-        noCompress += "gguf"
     }
 }
 
@@ -102,9 +98,7 @@ dependencies {
 
     // Utils
     implementation(libs.gson)
-
-    // 本地 LLM（llama.cpp 的 Kotlin 封装，纯离线推理）
-    implementation(libs.llamatik)
+    implementation(libs.okhttp)
 
     // Splash
     implementation(libs.core.splashscreen)

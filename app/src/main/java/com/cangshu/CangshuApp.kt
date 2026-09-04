@@ -1,7 +1,7 @@
 package com.cangshu
 
 import android.app.Application
-import com.cangshu.ai.LocalLlmBrain
+import com.cangshu.ai.AdaptiveBrain
 import com.cangshu.data.config.AiConfigStore
 import com.cangshu.data.config.QuickAccountConfigStore
 import com.cangshu.data.local.CangshuDatabase
@@ -30,11 +30,11 @@ class CangshuApp : Application() {
         BillRepository(database.billDao(), imageCleaner)
     }
 
-    /** AI 助手配置（名字 / 人设），SharedPreferences 持久化 */
+    /** AI 助手配置（名字 / 人设 / TTS / 云端 API），SharedPreferences 持久化 */
     val aiConfigStore: AiConfigStore by lazy { AiConfigStore(this) }
 
-    /** 本地 LLM 大脑（Qwen 离线模型，实现 AssistantBrain 接口） */
-    val localLlmBrain: LocalLlmBrain by lazy { LocalLlmBrain(this) }
+    /** AI 助手大脑：填了 Key 走云端大模型，否则回退本地规则引擎 */
+    val adaptiveBrain: AdaptiveBrain by lazy { AdaptiveBrain(aiConfigStore) }
 
     /** 快捷记账配置（无障碍读支付页开关），SharedPreferences 持久化 */
     val quickAccountConfigStore: QuickAccountConfigStore by lazy { QuickAccountConfigStore(this) }

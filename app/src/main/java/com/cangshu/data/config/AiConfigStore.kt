@@ -37,13 +37,33 @@ class AiConfigStore(context: Context) {
             else prefs.edit().putString(KEY_TTS_VOICE, value).apply()
         }
 
+    /** 云端大模型 API 地址（OpenAI 兼容，默认 DeepSeek） */
+    var apiBaseUrl: String
+        get() = prefs.getString(KEY_API_BASE_URL, null)?.takeIf { it.isNotBlank() } ?: DEFAULT_API_BASE_URL
+        set(value) = prefs.edit().putString(KEY_API_BASE_URL, value.trim()).apply()
+
+    /** 云端大模型 API Key（用户自己去官网申请，在设置里填） */
+    var apiKey: String
+        get() = prefs.getString(KEY_API_KEY, null) ?: ""
+        set(value) = prefs.edit().putString(KEY_API_KEY, value.trim()).apply()
+
+    /** 模型名（默认 deepseek-chat） */
+    var apiModel: String
+        get() = prefs.getString(KEY_API_MODEL, null)?.takeIf { it.isNotBlank() } ?: DEFAULT_API_MODEL
+        set(value) = prefs.edit().putString(KEY_API_MODEL, value.trim()).apply()
+
     companion object {
         private const val KEY_NAME = "assistant_name"
         private const val KEY_PERSONA = "assistant_persona"
         private const val KEY_TTS_ENABLED = "assistant_tts_enabled"
         private const val KEY_TTS_VOICE = "assistant_tts_voice"
+        private const val KEY_API_BASE_URL = "api_base_url"
+        private const val KEY_API_KEY = "api_key"
+        private const val KEY_API_MODEL = "api_model"
 
         const val DEFAULT_NAME = "小藏"
         const val DEFAULT_PERSONA = "butler"
+        const val DEFAULT_API_BASE_URL = "https://api.deepseek.com"
+        const val DEFAULT_API_MODEL = "deepseek-chat"
     }
 }

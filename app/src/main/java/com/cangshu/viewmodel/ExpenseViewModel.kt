@@ -90,17 +90,27 @@ class ExpenseViewModel(private val repo: BillRepository) : ViewModel() {
     /**
      * 处理付款截图：落盘 → OCR 识别 → 预填草稿。
      * 跑在 viewModelScope，识别中退出页面/旋转屏幕也不会丢结果（旧实现用 rememberCoroutineScope，随组合取消）。
+     * ML Kit 在部分 ROM 上会抛 Error 级异常（原生库加载失败），用 Throwable 兜底：
+     * 失败时降级为提示 + 空草稿，而不是闪退。
      */
     fun processSnapshot(context: Context, uri: Uri) {
         viewModelScope.launch {
             val path = withContext(Dispatchers.IO) {
-                ImageStorage.saveImage(context, uri, "snap")
+                try {
+                    ImageStorage.saveImage(context, uri, "snap")
+                } catch (e: Throwable) {
+                    null
+                }
             }
             val ocr = withContext(Dispatchers.IO) {
-                val bitmap = OcrHelper.decode(context, uri)
-                val result = bitmap?.let { OcrHelper.recognize(it) }
-                bitmap?.recycle()
-                result
+                try {
+                    val bitmap = OcrHelper.decode(context, uri)
+                    val result = bitmap?.let { OcrHelper.recognize(it) }
+                    bitmap?.recycle()
+                    result
+                } catch (e: Throwable) {
+                    null
+                }
             }
             ocrDraft.value = OcrDraft(
                 amount = ocr?.amount,
@@ -110,7 +120,11 @@ class ExpenseViewModel(private val repo: BillRepository) : ViewModel() {
                 dateMs = ocr?.dateMs,
                 snapshotPath = path
             )
-            if (path != null) _snapshotProcessed.tryEmit(path)
+            if (path != null) {
+                _snapshotProcessed.tryEmit(path)
+            } else {
+                writeError.value = "截图处理失败，请重试或手动记账"
+            }
         }
     }
 

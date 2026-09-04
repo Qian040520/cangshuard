@@ -14,6 +14,3 @@
 # Gson 序列化：保留字段名（R8 混淆会改字段名导致 JSON 键漂移、备份/配置反序列化失败）
 -keep class com.cangshu.domain.** { *; }
 -keep class com.cangshu.util.BackupPayload { *; }
-
-# Llamatik（llama.cpp 本地推理）：保留 JNI 桥接类，避免混淆破坏 native 方法签名
--keep class com.llamatik.** { *; }
