@@ -29,3 +29,7 @@ cangshuard-landing/
 ppt/
 ui-redesign-apple/
 优化版简历-钱正奇/
+outputs/
+
+# 本地 LLM 模型（469MB，超 gitee 单文件 100MB 限制，仅存本地，不进版本控制）
+*.gguf

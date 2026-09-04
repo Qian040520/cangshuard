@@ -1,5 +1,6 @@
 package com.cangshu.ui.ai
 
+import android.speech.tts.Voice
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -23,30 +24,41 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.cangshu.ai.ChatMessage
+import com.cangshu.ai.LocalLlmEngine
 import com.cangshu.ai.Role
 import com.cangshu.ui.theme.cangshuFilterChipColors
 import com.cangshu.ui.theme.cangshuTextFieldColors
+import com.cangshu.util.AiTts
 import com.cangshu.viewmodel.AiAssistantViewModel
 
 /**
@@ -62,7 +74,19 @@ fun AiAssistantScreen(
     val messages by viewModel.messages.collectAsState()
     val input by viewModel.input.collectAsState()
     val thinking by viewModel.thinking.collectAsState()
+    val modelState by viewModel.modelState.collectAsState()
+    val name by viewModel.name.collectAsState()
+    val ttsEnabled by viewModel.ttsEnabled.collectAsState()
+    val ttsVoiceName by viewModel.ttsVoiceName.collectAsState()
     val listState = rememberLazyListState()
+    var showSettings by remember { mutableStateOf(false) }
+
+    val context = LocalContext.current
+
+    // 初始化 TTS（应用已保存的音色）
+    LaunchedEffect(Unit) {
+        AiTts.init(context, viewModel.ttsVoiceName.value)
+    }
 
     // 新消息自动滚到底部
     LaunchedEffect(messages.size) {
@@ -75,7 +99,7 @@ fun AiAssistantScreen(
                 title = {
                     Column {
                         Text(
-                            viewModel.name,
+                            name,
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -91,6 +115,11 @@ fun AiAssistantScreen(
                         IconButton(onClick = onBack) {
                             Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "返回")
                         }
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { showSettings = true }) {
+                        Icon(Icons.Outlined.Settings, contentDescription = "助手设置")
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -113,6 +142,10 @@ fun AiAssistantScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                // 本地模型状态提示（READY 时不显示）
+                if (modelState != LocalLlmEngine.State.READY) {
+                    item { ModelStatusBanner(modelState) }
+                }
                 items(messages) { ChatBubble(it) }
                 if (thinking) {
                     item { TypingIndicator() }
@@ -127,6 +160,19 @@ fun AiAssistantScreen(
                 onSend = { viewModel.send(input) }
             )
         }
+    }
+
+    // 助手设置面板
+    if (showSettings) {
+        AiAssistantSettingsSheet(
+            name = name,
+            ttsEnabled = ttsEnabled,
+            currentVoiceName = ttsVoiceName,
+            onDismiss = { showSettings = false },
+            onNameChange = viewModel::setName,
+            onTtsToggle = viewModel::setTtsEnabled,
+            onVoiceSelect = viewModel::setTtsVoice
+        )
     }
 }
 
@@ -174,6 +220,29 @@ private fun TypingIndicator() {
                 .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
             Text("…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun ModelStatusBanner(state: LocalLlmEngine.State) {
+    val text = when (state) {
+        LocalLlmEngine.State.LOADING -> "本地模型加载中，首次需要一点时间，请稍候…"
+        LocalLlmEngine.State.FAILED -> "本地模型加载失败，请重启 App 后重试。"
+        else -> return
+    }
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(18.dp, 18.dp, 18.dp, 4.dp))
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .padding(horizontal = 14.dp, vertical = 10.dp)
+        ) {
+            Text(
+                text,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium
+            )
         }
     }
 }
@@ -229,6 +298,113 @@ private fun InputBar(
             modifier = Modifier.size(48.dp)
         ) {
             Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = "发送")
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AiAssistantSettingsSheet(
+    name: String,
+    ttsEnabled: Boolean,
+    currentVoiceName: String?,
+    onDismiss: () -> Unit,
+    onNameChange: (String) -> Unit,
+    onTtsToggle: (Boolean) -> Unit,
+    onVoiceSelect: (String?) -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState()
+    var nameInput by remember { mutableStateOf(name) }
+    val voices = remember { AiTts.chineseVoices() }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 36.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp)
+        ) {
+            Text("助手设置", style = MaterialTheme.typography.titleMedium)
+
+            // 名字
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    "名字",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = nameInput,
+                        onValueChange = { nameInput = it },
+                        modifier = Modifier.weight(1f),
+                        placeholder = { Text("给助手起个名字") },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = cangshuTextFieldColors(),
+                        singleLine = true
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    TextButton(onClick = { onNameChange(nameInput) }) { Text("保存") }
+                }
+            }
+
+            // 声音开关
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("语音朗读", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "回答后自动读出来",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(checked = ttsEnabled, onCheckedChange = onTtsToggle)
+            }
+
+            // 音色选择
+            if (voices.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        "音色",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = currentVoiceName == null,
+                            onClick = { onVoiceSelect(null) },
+                            label = { Text("默认") },
+                            colors = cangshuFilterChipColors()
+                        )
+                        voices.forEach { v ->
+                            FilterChip(
+                                selected = currentVoiceName == v.name,
+                                onClick = { onVoiceSelect(v.name) },
+                                label = { Text(v.name) },
+                                colors = cangshuFilterChipColors()
+                            )
+                        }
+                    }
+                }
+            } else {
+                Text(
+                    "暂未检测到可用的中文音色，请确认系统已安装语音引擎。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }

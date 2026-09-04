@@ -6,12 +6,14 @@ import com.cangshu.ai.AiInsights
 import com.cangshu.ai.AssistantBrain
 import com.cangshu.ai.ChatMessage
 import com.cangshu.ai.HealthReport
+import com.cangshu.ai.LocalLlmBrain
+import com.cangshu.ai.LocalLlmEngine
 import com.cangshu.ai.Persona
 import com.cangshu.ai.Role
-import com.cangshu.ai.RuleBasedBrain
 import com.cangshu.data.config.AiConfigStore
 import com.cangshu.data.repository.AssetRepository
 import com.cangshu.data.repository.BillRepository
+import com.cangshu.util.AiTts
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -24,14 +26,26 @@ class AiAssistantViewModel(
     private val assetRepo: AssetRepository,
     private val billRepo: BillRepository,
     private val config: AiConfigStore,
-    private val brain: AssistantBrain = RuleBasedBrain()
+    private val brain: AssistantBrain
 ) : ViewModel() {
 
-    /** 助手名字（用户自定义） */
-    val name: String = config.name
+    /** 助手名字（用户自定义，响应式） */
+    private val _name = MutableStateFlow(config.name)
+    val name: StateFlow<String> = _name
 
     /** 助手人设 */
     val persona: Persona = Persona.from(config.personaId)
+
+    /** 本地模型加载状态（RuleBasedBrain 时恒为 READY 语义，UI 不展示） */
+    val modelState: StateFlow<LocalLlmEngine.State> = LocalLlmEngine.state
+
+    /** 语音朗读开关 */
+    private val _ttsEnabled = MutableStateFlow(config.ttsEnabled)
+    val ttsEnabled: StateFlow<Boolean> = _ttsEnabled
+
+    /** 音色（TTS Voice name，null = 系统默认） */
+    private val _ttsVoiceName = MutableStateFlow(config.ttsVoiceName)
+    val ttsVoiceName: StateFlow<String?> = _ttsVoiceName
 
     /** 聊天消息流 */
     private val _messages = MutableStateFlow<List<ChatMessage>>(emptyList())
@@ -55,7 +69,32 @@ class AiAssistantViewModel(
     )
 
     init {
-        _messages.value = listOf(ChatMessage(Role.ASSISTANT, persona.welcome(name)))
+        _messages.value = listOf(ChatMessage(Role.ASSISTANT, persona.welcome(_name.value)))
+        // 本地 LLM：进入页面即预加载模型（异步，加载状态经 modelState 暴露）
+        if (brain is LocalLlmBrain) {
+            viewModelScope.launch { (brain as LocalLlmBrain).ensureLoaded() }
+        }
+    }
+
+    /** 修改助手名字（空名忽略） */
+    fun setName(value: String) {
+        val clean = value.trim()
+        if (clean.isEmpty()) return
+        config.name = clean
+        _name.value = clean
+    }
+
+    /** 语音朗读开关；关闭时立即停止朗读 */
+    fun setTtsEnabled(enabled: Boolean) {
+        config.ttsEnabled = enabled
+        _ttsEnabled.value = enabled
+        if (!enabled) AiTts.stop()
+    }
+
+    /** 切换音色（null = 系统默认） */
+    fun setTtsVoice(voiceName: String?) {
+        config.ttsVoiceName = voiceName
+        _ttsVoiceName.value = voiceName
     }
 
     /** 发送一条用户消息并异步作答 */
@@ -74,8 +113,10 @@ class AiAssistantViewModel(
             _thinking.value = true
             try {
                 val report = buildReport()
-                val answer = brain.answer(question, report, persona, name)
+                val answer = brain.answer(question, report, persona, _name.value)
                 _messages.value = _messages.value + ChatMessage(Role.ASSISTANT, answer.text, answer.assetId)
+                // 语音朗读（开关开启时）
+                if (_ttsEnabled.value) AiTts.speak(answer.text)
             } catch (e: Exception) {
                 android.util.Log.e("AiAssistant", "回答失败", e)
                 _messages.value = _messages.value + ChatMessage(

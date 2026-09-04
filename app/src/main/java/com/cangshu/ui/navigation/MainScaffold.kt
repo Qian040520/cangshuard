@@ -297,7 +297,8 @@ fun MainScaffold() {
                     factory = AiAssistantViewModelFactory(
                         app.assetRepository,
                         app.billRepository,
-                        app.aiConfigStore
+                        app.aiConfigStore,
+                        app.localLlmBrain
                     )
                 )
                 AiAssistantScreen(viewModel = aiViewModel)
