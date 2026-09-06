@@ -17,7 +17,7 @@ import androidx.room.TypeConverters
         RevenueRecordEntity::class,
         CustomFieldEntity::class
     ],
-    version = 2,
+    version = 3,
     // 导出 schema 到 app/schemas/（KSP room.schemaLocation 配置），
     // 作为后续 Room Migration 的基线快照，必须提交进 Git
     exportSchema = true
@@ -39,7 +39,7 @@ abstract class CangshuDatabase : RoomDatabase() {
                     CangshuDatabase::class.java,
                     "cangshu.db"
                 )
-                    .addMigrations(Migration1To2(context.applicationContext))
+                    .addMigrations(Migration1To2(context.applicationContext), Migration2To3())
                     .build().also { INSTANCE = it }
             }
     }

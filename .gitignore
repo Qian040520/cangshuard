@@ -33,3 +33,8 @@ outputs/
 
 # 本地 LLM 模型（469MB，超 gitee 单文件 100MB 限制，仅存本地，不进版本控制）
 *.gguf
+# Kotlin 编译器 daemon 错误日志
+.kotlin/
+# HTML 报告 / 文档产物（本地交付物，不进仓库）
+roadmap/
+ui-spec-2.2/

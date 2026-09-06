@@ -4,6 +4,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -22,12 +23,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ReceiptLong
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Book
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -36,7 +44,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -65,6 +75,7 @@ import com.cangshu.ui.settings.StatusSettingsScreen
 import com.cangshu.ui.theme.GradientBackground
 import com.cangshu.ui.theme.ThemePrefs
 import com.cangshu.ui.theme.ThemeState
+import com.cangshu.ui.theme.textL3
 import com.cangshu.ui.trends.TrendsScreen
 import com.cangshu.ui.wishlist.WishlistScreen
 import com.cangshu.util.LocationLookup
@@ -81,16 +92,27 @@ import kotlinx.coroutines.flow.combine
 private data class TabDestination(
     val route: String,
     val label: String,
-    val icon: ImageVector
+    val icon: ImageVector,          // 未选中：Outlined 描边
+    val selectedIcon: ImageVector   // 选中：Filled 填充
 )
 
+/** 起点与终点都是 Tab 页时走纯淡入过渡，避免 Tab 间横向滑动 */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabToTab(): Boolean {
+    val from = initialState.destination.route?.startsWith("tab_") == true
+    val to = targetState.destination.route?.startsWith("tab_") == true
+    return from && to
+}
+
 private val tabs = listOf(
-    TabDestination("tab_expense", "记账", Icons.Outlined.ReceiptLong),
-    TabDestination("tab_assets", "藏书", Icons.Outlined.Book),
-    TabDestination("tab_wishlist", "心愿", Icons.Outlined.FavoriteBorder),
-    TabDestination("tab_ai", "AI", Icons.Outlined.AutoAwesome),
-    TabDestination("tab_trends", "趋势", Icons.Outlined.BarChart),
-    TabDestination("tab_settings", "设置", Icons.Outlined.Settings)
+    TabDestination(
+        "tab_expense", "记账",
+        Icons.AutoMirrored.Outlined.ReceiptLong, Icons.AutoMirrored.Filled.ReceiptLong
+    ),
+    TabDestination("tab_assets", "藏书", Icons.Outlined.Book, Icons.Filled.Book),
+    TabDestination("tab_wishlist", "心愿", Icons.Outlined.FavoriteBorder, Icons.Filled.Favorite),
+    TabDestination("tab_ai", "AI", Icons.Outlined.AutoAwesome, Icons.Filled.AutoAwesome),
+    TabDestination("tab_trends", "趋势", Icons.Outlined.BarChart, Icons.Filled.BarChart),
+    TabDestination("tab_settings", "设置", Icons.Outlined.Settings, Icons.Filled.Settings)
 )
 
 /**
@@ -111,7 +133,7 @@ fun MainScaffold() {
         )
     )
     val expenseViewModel: ExpenseViewModel = viewModel(
-        factory = ExpenseViewModelFactory(app.billRepository)
+        factory = ExpenseViewModelFactory(app.billRepository, app.dailyBudgetConfigStore)
     )
 
     val navController = rememberNavController()
@@ -244,18 +266,22 @@ fun MainScaffold() {
                 // Scaffold/TopAppBar/imePadding 会重复叠加系统栏 inset
                 // （AI 聊天页输入栏因此被抬高 ~125dp、与键盘之间出现大空隙）
                 .consumeWindowInsets(innerPadding),
-            // iOS 式滑动切换
+            // Tab 间切换：纯淡入（200ms）；进出详情页：iOS 式滑动 + 淡入
             enterTransition = {
-                slideInHorizontally(initialOffsetX = { it / 4 }, animationSpec = tween(350)) + fadeIn(tween(350))
+                if (isTabToTab()) fadeIn(tween(200))
+                else slideInHorizontally(initialOffsetX = { it / 4 }, animationSpec = tween(350)) + fadeIn(tween(350))
             },
             exitTransition = {
-                slideOutHorizontally(targetOffsetX = { -it / 4 }, animationSpec = tween(350)) + fadeOut(tween(350))
+                if (isTabToTab()) fadeOut(tween(200))
+                else slideOutHorizontally(targetOffsetX = { -it / 4 }, animationSpec = tween(350)) + fadeOut(tween(350))
             },
             popEnterTransition = {
-                slideInHorizontally(initialOffsetX = { -it / 4 }, animationSpec = tween(350)) + fadeIn(tween(350))
+                if (isTabToTab()) fadeIn(tween(200))
+                else slideInHorizontally(initialOffsetX = { -it / 4 }, animationSpec = tween(350)) + fadeIn(tween(350))
             },
             popExitTransition = {
-                slideOutHorizontally(targetOffsetX = { it / 4 }, animationSpec = tween(350)) + fadeOut(tween(350))
+                if (isTabToTab()) fadeOut(tween(200))
+                else slideOutHorizontally(targetOffsetX = { it / 4 }, animationSpec = tween(350)) + fadeOut(tween(350))
             }
         ) {
             // 记账（首页）
@@ -281,6 +307,12 @@ fun MainScaffold() {
                     viewModel = assetViewModel,
                     onAddWish = { navController.navigate("add_asset?wish=true") },
                     onOpenWish = { detailAsset = it },
+                    onAddWishToGroup = { group ->
+                        navController.navigate("add_asset?wish=true&parentId=${group.id}")
+                    },
+                    onEditWish = { wish ->
+                        navController.navigate("add_asset?assetId=${wish.id}")
+                    },
                     onConverted = {
                         // 心愿转为资产后跳到藏书 Tab 查看
                         assetViewModel.isAsset.value = true
@@ -343,9 +375,9 @@ fun MainScaffold() {
                 AboutScreen(onBack = { navController.popBackStack() })
             }
 
-            // ---- 新增 / 编辑资产（wish=true 时从心愿 Tab 进入，类型默认心愿）----
+            // ---- 新增 / 编辑资产（wish=true 从心愿 Tab 进入；parentId 从大类抽屉内进入）----
             composable(
-                route = "add_asset?assetId={assetId}&wish={wish}",
+                route = "add_asset?assetId={assetId}&wish={wish}&parentId={parentId}",
                 arguments = listOf(
                     navArgument("assetId") {
                         type = NavType.StringType
@@ -355,15 +387,22 @@ fun MainScaffold() {
                     navArgument("wish") {
                         type = NavType.BoolType
                         defaultValue = false
+                    },
+                    navArgument("parentId") {
+                        type = NavType.StringType
+                        nullable = true
+                        defaultValue = null
                     }
                 )
             ) { entry ->
                 val assetId = entry.arguments?.getString("assetId")
                 val isWish = entry.arguments?.getBoolean("wish") ?: false
+                val parentId = entry.arguments?.getString("parentId")
                 AddAssetScreen(
                     viewModel = assetViewModel,
                     assetId = assetId,
                     defaultIsAsset = !isWish,
+                    defaultParentWishId = parentId,
                     onClose = { navController.popBackStack() }
                 )
             }
@@ -424,7 +463,7 @@ fun MainScaffold() {
     } // GradientBackground
 }
 
-/** 底部 Tab 单项（图标 + 文字，选中态用强调色） */
+/** 底部 Tab 单项（图标 24dp + 文字 11sp；选中 = Filled 主蓝，未选中 = Outlined L3 灰） */
 @Composable
 private fun BottomTabItem(
     tab: TabDestination,
@@ -432,6 +471,7 @@ private fun BottomTabItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val tint = if (selected) MaterialTheme.colorScheme.primary else textL3()
     Column(
         modifier = modifier
             .fillMaxHeight()
@@ -440,17 +480,16 @@ private fun BottomTabItem(
         verticalArrangement = Arrangement.Center
     ) {
         Icon(
-            tab.icon,
+            if (selected) tab.selectedIcon else tab.icon,
             contentDescription = tab.label,
-            tint = if (selected) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.onSurface
+            tint = tint,
+            modifier = Modifier.size(24.dp)
         )
-        Spacer(Modifier.height(2.dp))
+        Spacer(Modifier.height(3.dp))
         Text(
             tab.label,
-            style = MaterialTheme.typography.labelSmall,
-            color = if (selected) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.onSurfaceVariant
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+            color = tint
         )
     }
 }

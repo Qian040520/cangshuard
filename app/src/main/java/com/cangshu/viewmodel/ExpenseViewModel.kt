@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import android.content.Context
 import android.net.Uri
+import com.cangshu.data.config.DailyBudgetConfigStore
 import com.cangshu.data.repository.BillRepository
 import com.cangshu.domain.Bill
 import com.cangshu.domain.BillFilterMode
@@ -31,7 +32,26 @@ import java.util.Locale
  * 记账 ViewModel（对齐 iOS ExpenseViewModel）
  */
 @OptIn(ExperimentalCoroutinesApi::class)
-class ExpenseViewModel(private val repo: BillRepository) : ViewModel() {
+class ExpenseViewModel(
+    private val repo: BillRepository,
+    private val budgetStore: DailyBudgetConfigStore
+) : ViewModel() {
+
+    /** 每日耗尽预算（0 = 未设置，不显示进度条） */
+    val dailyBudget: StateFlow<Double> = budgetStore.dailyBudget
+
+    fun setDailyBudget(value: Double) = budgetStore.setDailyBudget(value)
+
+    /** 今日支出（每日耗尽进度条专用，不受筛选模式影响） */
+    val todayExpense: StateFlow<Double> = run {
+        val today = Calendar.getInstance()
+        repo.observeDay(
+            today.get(Calendar.YEAR),
+            today.get(Calendar.MONTH) + 1,
+            today.get(Calendar.DAY_OF_MONTH)
+        ).map { list -> list.filter { it.isExpense }.sumOf { it.amount } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
+    }
 
     /** 筛选模式：年 / 月 / 日 */
     val filterMode = MutableStateFlow(BillFilterMode.MONTH)

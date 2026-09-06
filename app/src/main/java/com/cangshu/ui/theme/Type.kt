@@ -21,14 +21,14 @@ import androidx.compose.ui.unit.sp
 val Typography = Typography(
 
     // ===== 大标题 =====
-    // 页面主标题：大、轻盈、字距微收
-    // 用途：Scaffold topBar 大标题
+    // 页面主标题：统一 28sp、字距微收、L1 色（不再是蓝色）
+    // 用途：六个 Tab 页 + 设置子页 Scaffold topBar 大标题
     displayLarge = TextStyle(
         fontFamily = FontFamily.SansSerif,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 34.sp,
-        letterSpacing = (-0.5).sp,
-        lineHeight = 41.sp
+        fontSize = 28.sp,
+        letterSpacing = (-0.4).sp,
+        lineHeight = 34.sp
     ),
 
     // 二级大标题：模块标题
@@ -140,29 +140,53 @@ val Typography = Typography(
 )
 
 /**
- * 金额数字专用样式
- * 更宽的字重对比，突出数值感
+ * 金额数字专用样式 — 统一启用 tnum 等宽数字，竖排对齐不抖动
+ * 规格唯一来源：amountXL 28 / amountL 24 / amountM 16 / amountS 13
  */
-val AmountStyle = TextStyle(
-    fontFamily = FontFamily.SansSerif,
-    fontWeight = FontWeight.SemiBold,
-    fontSize = 20.sp,
-    letterSpacing = (-0.3).sp,
-    lineHeight = 24.sp
-)
-
-val AmountLargeStyle = TextStyle(
+val AmountXLStyle = TextStyle(
     fontFamily = FontFamily.SansSerif,
     fontWeight = FontWeight.SemiBold,
     fontSize = 28.sp,
     letterSpacing = (-0.8).sp,
-    lineHeight = 34.sp
+    lineHeight = 34.sp,
+    fontFeatureSettings = "tnum"
 )
 
-val AmountSmallStyle = TextStyle(
+// 统计卡主数值（总资产 / 心愿总价值 / 总支出）
+val AmountLStyle = TextStyle(
+    fontFamily = FontFamily.SansSerif,
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 24.sp,
+    letterSpacing = (-0.6).sp,
+    lineHeight = 29.sp,
+    fontFeatureSettings = "tnum"
+)
+
+// 卡片金额、账单金额、统计栏数值
+val AmountMStyle = TextStyle(
+    fontFamily = FontFamily.SansSerif,
+    fontWeight = FontWeight.SemiBold,
+    fontSize = 16.sp,
+    letterSpacing = (-0.2).sp,
+    lineHeight = 20.sp,
+    fontFeatureSettings = "tnum"
+)
+
+// 图表内金额标注
+val AmountSStyle = TextStyle(
     fontFamily = FontFamily.SansSerif,
     fontWeight = FontWeight.Medium,
-    fontSize = 15.sp,
+    fontSize = 13.sp,
     letterSpacing = (-0.1).sp,
-    lineHeight = 20.sp
+    lineHeight = 17.sp,
+    fontFeatureSettings = "tnum"
 )
+
+@Deprecated("Use AmountLStyle (统计卡主数值 24sp)", ReplaceWith("AmountLStyle"))
+val AmountLargeStyle = AmountLStyle
+
+@Deprecated("Use AmountMStyle (卡片金额 16sp)", ReplaceWith("AmountMStyle"))
+val AmountStyle = AmountMStyle
+
+@Deprecated("Use AmountSStyle (图表标注 13sp)", ReplaceWith("AmountSStyle"))
+val AmountSmallStyle = AmountSStyle

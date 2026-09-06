@@ -1,26 +1,53 @@
 package com.cangshu.ui.wishlist
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DeleteSweep
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Sort
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.cangshu.domain.Asset
-import com.cangshu.domain.copyWithTimestamp
 import com.cangshu.ui.components.AssetImageView
+import com.cangshu.ui.components.CangshuFab
 import com.cangshu.ui.components.EmptyState
+import com.cangshu.ui.components.GlassCard
 import com.cangshu.ui.components.formatCurrency
+import com.cangshu.ui.theme.AmountLStyle
+import com.cangshu.ui.theme.AmountMStyle
+import com.cangshu.ui.theme.Blue400
+import com.cangshu.ui.theme.Blue500
+import com.cangshu.ui.theme.Blue600
+import com.cangshu.ui.theme.LocalIsDark
+import com.cangshu.ui.theme.textL1
+import com.cangshu.ui.theme.textL2
+import com.cangshu.ui.theme.textL3
 import com.cangshu.viewmodel.AssetViewModel
 
 /**
  * 心愿 Tab（对齐 iOS WishlistView）
+ *
+ * v3 嵌套心愿：心愿大类（isWishGroup）是可展开的抽屉卡片，
+ * 点开弹 BottomSheet，里面是小心愿卡片网格，可继续添加；大类价格 = 子项汇总。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -28,14 +55,17 @@ fun WishlistScreen(
     viewModel: AssetViewModel,
     onAddWish: () -> Unit,
     onOpenWish: (Asset) -> Unit,
+    onAddWishToGroup: (Asset) -> Unit,
+    onEditWish: (Asset) -> Unit,
     onConverted: () -> Unit
 ) {
-    // 注意：isAsset 视角由 MainActivity 在 Tab 切换时中心化控制（心愿 Tab = false）
-    val wishes by viewModel.assets.collectAsState()
-    val totalValue = wishes.filter { !it.excludeFromTotal }.sumOf { it.price }
+    // 全部心愿（含大类与子项，不受藏书页筛选影响）
+    val allWishes by viewModel.allWishes.collectAsState()
 
     var sortByPrice by remember { mutableStateOf(false) }
     var showDetail by remember { mutableStateOf<Asset?>(null) }
+    var openGroup by remember { mutableStateOf<Asset?>(null) }
+    var confirmDeleteGroup by remember { mutableStateOf<Asset?>(null) }
 
     // 进入心愿页时清空藏书页的分类/状态/标签筛选，避免串扰
     LaunchedEffect(Unit) {
@@ -44,6 +74,21 @@ fun WishlistScreen(
         viewModel.tagFilter.value = null
     }
 
+    // 顶层 = 未归属大类的心愿 + 大类本身
+    fun displayPrice(wish: Asset): Double =
+        if (wish.isWishGroup) {
+            allWishes.filter { it.parentWishId == wish.id }.sumOf { it.price }
+        } else wish.price
+
+    val topWishes = remember(allWishes, sortByPrice) {
+        val list = allWishes.filter { it.parentWishId == null }
+        if (sortByPrice) list.sortedByDescending { displayPrice(it) } else list
+    }
+    val totalValue = allWishes
+        .filter { !it.isWishGroup && !it.excludeFromTotal }
+        .sumOf { it.price }
+    val itemCount = allWishes.count { !it.isWishGroup }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -51,18 +96,11 @@ fun WishlistScreen(
                     Text(
                         text = "心愿",
                         style = MaterialTheme.typography.displayLarge,
-                        color = MaterialTheme.colorScheme.primary
+                        color = textL1()
                     )
                 },
                 actions = {
-                    IconButton(onClick = {
-                        sortByPrice = !sortByPrice
-                        viewModel.setSortRule(
-                            if (sortByPrice) com.cangshu.domain.SortRule.ITEM_VALUE
-                            else com.cangshu.domain.SortRule.ADDED_TIME
-                        )
-                        viewModel.setSortDirection(com.cangshu.domain.SortDirection.DESCENDING)
-                    }) {
+                    IconButton(onClick = { sortByPrice = !sortByPrice }) {
                         Icon(Icons.Outlined.Sort, contentDescription = "排序")
                     }
                     Text(
@@ -78,13 +116,7 @@ fun WishlistScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = onAddWish,
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            ) {
-                Icon(Icons.Filled.Add, contentDescription = "新增心愿")
-            }
+            CangshuFab(onClick = onAddWish, contentDescription = "新增心愿")
         }
     ) { innerPadding ->
         Column(
@@ -92,51 +124,55 @@ fun WishlistScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // 总览横幅
-            Card(
+            // 总览横幅：135° 主蓝渐变 + 左右分区、文字上下分层
+            val isDark = LocalIsDark.current
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                shape = RoundedCornerShape(14.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(if (isDark) Blue500 else Blue600, Blue400)
+                        )
+                    )
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(20.dp),
+                        .padding(horizontal = 20.dp, vertical = 18.dp),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column {
                         Text(
                             text = "心愿总价值",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f)
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.75f)
                         )
                         Text(
                             text = formatCurrency(totalValue),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onPrimary,
+                            style = AmountLStyle,
+                            color = Color.White,
                             modifier = Modifier.padding(top = 4.dp)
                         )
                     }
-                    Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
+                    Column(horizontalAlignment = Alignment.End) {
                         Text(
                             text = "数量",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f)
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Color.White.copy(alpha = 0.75f)
                         )
                         Text(
-                            text = "${wishes.size}",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onPrimary,
+                            text = "$itemCount 件",
+                            style = AmountMStyle,
+                            color = Color.White,
                             modifier = Modifier.padding(top = 4.dp)
                         )
                     }
                 }
             }
 
-            if (wishes.isEmpty()) {
+            if (topWishes.isEmpty()) {
                 EmptyState(message = "添加你想拥有的物品")
             } else {
                 LazyVerticalGrid(
@@ -146,27 +182,41 @@ fun WishlistScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    items(wishes, key = { it.id }) { wish ->
-                        WishCard(
-                            wish = wish,
-                            onClick = { showDetail = wish }
-                        )
+                    items(
+                        topWishes,
+                        key = { it.id },
+                        span = { wish ->
+                            if (wish.isWishGroup) GridItemSpan(2) else GridItemSpan(1)
+                        }
+                    ) { wish ->
+                        if (wish.isWishGroup) {
+                            // 大类抽屉卡：独占整行
+                            WishGroupCard(
+                                group = wish,
+                                childCount = allWishes.count { it.parentWishId == wish.id },
+                                total = displayPrice(wish),
+                                onClick = { openGroup = wish }
+                            )
+                        } else {
+                            WishCard(
+                                wish = wish,
+                                onClick = { showDetail = wish }
+                            )
+                        }
                     }
                 }
             }
         }
     }
 
-    // 详情 Sheet
+    // 心愿详情 Sheet（普通心愿 / 抽屉内小心愿共用）
     showDetail?.let { wish ->
         WishDetailSheet(
             wish = wish,
             viewModel = viewModel,
             onDismiss = { showDetail = null },
             onConvert = {
-                viewModel.upsert(
-                    wish.copy(isAsset = true).copyWithTimestamp()
-                )
+                viewModel.convertWishToAsset(wish)
                 showDetail = null
                 onConverted()
             },
@@ -176,15 +226,253 @@ fun WishlistScreen(
             }
         )
     }
+
+    // 大类抽屉：子心愿网格 + 继续添加
+    openGroup?.let { group ->
+        val children = allWishes.filter { it.parentWishId == group.id }
+        WishGroupDrawerSheet(
+            group = group,
+            children = children,
+            onDismiss = { openGroup = null },
+            onAddChild = { onAddWishToGroup(group) },
+            onEditGroup = {
+                openGroup = null
+                onEditWish(group)
+            },
+            onRequestDelete = { confirmDeleteGroup = group },
+            onChildClick = { showDetail = it }
+        )
+    }
+
+    // 删除大类确认：子心愿一起删除
+    confirmDeleteGroup?.let { group ->
+        val childCount = allWishes.count { it.parentWishId == group.id }
+        AlertDialog(
+            onDismissRequest = { confirmDeleteGroup = null },
+            title = { Text("删除大类「${group.name.ifBlank { "未命名" }}」？") },
+            text = {
+                Text(
+                    if (childCount > 0) "组内 $childCount 个小心愿会一起删除。"
+                    else "该大类还没有小心愿。"
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.deleteWishGroup(group)
+                    confirmDeleteGroup = null
+                    openGroup = null
+                }) { Text("删除", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDeleteGroup = null }) { Text("取消") }
+            }
+        )
+    }
 }
 
+/**
+ * 心愿大类卡（抽屉入口，独占整行）：
+ * 封面图 + 名称 + 件数 / 汇总价（子项决定）+ 展开箭头
+ */
+@Composable
+private fun WishGroupCard(
+    group: Asset,
+    childCount: Int,
+    total: Double,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    GlassCard(
+        modifier = modifier.fillMaxWidth(),
+        onClick = onClick
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AssetImageView(
+                imagePath = group.imagePath,
+                contentDescription = group.name,
+                modifier = Modifier
+                    .size(72.dp)
+                    .clip(RoundedCornerShape(14.dp)),
+                cornerRadius = 14.dp
+            )
+            Spacer(Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = group.name.ifBlank { "未命名大类" },
+                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                        color = textL1(),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    // 大类角标
+                    Box(
+                        modifier = Modifier
+                            .background(
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                RoundedCornerShape(50)
+                            )
+                            .padding(horizontal = 8.dp, vertical = 1.dp)
+                    ) {
+                        Text(
+                            text = "大类",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = if (childCount > 0) "抽屉 · $childCount 个小心愿" else "抽屉 · 还是空的",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = textL2(),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = formatCurrency(total),
+                    style = AmountMStyle,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+            Icon(
+                Icons.Outlined.ExpandMore,
+                contentDescription = "展开抽屉",
+                tint = textL3()
+            )
+        }
+    }
+}
+
+/**
+ * 大类抽屉（BottomSheet）：子心愿卡片网格，可继续往里加
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WishGroupDrawerSheet(
+    group: Asset,
+    children: List<Asset>,
+    onDismiss: () -> Unit,
+    onAddChild: () -> Unit,
+    onEditGroup: () -> Unit,
+    onRequestDelete: () -> Unit,
+    onChildClick: (Asset) -> Unit
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp)
+        ) {
+            // 抽屉头：封面 + 名称 + 编辑 / 删除
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AssetImageView(
+                    imagePath = group.imagePath,
+                    contentDescription = group.name,
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(RoundedCornerShape(12.dp)),
+                    cornerRadius = 12.dp
+                )
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = group.name.ifBlank { "未命名大类" },
+                        style = MaterialTheme.typography.titleLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${children.size} 个小心愿 · 合计 ${formatCurrency(children.sumOf { it.price })}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+                IconButton(onClick = onEditGroup) {
+                    Icon(Icons.Outlined.Edit, contentDescription = "编辑大类")
+                }
+                IconButton(onClick = onRequestDelete) {
+                    Icon(
+                        Icons.Outlined.Delete,
+                        contentDescription = "删除大类",
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            if (children.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(160.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            Icons.Outlined.Inventory2,
+                            contentDescription = null,
+                            tint = textL3(),
+                            modifier = Modifier.size(44.dp)
+                        )
+                        Text(
+                            text = "抽屉还是空的，往里面加点心愿吧",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = textL2(),
+                            modifier = Modifier.padding(top = 10.dp)
+                        )
+                    }
+                }
+            } else {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 380.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(children, key = { it.id }) { wish ->
+                        WishCard(wish = wish, onClick = { onChildClick(wish) })
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(16.dp))
+
+            // 往抽屉里加小心愿
+            Button(
+                onClick = onAddChild,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("添加小心愿")
+            }
+        }
+    }
+}
+
+/**
+ * 心愿卡片（UI 2.2，与藏书卡同层级）：
+ * 顶部图 3:2 Crop 只裁顶角 → 分类 12sp 主蓝 / 名称 15sp Medium L1 / 金额 16sp SemiBold 主蓝
+ */
 @Composable
 private fun WishCard(wish: Asset, onClick: () -> Unit) {
-    Card(
-        onClick = onClick,
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    GlassCard(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onClick
     ) {
         Column {
             AssetImageView(
@@ -192,25 +480,29 @@ private fun WishCard(wish: Asset, onClick: () -> Unit) {
                 contentDescription = wish.name,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(120.dp),
-                cornerRadius = 24.dp
+                    .aspectRatio(1.5f)
+                    .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)),
+                cornerRadius = 0.dp
             )
-            Column(modifier = Modifier.padding(12.dp)) {
+            Column(modifier = Modifier.padding(16.dp)) {
                 wish.category?.takeIf { it.isNotBlank() }?.let {
                     Text(
                         text = it,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary
                     )
+                    Spacer(Modifier.height(2.dp))
                 }
                 Text(
                     text = wish.name.ifBlank { "未命名" },
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(top = 2.dp)
+                    style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                    color = textL1(),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = formatCurrency(wish.price),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = AmountMStyle,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.padding(top = 4.dp)
                 )

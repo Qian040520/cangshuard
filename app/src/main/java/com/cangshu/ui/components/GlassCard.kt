@@ -2,6 +2,7 @@ package com.cangshu.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import com.cangshu.ui.theme.LocalIsDark
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,20 +23,21 @@ import com.cangshu.ui.theme.SystemBackground
 import com.cangshu.ui.theme.DarkSystemBackground
 
 /**
- * 卡片容器 — 苹果极简风格
+ * 卡片容器 — 苹果极简风格（UI 2.2 统一卡片体系）
  *
  * 设计要点：
  * - 纯白底（浅色）/ 深灰底（深色），无玻璃态
  * - 极细发丝线描边（几乎不可见，只增加质感）
  * - 无阴影，靠留白和背景色分层
- * - 圆角 16dp（苹果风格中等圆角，非 24dp 大圆角）
- * - 不做装饰性效果，让内容本身说话
+ * - 圆角：列表卡 16dp（默认）/ 统计横幅 20dp / 弹窗 28dp
+ * - onClick 非空时整卡可点（水波纹按圆角裁切）
  *
  * 命名保留 GlassCard 以保证向后兼容，实际已为纯净卡片风格
  */
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
+    onClick: (() -> Unit)? = null,
     darkVariant: Boolean = false,
     cornerRadius: Dp = 16.dp,
     borderWidth: Dp = 0.5.dp,
@@ -56,6 +58,9 @@ fun GlassCard(
             .clip(cardShape)
             .background(bgColor)
             .border(borderWidth, borderColor, cardShape)
+            .then(
+                if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
+            )
             .padding(contentPadding)
     ) {
         content()

@@ -360,61 +360,12 @@ private fun AddExpenseForm(
         }
     }
 
-    // 日期 + 时间选择器
+    // 日期 + 时间选择器（iOS 闹钟式滚轮弹窗）
     if (showDateTimePicker) {
-        DateTimePickerDialog(
+        DateTimeWheelSheet(
             initialMs = dateMs,
             onDismiss = { showDateTimePicker = false },
             onConfirm = { ms -> dateMs = ms; showDateTimePicker = false }
         )
     }
-}
-
-/**
- * 日期 + 时间选择对话框
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun DateTimePickerDialog(
-    initialMs: Long,
-    onDismiss: () -> Unit,
-    onConfirm: (Long) -> Unit
-) {
-    val cal = Calendar.getInstance().apply { timeInMillis = initialMs }
-
-    val datePickerState = rememberDatePickerState(
-        initialSelectedDateMillis = initialMs
-    )
-    val timePickerState = rememberTimePickerState(
-        initialHour = cal.get(Calendar.HOUR_OF_DAY),
-        initialMinute = cal.get(Calendar.MINUTE),
-        is24Hour = true
-    )
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("选择日期与时间") },
-        text = {
-            Column {
-                DatePicker(state = datePickerState)
-                TimePicker(state = timePickerState)
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = {
-                val selected = datePickerState.selectedDateMillis ?: initialMs
-                val resultCal = Calendar.getInstance().apply {
-                    timeInMillis = selected
-                    set(Calendar.HOUR_OF_DAY, timePickerState.hour)
-                    set(Calendar.MINUTE, timePickerState.minute)
-                    set(Calendar.SECOND, 0)
-                    set(Calendar.MILLISECOND, 0)
-                }
-                onConfirm(resultCal.timeInMillis)
-            }) { Text("确定") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
-        }
-    )
 }

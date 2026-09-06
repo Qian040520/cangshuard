@@ -7,10 +7,10 @@ import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.Insights
-import androidx.compose.material.icons.outlined.Sort
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -21,11 +21,18 @@ import com.cangshu.domain.Bill
 import com.cangshu.domain.BillFilterMode
 import com.cangshu.domain.BillSortRule
 import com.cangshu.ui.components.BillCard
+import com.cangshu.ui.components.CangshuChip
+import com.cangshu.ui.components.CangshuFab
+import com.cangshu.ui.components.CangshuSegmentedControl
+import com.cangshu.ui.components.DailyDepleteBar
 import com.cangshu.ui.components.EmptyState
 import com.cangshu.ui.components.GlassBar
+import com.cangshu.ui.components.StatEntry
+import com.cangshu.ui.components.StatRow
 import com.cangshu.ui.components.formatCurrency
-import com.cangshu.ui.theme.LocalEmphasis
-import com.cangshu.ui.theme.cangshuFilterChipColors
+import com.cangshu.ui.theme.hairline
+import com.cangshu.ui.theme.textL1
+import com.cangshu.ui.theme.textL2
 import com.cangshu.viewmodel.ExpenseStats
 import com.cangshu.viewmodel.ExpenseViewModel
 import java.text.SimpleDateFormat
@@ -47,6 +54,8 @@ fun ExpenseScreen(
     val stats by viewModel.stats.collectAsState()
     val filterMode by viewModel.filterMode.collectAsState()
     val customRange by viewModel.customRange.collectAsState()
+    val dailyBudget by viewModel.dailyBudget.collectAsState()
+    val todayExpense by viewModel.todayExpense.collectAsState()
 
     var showSortSheet by remember { mutableStateOf(false) }
     var showStatsSheet by remember { mutableStateOf(false) }
@@ -59,26 +68,29 @@ fun ExpenseScreen(
                     DateTitle()
                 },
                 actions = {
-                    // 右上角：快捷记账（选截图）+ 统计面板 + 排序
+                    // 右上角：快捷记账（选截图）+ 统计面板 + 排序（统一 24dp · L2）
                     IconButton(onClick = onQuickSnapshot) {
                         Icon(
                             Icons.Outlined.CameraAlt,
                             contentDescription = "快捷记账",
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = textL2(),
+                            modifier = Modifier.size(24.dp)
                         )
                     }
                     IconButton(onClick = { showStatsSheet = true }) {
                         Icon(
                             Icons.Outlined.Insights,
                             contentDescription = "统计",
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = textL2(),
+                            modifier = Modifier.size(24.dp)
                         )
                     }
                     IconButton(onClick = { showSortSheet = true }) {
                         Icon(
-                            Icons.Outlined.Sort,
+                            Icons.AutoMirrored.Outlined.Sort,
                             contentDescription = "排序",
-                            tint = MaterialTheme.colorScheme.primary
+                            tint = textL2(),
+                            modifier = Modifier.size(24.dp)
                         )
                     }
                 },
@@ -88,13 +100,7 @@ fun ExpenseScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = onAddBill,
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary
-            ) {
-                Icon(Icons.Filled.Add, contentDescription = "新增账单")
-            }
+            CangshuFab(onClick = onAddBill, contentDescription = "新增账单")
         }
     ) { innerPadding ->
         Column(
@@ -102,29 +108,38 @@ fun ExpenseScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // 年/月/日 分层管理
+            // 年/月/日 分层管理（分段控件 + 自定义期间 Chip）
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                BillFilterMode.entries.forEach { mode ->
-                    FilterChip(
-                        selected = filterMode == mode && customRange == null,
-                        onClick = { viewModel.setFilterMode(mode) },
-                        label = { Text(mode.label) },
-                        colors = cangshuFilterChipColors()
-                    )
-                }
+                CangshuSegmentedControl(
+                    options = BillFilterMode.entries.map { it.label },
+                    selectedIndex = if (customRange == null) BillFilterMode.entries.indexOf(filterMode) else -1,
+                    onSelect = { viewModel.setFilterMode(BillFilterMode.entries[it]) },
+                    modifier = Modifier.weight(1f)
+                )
                 if (customRange != null) {
-                    FilterChip(
+                    CangshuChip(
+                        label = "自定义 ✕",
                         selected = true,
-                        onClick = { viewModel.setCustomRange(null, null) },
-                        label = { Text("自定义 ✕") },
-                        colors = cangshuFilterChipColors()
+                        onClick = { viewModel.setCustomRange(null, null) }
                     )
                 }
+            }
+
+            // 每日耗尽进度条（设置预算后显示）
+            if (dailyBudget > 0.0) {
+                DailyDepleteBar(
+                    spent = todayExpense,
+                    budget = dailyBudget,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                )
             }
 
             // 期间切换 + 统计
@@ -132,7 +147,11 @@ fun ExpenseScreen(
 
             // 相册风格瀑布流
             if (bills.isEmpty()) {
-                EmptyState(message = "暂无账单，点 + 记一笔")
+                EmptyState(
+                    message = "暂无账单",
+                    icon = Icons.AutoMirrored.Outlined.ReceiptLong,
+                    hint = "点右下角 + 记一笔"
+                )
             } else {
                 LazyVerticalStaggeredGrid(
                     columns = StaggeredGridCells.Fixed(2),
@@ -175,7 +194,7 @@ fun ExpenseScreen(
     }
 }
 
-/** 左上角日期标题：大号「8月18日」+ 小号年份/星期 */
+/** 左上角日期标题：统一 28sp L1「9月6日」+ 小号 L2 年份/星期 */
 @Composable
 private fun DateTitle() {
     val now = Calendar.getInstance()
@@ -188,14 +207,13 @@ private fun DateTitle() {
     Column {
         Text(
             text = monthDay,
-            style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.primary,
-            fontWeight = androidx.compose.ui.text.font.FontWeight.Medium
+            style = MaterialTheme.typography.displayLarge,
+            color = textL1()
         )
         Text(
             text = "${now.get(Calendar.YEAR)}年 · $weekDay",
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = textL2()
         )
     }
 }
@@ -233,45 +251,17 @@ private fun StatsHeader(viewModel: ExpenseViewModel, stats: ExpenseStats) {
 
             HorizontalDivider(
                 modifier = Modifier.padding(vertical = 8.dp),
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)
+                color = hairline()
             )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                StatBlock("总支出", formatCurrency(stats.totalExpense), Modifier.weight(1f))
-                StatBlock(
-                    "总收入",
-                    formatCurrency(stats.totalIncome),
-                    Modifier.weight(1f),
-                    valueColor = LocalEmphasis.current
+            StatRow(
+                entries = listOf(
+                    StatEntry(label = "总支出", value = formatCurrency(stats.totalExpense)),
+                    StatEntry(label = "总收入", value = formatCurrency(stats.totalIncome)),
+                    StatEntry(label = "净消费", value = formatCurrency(stats.net))
                 )
-                StatBlock("净消费", formatCurrency(stats.net), Modifier.weight(1f))
-            }
+            )
         }
-    }
-}
-
-@Composable
-private fun StatBlock(
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier,
-    valueColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface
-) {
-    Column(modifier = modifier) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleMedium,
-            color = valueColor,
-            modifier = Modifier.padding(top = 4.dp)
-        )
     }
 }
 

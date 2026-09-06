@@ -43,11 +43,11 @@ private val LightColorScheme = lightColorScheme(
     tertiaryContainer = AccentSoft,
     onTertiaryContainer = AccentPressed,
 
-    // 背景：纯白（苹果风格）
-    background = SystemBackground,
+    // 背景：iOS 分组灰（白卡片浮起）
+    background = PageBackground,
     onBackground = LabelPrimary,
 
-    // 表面：纯白
+    // 表面：纯白卡片
     surface = SystemBackground,
     onSurface = LabelPrimary,
     surfaceVariant = SecondarySystemBackground,
@@ -73,17 +73,17 @@ private val LightColorScheme = lightColorScheme(
 
 // ===== 深色主题：iOS 深色系统风格 =====
 private val DarkColorScheme = darkColorScheme(
-    primary = Color(0xFF0A84FF),       // iOS 深色蓝
+    primary = Blue500,       // iOS 深色蓝
     onPrimary = Color.White,
     primaryContainer = Color(0xFF1C2A4A),
     onPrimaryContainer = Color(0xFF94B8FF),
 
-    secondary = Color(0xFF0A84FF),
+    secondary = Blue500,
     onSecondary = Color.White,
     secondaryContainer = Color(0xFF1C2A4A),
     onSecondaryContainer = Color(0xFF94B8FF),
 
-    tertiary = Color(0xFF0A84FF),
+    tertiary = Blue500,
     onTertiary = Color.White,
     tertiaryContainer = Color(0xFF1C2A4A),
     onTertiaryContainer = Color(0xFF94B8FF),
@@ -92,10 +92,10 @@ private val DarkColorScheme = darkColorScheme(
     background = DarkSystemBackground,
     onBackground = DarkLabelPrimary,
 
-    // 表面
-    surface = DarkSystemBackground,
+    // 表面：iOS 深色卡片灰（弹窗 / Surface 组件统一值）
+    surface = DarkSecondarySystemBackground,
     onSurface = DarkLabelPrimary,
-    surfaceVariant = DarkSecondarySystemBackground,
+    surfaceVariant = DarkTertiarySystemBackground,
     onSurfaceVariant = DarkLabelSecondary,
 
     // 描边
@@ -108,10 +108,10 @@ private val DarkColorScheme = darkColorScheme(
     errorContainer = Color(0xFF3A1A18),
     onErrorContainer = Color(0xFFFFB4AB),
 
-    surfaceTint = Color(0xFF0A84FF),
+    surfaceTint = Blue500,
     inverseSurface = DarkLabelPrimary,
     inverseOnSurface = DarkSystemBackground,
-    inversePrimary = Color(0xFF0A84FF),
+    inversePrimary = Blue500,
     scrim = Color.Black
 )
 
@@ -122,7 +122,7 @@ fun CangshuTheme(
 ) {
     CompositionLocalProvider(
         LocalIsDark provides darkTheme,
-        LocalEmphasis provides if (darkTheme) Color(0xFF0A84FF) else Accent
+        LocalEmphasis provides if (darkTheme) Blue500 else Accent
     ) {
         MaterialTheme(
             colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
@@ -132,9 +132,47 @@ fun CangshuTheme(
     }
 }
 
+// ===== 语义色取值（深浅双模式，全页面复用）=====
+
+/** 支出金额 / 支出条形（浅 #FF3B30 / 深 #FF453A） */
+@Composable
+fun expenseColor(): Color = if (LocalIsDark.current) ExpenseRedDark else SystemRed
+
+/** 收入金额 / 收入条形（浅 #34C759 / 深 #30D158） */
+@Composable
+fun incomeColor(): Color = if (LocalIsDark.current) IncomeGreenDark else SystemGreen
+
+/** 进度条 / 条形图底轨 / 占位条（浅 #E8E8ED / 深 #38383A） */
+@Composable
+fun trackColor(): Color = if (LocalIsDark.current) TrackDark else TrackLight
+
+/** 一级文字 L1（浅 #1D1D1F / 深纯白） */
+@Composable
+fun textL1(): Color = if (LocalIsDark.current) DarkLabelPrimary else LabelPrimary
+
+/** 二级文字 L2（浅 #86868B / 深 #98989D） */
+@Composable
+fun textL2(): Color = if (LocalIsDark.current) DarkLabelSecondary else LabelSecondary
+
+/** 三级提示文字 L3（浅 #C7C7CC / 深 #636366） */
+@Composable
+fun textL3(): Color = if (LocalIsDark.current) DarkLabelTertiary else LabelTertiary
+
+/** 页面背景（浅 #F2F2F7 / 深 #1C1C1E） */
+@Composable
+fun pageBg(): Color = if (LocalIsDark.current) DarkSystemBackground else PageBackground
+
+/** 卡片表面（浅 #FFFFFF / 深 #2C2C2E） */
+@Composable
+fun cardBg(): Color = if (LocalIsDark.current) DarkSecondarySystemBackground else SystemBackground
+
+/** 发丝线描边（浅 #EDEDED / 深 #38383A） */
+@Composable
+fun hairline(): Color = if (LocalIsDark.current) DarkBorderHairline else BorderHairline
+
 /**
- * 页面背景：纯白（苹果风格）
- * 取代原渐变背景 — 苹果极简不使用装饰性渐变
+ * 页面背景容器
+ * 浅色 iOS 分组灰 / 深色 iOS 纯黑灰，取代原渐变背景
  */
 @Composable
 fun GradientBackground(
@@ -142,7 +180,7 @@ fun GradientBackground(
     content: @Composable () -> Unit
 ) {
     val isDark = LocalIsDark.current
-    val bgColor = if (isDark) DarkSystemBackground else SystemBackground
+    val bgColor = if (isDark) DarkSystemBackground else PageBackground
     Box(
         modifier = modifier
             .fillMaxSize()

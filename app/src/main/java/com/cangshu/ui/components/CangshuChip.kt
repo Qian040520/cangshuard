@@ -1,0 +1,126 @@
+package com.cangshu.ui.components
+
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import com.cangshu.ui.theme.cardBg
+import com.cangshu.ui.theme.trackColor
+import com.cangshu.ui.theme.textL2
+
+/**
+ * 统一筛选 Chip — 替代 Material3 FilterChip
+ *
+ * 规格：高 32dp · rFull 胶囊 · 内边距 H14 · 最小宽 64dp 内容居中
+ * 选中 = 主蓝底白字；未选中 = track 底 L2 字
+ */
+@Composable
+fun CangshuChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(50),
+        color = if (selected) MaterialTheme.colorScheme.primary else trackColor(),
+        modifier = modifier
+            .height(32.dp)
+            .defaultMinSize(minWidth = 64.dp)
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 14.dp)
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (selected) Color.White else textL2(),
+                maxLines = 1
+            )
+        }
+    }
+}
+
+/**
+ * iOS 风格分段控件 — 2~3 个互斥选项时替代 Chip 横滚
+ *
+ * 规格：高 36dp · rFull · track 底 · 滑块白底（卡片色）带位移动画
+ * 选中 = 白底主蓝字；未选中 = L2 灰字
+ */
+@Composable
+fun CangshuSegmentedControl(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    BoxWithConstraints(
+        modifier = modifier
+            .height(36.dp)
+            .background(trackColor(), RoundedCornerShape(50))
+            .padding(3.dp)
+    ) {
+        val segmentWidth = maxWidth / options.size.coerceAtLeast(1)
+        val thumbOffset by animateDpAsState(
+            targetValue = segmentWidth * selectedIndex.coerceAtLeast(0),
+            label = "segThumb"
+        )
+
+        // 滑块（卡片色，rFull，滑动动画）
+        if (selectedIndex >= 0) {
+            Box(
+                modifier = Modifier
+                    .offset(x = thumbOffset)
+                    .width(segmentWidth)
+                    .fillMaxHeight()
+                    .background(cardBg(), RoundedCornerShape(50))
+            )
+        }
+
+        Row(modifier = Modifier.fillMaxSize()) {
+            options.forEachIndexed { index, option ->
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clickable { onSelect(index) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = option,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (index == selectedIndex) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            textL2()
+                        },
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}

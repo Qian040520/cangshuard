@@ -11,20 +11,28 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Label
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Sell
 import androidx.compose.material.icons.outlined.Sort
+import androidx.compose.material.icons.outlined.ViewHeadline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -32,13 +40,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.cangshu.domain.Asset
 import com.cangshu.domain.AssetStatus
+import com.cangshu.domain.copyWithTimestamp
 import com.cangshu.domain.SortDirection
 import com.cangshu.domain.SortRule
+import com.cangshu.domain.dailyCost
+import com.cangshu.domain.shouldCountInDaily
 import com.cangshu.ui.components.AssetCard
+import com.cangshu.ui.components.AssetImageView
+import com.cangshu.ui.components.CangshuChip
+import com.cangshu.ui.components.CangshuFab
+import com.cangshu.ui.components.CangshuSegmentedControl
+import com.cangshu.ui.components.EmptyState
+import com.cangshu.ui.components.GlassCard
 import com.cangshu.ui.components.OverviewCard
-import com.cangshu.ui.theme.cangshuFilterChipColors
+import com.cangshu.ui.components.formatCurrency
 import com.cangshu.ui.theme.cangshuTextFieldColors
+import com.cangshu.ui.theme.textL1
+import com.cangshu.ui.theme.AmountMStyle
+import com.cangshu.ui.theme.textL2
+import com.cangshu.ui.theme.textL3
 import com.cangshu.viewmodel.AssetViewModel
+import com.cangshu.viewmodel.OverviewStats
 
 /**
  * 藏书 Tab 首页（对齐 iOS HomeView）
@@ -65,6 +87,8 @@ fun AssetsScreen(
     var showBatchCategorySheet by remember { mutableStateOf(false) }
     var showBatchTagSheet by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    // 书架 / 网格 视图切换（书架 = 分类分组 + 横向滑动）
+    var isShelfView by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -114,12 +138,19 @@ fun AssetsScreen(
                 TopAppBar(
                     title = {
                         Text(
-                            text = "藏书",
+                            text = "藏书阁",
                             style = MaterialTheme.typography.displayLarge,
-                            color = MaterialTheme.colorScheme.primary
+                            color = textL1()
                         )
                     },
                     actions = {
+                        IconButton(onClick = { isShelfView = !isShelfView }) {
+                            Icon(
+                                if (isShelfView) Icons.Outlined.GridView else Icons.Outlined.ViewHeadline,
+                                contentDescription = if (isShelfView) "切换网格视图" else "切换书架视图",
+                                tint = textL2()
+                            )
+                        }
                         IconButton(onClick = { isSearching = true }) {
                             Icon(Icons.Outlined.Search, contentDescription = "搜索")
                         }
@@ -132,13 +163,7 @@ fun AssetsScreen(
         },
         floatingActionButton = {
             if (!isSelectionMode) {
-                FloatingActionButton(
-                    onClick = onAddAsset,
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary
-                ) {
-                    Icon(Icons.Filled.Add, contentDescription = "新增资产")
-                }
+                CangshuFab(onClick = onAddAsset, contentDescription = "新增资产")
             }
         },
         bottomBar = {
@@ -153,35 +178,70 @@ fun AssetsScreen(
         }
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-            // 不管有没有商品，都完整展示藏书页布局：顶部 + 总览 + 筛选 + 列表/FAB
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(2),
-                contentPadding = PaddingValues(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(2) }) {
-                    // 头部：总览 + 筛选（放在网格首行，随内容滚动）
-                    AssetsHeader(
-                        overviewText = overview,
-                        viewModel = viewModel,
-                        category = category,
-                        status = status,
-                        activeTag = tag,
-                        onShowSort = { showSortSheet = true },
-                        onShowTags = { showTagSheet = true },
-                        onEnterSelection = { viewModel.enterSelectionMode() }
-                    )
-                }
-                items(assets, key = { it.id }) { asset ->
-                    AssetCard(
-                        asset = asset,
-                        onClick = {
-                            if (isSelectionMode) viewModel.toggleSelected(asset.id)
-                            else onOpenAsset(asset)
-                        },
-                        modifier = Modifier.padding(4.dp)
-                    )
+            // 书架视图：分类分组 + 组内横向滑动（批量选择/搜索时自动回网格）
+            if (isShelfView && !isSelectionMode) {
+                ShelfView(
+                    assets = assets,
+                    overview = overview,
+                    viewModel = viewModel,
+                    category = category,
+                    status = status,
+                    activeTag = tag,
+                    searchQuery = searchQuery,
+                    onShowSort = { showSortSheet = true },
+                    onShowTags = { showTagSheet = true },
+                    onOpenAsset = onOpenAsset
+                )
+            } else {
+                // 不管有没有商品，都完整展示藏书页布局：顶部 + 总览 + 筛选 + 列表/FAB
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    contentPadding = PaddingValues(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(2) }) {
+                        // 头部：总览 + 筛选（放在网格首行，随内容滚动）
+                        AssetsHeader(
+                            overviewText = overview,
+                            viewModel = viewModel,
+                            category = category,
+                            status = status,
+                            activeTag = tag,
+                            onShowSort = { showSortSheet = true },
+                            onShowTags = { showTagSheet = true },
+                            onEnterSelection = { viewModel.enterSelectionMode() }
+                        )
+                    }
+                    if (assets.isEmpty()) {
+                        item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(2) }) {
+                            EmptyState(
+                                message = if (searchQuery.isNotBlank()) "没有匹配的藏书" else "藏书阁还是空的",
+                                icon = Icons.Outlined.Book,
+                                hint = if (searchQuery.isNotBlank()) "换个关键词试试"
+                                else "点右下角 + 收进第一件物品",
+                                modifier = Modifier.height(320.dp)
+                            )
+                        }
+                    }
+                    items(assets, key = { it.id }) { asset ->
+                        AssetCard(
+                            asset = asset,
+                            onClick = {
+                                if (isSelectionMode) viewModel.toggleSelected(asset.id)
+                                else onOpenAsset(asset)
+                            },
+                            onMarkStatus = { a, statusRaw ->
+                                viewModel.upsert(
+                                    a.copy(
+                                        status = statusRaw,
+                                        isSold = statusRaw == AssetStatus.SOLD.raw
+                                    ).copyWithTimestamp()
+                                )
+                            },
+                            modifier = Modifier.padding(4.dp)
+                        )
+                    }
                 }
             }
         }
@@ -254,6 +314,152 @@ fun AssetsScreen(
 }
 
 /**
+ * 书架视图：按分类分组，每组标题 + 组内横向滑动卡片
+ * 「把生活，收进书阁」的沉浸式书架体验
+ */
+@Composable
+private fun ShelfView(
+    assets: List<Asset>,
+    overview: OverviewStats,
+    viewModel: AssetViewModel,
+    category: String?,
+    status: String?,
+    activeTag: String?,
+    searchQuery: String,
+    onShowSort: () -> Unit,
+    onShowTags: () -> Unit,
+    onOpenAsset: (Asset) -> Unit
+) {
+    // 按分类分组（空分类归入「未分类」），组内保持列表排序
+    val grouped = assets.groupBy { it.category?.takeIf { c -> c.isNotBlank() } ?: "未分类" }
+    val searchQueryBlank = searchQuery.isBlank()
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp)
+    ) {
+        item(key = "shelf_header") {
+            AssetsHeader(
+                overviewText = overview,
+                viewModel = viewModel,
+                category = category,
+                status = status,
+                activeTag = activeTag,
+                onShowSort = onShowSort,
+                onShowTags = onShowTags,
+                onEnterSelection = { viewModel.enterSelectionMode() }
+            )
+        }
+
+        if (assets.isEmpty()) {
+            item(key = "shelf_empty") {
+                EmptyState(
+                    message = if (searchQueryBlank) "藏书阁还是空的" else "没有匹配的藏书",
+                    icon = Icons.Outlined.Book,
+                    hint = if (searchQueryBlank) "点右下角 + 收进第一件物品" else "换个关键词试试",
+                    modifier = Modifier.height(320.dp)
+                )
+            }
+        }
+
+        grouped.forEach { (groupLabel, groupAssets) ->
+            item(key = "shelf_group_$groupLabel") {
+                Column {
+                    // 分组标题：分类名 + 件数 + 小计
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = groupLabel,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = textL1()
+                            )
+                            Spacer(Modifier.padding(end = 8.dp))
+                            Text(
+                                text = "${groupAssets.size} 件",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = textL3()
+                            )
+                        }
+                        Text(
+                            text = "小计 ${formatCurrency(groupAssets.sumOf { it.price })}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = textL3()
+                        )
+                    }
+
+                    Spacer(Modifier.height(10.dp))
+
+                    // 组内横向滑动卡片
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(groupAssets, key = { it.id }) { asset ->
+                            ShelfCard(asset = asset, onClick = { onOpenAsset(asset) })
+                        }
+                    }
+                }
+            }
+        }
+
+        // 底部留白避让 FAB
+        item(key = "shelf_footer") { Spacer(Modifier.height(80.dp)) }
+    }
+}
+
+/**
+ * 书架卡片：竖版紧凑布局（图 + 名 + 价格 + 日均胶囊）
+ */
+@Composable
+private fun ShelfCard(
+    asset: Asset,
+    onClick: () -> Unit
+) {
+    GlassCard(
+        onClick = onClick,
+        cornerRadius = 16.dp
+    ) {
+        Column(modifier = Modifier.padding(10.dp).width(130.dp)) {
+            AssetImageView(
+                imagePath = asset.imagePath,
+                contentDescription = asset.name,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(92.dp),
+                cornerRadius = 10.dp
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = asset.name.ifBlank { "未命名" },
+                style = MaterialTheme.typography.bodySmall.copy(
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.Medium
+                ),
+                color = textL1(),
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = formatCurrency(asset.price),
+                style = AmountMStyle,
+                color = textL1()
+            )
+            // 服役中才显示日均
+            if (asset.shouldCountInDaily) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "¥${String.format(java.util.Locale.CHINA, "%.1f", asset.dailyCost)}/天",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+    }
+}
+
+/**
  * 头部区域：OverviewCard + 分类标签 + 状态筛选 + 操作按钮
  */
 @Composable
@@ -268,6 +474,13 @@ private fun AssetsHeader(
     onEnterSelection: () -> Unit
 ) {
     Column(modifier = Modifier.padding(bottom = 12.dp)) {
+        // 藏书阁标语（呼应宣传页「把生活，收进书阁」）
+        Text(
+            text = "把生活，收进书阁",
+            style = MaterialTheme.typography.bodySmall,
+            color = textL3(),
+            modifier = Modifier.padding(bottom = 10.dp)
+        )
         OverviewCard(stats = overviewText)
 
         // 操作按钮行
@@ -296,7 +509,7 @@ private fun AssetsHeader(
             }
         }
 
-        // 分类标签栏（自定义分类，动态）
+        // 分类标签栏（自定义分类，动态；统一 CangshuChip 规格）
         val customCategories by viewModel.categories.collectAsState()
         val categories = listOf<String?>(null) + customCategories
         Row(
@@ -307,32 +520,41 @@ private fun AssetsHeader(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             categories.forEach { c ->
-                FilterChip(
+                CangshuChip(
+                    label = c ?: "全部",
                     selected = category == c,
-                    onClick = { viewModel.setCategory(c) },
-                    label = { Text(c ?: "全部") },
-                    colors = cangshuFilterChipColors()
+                    onClick = { viewModel.setCategory(c) }
                 )
             }
         }
 
-        // 状态筛选（自定义状态，动态）
+        // 状态筛选（自定义状态，动态；2 项时升级为分段控件，多项保持 Chip 滚动）
         val customStatuses by viewModel.statuses.collectAsState()
         val statusOptions = listOf<String?>(null) + customStatuses.map { it.id }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp)
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            statusOptions.forEach { s ->
-                FilterChip(
-                    selected = status == s,
-                    onClick = { viewModel.setStatus(s) },
-                    label = { Text(if (s == null) "全部状态" else viewModel.statusName(s)) },
-                    colors = cangshuFilterChipColors()
-                )
+        if (statusOptions.size == 2) {
+            CangshuSegmentedControl(
+                options = statusOptions.map { s -> if (s == null) "全部状态" else viewModel.statusName(s) },
+                selectedIndex = statusOptions.indexOf(status).coerceAtLeast(0),
+                onSelect = { viewModel.setStatus(statusOptions[it]) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+            )
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                statusOptions.forEach { s ->
+                    CangshuChip(
+                        label = if (s == null) "全部状态" else viewModel.statusName(s),
+                        selected = status == s,
+                        onClick = { viewModel.setStatus(s) }
+                    )
+                }
             }
         }
     }

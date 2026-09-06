@@ -8,6 +8,7 @@ import com.cangshu.domain.Asset
 import com.cangshu.domain.AssetStats
 import com.cangshu.domain.SortDirection
 import com.cangshu.domain.SortRule
+import com.cangshu.domain.copyWithTimestamp
 import com.cangshu.domain.dailyCost
 import com.cangshu.domain.isActuallySold
 import com.cangshu.domain.serviceDays
@@ -62,6 +63,14 @@ class AssetViewModel(
     /** 全部资产（不受 Tab/筛选影响，供趋势页使用） */
     val allAssets: StateFlow<List<Asset>> =
         repo.observeAssets(true).stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            emptyList()
+        )
+
+    /** 全部心愿（含大类与子项，不受筛选影响，心愿页专用） */
+    val allWishes: StateFlow<List<Asset>> =
+        repo.observeAssets(false).stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5000),
             emptyList()
@@ -202,6 +211,24 @@ class AssetViewModel(
     suspend fun getById(id: String): Asset? = repo.getById(id)
 
     fun delete(asset: Asset) = launchWrite { repo.delete(asset) }
+
+    /** 删除心愿大类：连同组内子心愿一起删除（子表级联 + 图片清理） */
+    fun deleteWishGroup(group: Asset) = launchWrite {
+        val children = allWishes.value.filter { it.parentWishId == group.id }
+        repo.deleteMany(children.map { it.id } + group.id)
+    }
+
+    /** 子心愿转为藏书：脱离所属大类（parentWishId 清空，isAsset 置 true） */
+    fun convertWishToAsset(wish: Asset) = launchWrite {
+        repo.upsert(wish.copy(isAsset = true, parentWishId = null).copyWithTimestamp())
+    }
+
+    /** 大类降级为普通心愿：组内子心愿升为顶层（脱离归组，避免悬空 parentWishId） */
+    fun detachChildren(groupId: String) = launchWrite {
+        allWishes.value
+            .filter { it.parentWishId == groupId }
+            .forEach { repo.upsert(it.copy(parentWishId = null).copyWithTimestamp()) }
+    }
 
     fun deleteSelected() = launchWrite {
         repo.deleteMany(selectedIds.value.toList())

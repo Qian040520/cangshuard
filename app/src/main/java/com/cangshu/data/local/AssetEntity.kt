@@ -11,6 +11,8 @@ import com.cangshu.domain.Asset
  *
  * v2 变更：去掉 imageData（BLOB）与 tags / revenueRecords / customFields（JSON 列），
  * 分别迁移为文件路径与三张子表（asset_tags / revenue_records / custom_fields）。
+ *
+ * v3 变更：新增 isWishGroup / parentWishId，支持心愿大类（抽屉）嵌套小心愿。
  */
 @Entity(tableName = "assets")
 @TypeConverters(Converters::class)
@@ -30,6 +32,8 @@ data class AssetEntity(
     val isSold: Boolean,
     val excludeFromTotal: Boolean,
     val excludeFromDailyCost: Boolean,
+    val isWishGroup: Boolean,
+    val parentWishId: String?,
     val imagePath: String?,
     val notes: String?,
     val additionalImages: List<String>,
@@ -54,6 +58,8 @@ fun AssetEntity.toDomain(): Asset = Asset(
     isSold = isSold,
     excludeFromTotal = excludeFromTotal,
     excludeFromDailyCost = excludeFromDailyCost,
+    isWishGroup = isWishGroup,
+    parentWishId = parentWishId,
     imagePath = imagePath,
     notes = notes,
     tags = emptyList(),
@@ -81,6 +87,8 @@ fun Asset.toEntity(): AssetEntity = AssetEntity(
     isSold = isSold,
     excludeFromTotal = excludeFromTotal,
     excludeFromDailyCost = excludeFromDailyCost,
+    isWishGroup = isWishGroup,
+    parentWishId = parentWishId,
     imagePath = imagePath,
     notes = notes,
     additionalImages = additionalImages,

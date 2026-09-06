@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import com.cangshu.ai.AssistantBrain
 import com.cangshu.data.config.AiConfigStore
 import com.cangshu.data.config.AssetConfigStore
+import com.cangshu.data.config.DailyBudgetConfigStore
 import com.cangshu.data.repository.AssetRepository
 import com.cangshu.data.repository.BillRepository
 
@@ -24,11 +25,14 @@ class AssetViewModelFactory(
     }
 }
 
-class ExpenseViewModelFactory(private val repo: BillRepository) : ViewModelProvider.Factory {
+class ExpenseViewModelFactory(
+    private val repo: BillRepository,
+    private val budgetStore: DailyBudgetConfigStore
+) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
         if (modelClass.isAssignableFrom(ExpenseViewModel::class.java)) {
-            return ExpenseViewModel(repo) as T
+            return ExpenseViewModel(repo, budgetStore) as T
         }
         throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
     }

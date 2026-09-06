@@ -6,11 +6,13 @@ import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -22,16 +24,23 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.cangshu.AutoAccountService
 import com.cangshu.CangshuApp
+import com.cangshu.ui.components.formatCurrency
 import com.cangshu.ui.theme.ThemeMode
 import com.cangshu.ui.theme.cangshuFilterChipColors
+import com.cangshu.ui.theme.cangshuTextFieldColors
+import com.cangshu.ui.theme.cardBg
+import com.cangshu.ui.theme.hairline
+import com.cangshu.ui.theme.textL1
 import com.cangshu.util.DataBackup
 import com.cangshu.util.ImageStorage
 import kotlinx.coroutines.Dispatchers
@@ -69,6 +78,11 @@ fun SettingsScreen(
     var storageUsage by remember { mutableStateOf(app.storageUsage()) }
     var showClearConfirm by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+
+    // 每日耗尽预算（响应式：弹窗保存后立即刷新）
+    val dailyBudget by app.dailyBudgetConfigStore.dailyBudget.collectAsState()
+    var showBudgetDialog by remember { mutableStateOf(false) }
+    var showChangelog by remember { mutableStateOf(false) }
 
     /**
      * 清除图片缓存：只删数据库未引用的孤儿文件，绝不动用户已保存的图片。
@@ -139,7 +153,7 @@ fun SettingsScreen(
                     Text(
                         text = "设置",
                         style = MaterialTheme.typography.displayLarge,
-                        color = MaterialTheme.colorScheme.primary
+                        color = textL1()
                     )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -157,9 +171,32 @@ fun SettingsScreen(
                 .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // ① 常规设置
+            // ① 常规设置（版本号点击查看本版更新内容）
             SettingsCard(title = "常规") {
-                SettingRow("版本号", "v$versionName")
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { showChangelog = true }
+                        .padding(vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("版本号", style = MaterialTheme.typography.bodyLarge)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "v$versionName · 更新内容",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Icon(
+                            Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
             }
 
             // ① 外观（白天 / 黑夜 / 跟随系统，全局生效）
@@ -182,6 +219,37 @@ fun SettingsScreen(
                             colors = cangshuFilterChipColors(),
                             modifier = Modifier.weight(1f)
                         )
+                    }
+                }
+            }
+
+            // 每日耗尽（预算 + 记账页进度条）
+            SettingsCard(title = "每日耗尽") {
+                Text(
+                    text = "设置每日消费预算，记账页顶部实时显示今日消耗进度；临近额度变橙，超支变红。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column {
+                        Text("每日预算", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            text = if (dailyBudget > 0) {
+                                "${formatCurrency(dailyBudget)} / 天"
+                            } else {
+                                "未设置 · 记账页不显示进度条"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    TextButton(onClick = { showBudgetDialog = true }) {
+                        Text(if (dailyBudget > 0) "修改" else "设置")
                     }
                 }
             }
@@ -294,6 +362,37 @@ fun SettingsScreen(
         }
     }
 
+    // 每日耗尽预算编辑弹窗
+    if (showBudgetDialog) {
+        DailyBudgetDialog(
+            initial = dailyBudget,
+            onSave = {
+                app.dailyBudgetConfigStore.setDailyBudget(it)
+                showBudgetDialog = false
+            },
+            onDismiss = { showBudgetDialog = false }
+        )
+    }
+
+    // 本版更新内容
+    if (showChangelog) {
+        AlertDialog(
+            onDismissRequest = { showChangelog = false },
+            title = { Text("v$versionName 更新内容") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ChangelogItem("每日耗尽", "设置每日预算后，记账页顶部实时显示今日消耗进度，临近额度变橙、超支变红")
+                    ChangelogItem("藏书阁", "新增书架视图：按分类分组横向滑动浏览，每组显示件数与小计")
+                    ChangelogItem("趋势", "本月支出大数字卡片，日均自动与每日预算对比")
+                    ChangelogItem("卡片重排", "价格回归主视觉，日均消耗改为胶囊标签，只对服役中物品显示")
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showChangelog = false }) { Text("好") }
+            }
+        )
+    }
+
     // 清除缓存二次确认：文案明确说明不会删除已保存的图片
     if (showClearConfirm) {
         AlertDialog(
@@ -341,6 +440,86 @@ fun SettingsScreen(
     }
 }
 
+/**
+ * 每日耗尽预算编辑弹窗：
+ * - 只允许数字和一个小数点（最多 8 位）
+ * - 保存 0 / 空 = 关闭进度条
+ */
+@Composable
+private fun DailyBudgetDialog(
+    initial: Double,
+    onSave: (Double) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var text by remember {
+        mutableStateOf(
+            if (initial > 0 && initial == initial.toLong().toDouble()) initial.toLong().toString()
+            else if (initial > 0) initial.toString()
+            else ""
+        )
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("每日预算") },
+        text = {
+            Column {
+                Text(
+                    text = "设置后记账页顶部显示「每日耗尽」进度条，今日消费一目了然。清空或填 0 即关闭。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { v ->
+                        val sb = StringBuilder()
+                        var seenDot = false
+                        v.forEach { c ->
+                            when {
+                                c.isDigit() -> sb.append(c)
+                                c == '.' && !seenDot -> { sb.append(c); seenDot = true }
+                            }
+                        }
+                        text = sb.toString().take(8)
+                    },
+                    label = { Text("金额（元 / 天）") },
+                    prefix = { Text("¥") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    colors = cangshuTextFieldColors()
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(text.toDoubleOrNull() ?: 0.0) }) { Text("保存") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("取消") }
+        }
+    )
+}
+
+/** 更新内容条目：加粗标题 + 灰色说明 */
+@Composable
+private fun ChangelogItem(title: String, description: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyMedium.copy(
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
+            ),
+            color = textL1()
+        )
+        Text(
+            text = description,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
 @Composable
 private fun SettingsCard(
     title: String,
@@ -351,9 +530,10 @@ private fun SettingsCard(
         modifier = Modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = cardBg()),
+        border = BorderStroke(0.5.dp, hairline()),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
@@ -505,24 +685,6 @@ private fun SettingsNavRow(
             Icons.AutoMirrored.Outlined.KeyboardArrowRight,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
-@Composable
-private fun SettingRow(label: String, value: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyLarge)
-        Text(
-            value,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }

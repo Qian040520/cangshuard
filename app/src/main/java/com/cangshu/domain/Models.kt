@@ -24,6 +24,9 @@ data class CustomField(
 
 /**
  * 资产 / 心愿共用实体（Room 表 assets，靠 isAsset 区分）
+ *
+ * 心愿嵌套（v3）：isWishGroup=true 为心愿大类（抽屉），parentWishId 挂到所属大类下；
+ * 大类的展示价格 = 子项 price 之和，自身 price 不参与统计。
  */
 data class Asset(
     val id: String = UUID.randomUUID().toString(),
@@ -41,6 +44,8 @@ data class Asset(
     val isSold: Boolean = false,
     val excludeFromTotal: Boolean = false,
     val excludeFromDailyCost: Boolean = false,
+    val isWishGroup: Boolean = false,
+    val parentWishId: String? = null,
     val imagePath: String? = null,   // 主图文件路径（App 私有目录）
     val notes: String? = null,
     val tags: List<String> = emptyList(),

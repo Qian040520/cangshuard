@@ -44,6 +44,7 @@ fun AddAssetScreen(
     viewModel: AssetViewModel,
     assetId: String?,
     defaultIsAsset: Boolean = true,
+    defaultParentWishId: String? = null,
     onClose: () -> Unit
 ) {
     // 编辑模式：按 id 异步加载；新增模式 assetId = null
@@ -67,6 +68,7 @@ fun AddAssetScreen(
             viewModel = viewModel,
             existing = existing,
             defaultIsAsset = defaultIsAsset,
+            defaultParentWishId = defaultParentWishId,
             onClose = onClose
         )
     }
@@ -78,6 +80,7 @@ private fun AddAssetForm(
     viewModel: AssetViewModel,
     existing: Asset?,
     defaultIsAsset: Boolean,
+    defaultParentWishId: String?,
     onClose: () -> Unit
 ) {
     val context = LocalContext.current
@@ -86,6 +89,9 @@ private fun AddAssetForm(
     var name by remember { mutableStateOf(existing?.name ?: "") }
     var price by remember { mutableStateOf(existing?.price?.toString() ?: "") }
     var isAsset by remember { mutableStateOf(existing?.isAsset ?: defaultIsAsset) }
+    // 心愿嵌套：大类标记 + 所属大类（从抽屉里进来时由 defaultParentWishId 预填）
+    var isWishGroup by remember { mutableStateOf(existing?.isWishGroup ?: false) }
+    var parentWishId by remember { mutableStateOf(existing?.parentWishId ?: defaultParentWishId) }
     var purchaseDate by remember { mutableStateOf(existing?.purchaseDate) }
     var category by remember { mutableStateOf(existing?.category) }
     // Snapshot 状态列表：原地增删也能触发重组（修复「添加后界面不刷新」）
@@ -147,9 +153,13 @@ private fun AddAssetForm(
             TopAppBar(
                 title = {
                     Text(
-                        if (existing != null) "编辑资产"
-                        else if (defaultIsAsset) "新增资产"
-                        else "新增心愿"
+                        when {
+                            existing != null -> if (existing.isWishGroup) "编辑心愿大类" else if (existing.isAsset) "编辑资产" else "编辑心愿"
+                            defaultIsAsset -> "新增资产"
+                            isWishGroup -> "新增心愿大类"
+                            defaultParentWishId != null -> "新增小心愿"
+                            else -> "新增心愿"
+                        }
                     )
                 },
                 navigationIcon = {
@@ -187,6 +197,9 @@ private fun AddAssetForm(
                                 isSold = soldByStatus,
                                 excludeFromTotal = excludeFromTotal,
                                 excludeFromDailyCost = excludeFromDailyCost,
+                                isWishGroup = isWishGroup && !isAsset,
+                                // 大类只能是顶层：升级为大类时清掉归属，避免出现「大类套大类」
+                                parentWishId = if (!isAsset && !isWishGroup) parentWishId else null,
                                 imagePath = mainImagePath,
                                 notes = notes,
                                 tags = tags.toList(),
@@ -196,6 +209,10 @@ private fun AddAssetForm(
                                 createdAt = existing?.createdAt ?: System.currentTimeMillis()
                             ).copyWithTimestamp()
                             viewModel.upsert(asset)
+                            // 大类降级为普通心愿：组内子心愿升为顶层，避免悬空归组
+                            if (existing?.isWishGroup == true && !asset.isWishGroup) {
+                                viewModel.detachChildren(asset.id)
+                            }
                             onClose()
                         },
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurface)
@@ -280,12 +297,48 @@ private fun AddAssetForm(
                 )
             }
 
-            // 4. 类型（资产 / 心愿）
-            item {
-                Text("类型", style = MaterialTheme.typography.titleSmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = isAsset, onClick = { isAsset = true }, label = { Text("资产") }, colors = cangshuFilterChipColors())
-                    FilterChip(selected = !isAsset, onClick = { isAsset = false }, label = { Text("心愿") }, colors = cangshuFilterChipColors())
+            // 4. 类型（语境锁定：藏书入口固定为资产，不显示切换；
+            // 心愿入口只在 心愿 / 心愿大类 之间选。跨界转换走心愿页「转为资产」，
+            // 不在表单里混排，避免藏书和心愿互相串数据）
+            if (!isAsset) {
+                item {
+                    Text("类型", style = MaterialTheme.typography.titleSmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = !isWishGroup,
+                            onClick = { isWishGroup = false },
+                            label = { Text("心愿") },
+                            colors = cangshuFilterChipColors()
+                        )
+                        FilterChip(
+                            selected = isWishGroup,
+                            onClick = { isWishGroup = true },
+                            label = { Text("心愿大类") },
+                            colors = cangshuFilterChipColors()
+                        )
+                    }
+                    Text(
+                        text = if (isWishGroup) {
+                            "大类像抽屉：点开后往里面添加一个个小心愿，价格自动汇总。"
+                        } else {
+                            "一个普通心愿；也可以从某个大类抽屉里添加，自动归组。"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            // 4.4 所属大类（子心愿归属，仅普通心愿且在抽屉里新增时显示）
+            if (!isAsset && !isWishGroup && parentWishId != null) {
+                item {
+                    val allWishes by viewModel.allWishes.collectAsState()
+                    val groupName = allWishes
+                        .firstOrNull { it.id == parentWishId && it.isWishGroup }?.name
+                        ?: "未命名大类"
+                    OutlinedButton(onClick = { }, enabled = false, modifier = Modifier.fillMaxWidth()) {
+                        Text("归属于大类「$groupName」")
+                    }
                 }
             }
 

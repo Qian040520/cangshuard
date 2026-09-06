@@ -4,10 +4,12 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -21,6 +23,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cangshu.domain.Asset
@@ -30,10 +33,23 @@ import com.cangshu.domain.Bill
 import com.cangshu.domain.dailyCost
 import com.cangshu.domain.shouldCountInDaily
 import com.cangshu.domain.shouldCountInTotal
+import com.cangshu.ui.components.CangshuSegmentedControl
 import com.cangshu.ui.components.EmptyState
+import com.cangshu.ui.components.GlassCard
+import com.cangshu.ui.components.StatEntry
+import com.cangshu.ui.components.StatRow
 import com.cangshu.ui.components.formatCurrency
 import com.cangshu.ui.components.statusColor
-import com.cangshu.ui.theme.cangshuFilterChipColors
+import com.cangshu.ui.theme.AmountSStyle
+import com.cangshu.ui.theme.AmountXLStyle
+import com.cangshu.ui.theme.CangshuTokens
+import com.cangshu.ui.theme.SystemOrange
+import com.cangshu.ui.theme.expenseColor
+import com.cangshu.ui.theme.incomeColor
+import com.cangshu.ui.theme.textL1
+import com.cangshu.ui.theme.textL2
+import com.cangshu.ui.theme.textL3
+import com.cangshu.ui.theme.trackColor
 import com.cangshu.viewmodel.AssetViewModel
 import com.cangshu.viewmodel.ExpenseViewModel
 import java.util.Calendar
@@ -51,11 +67,9 @@ private enum class TrendMode(val label: String) {
 @Composable
 fun TrendsScreen(
     viewModel: AssetViewModel,
-    expenseViewModel: ExpenseViewModel,
-    onBack: (() -> Unit)? = null
+    expenseViewModel: ExpenseViewModel
 ) {
     var mode by remember { mutableStateOf(TrendMode.ASSETS) }
-    var modeDropdownOpen by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -64,33 +78,16 @@ fun TrendsScreen(
                     Text(
                         text = "趋势",
                         style = MaterialTheme.typography.displayLarge,
-                        color = MaterialTheme.colorScheme.primary
+                        color = textL1()
                     )
                 },
-                navigationIcon = {
-                    if (onBack != null) {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                Icons.AutoMirrored.Outlined.ArrowBack,
-                                contentDescription = "返回"
-                            )
-                        }
-                    }
-                },
                 actions = {
-                    Row(
-                        modifier = Modifier.padding(end = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        TrendMode.entries.forEach { m ->
-                            FilterChip(
-                                selected = mode == m,
-                                onClick = { mode = m },
-                                label = { Text(m.label) },
-                                colors = cangshuFilterChipColors()
-                            )
-                        }
-                    }
+                    CangshuSegmentedControl(
+                        options = TrendMode.entries.map { it.label },
+                        selectedIndex = TrendMode.entries.indexOf(mode),
+                        onSelect = { mode = TrendMode.entries[it] },
+                        modifier = Modifier.padding(end = 16.dp)
+                    )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = androidx.compose.ui.graphics.Color.Transparent
@@ -127,7 +124,12 @@ private fun AssetsTrends(viewModel: AssetViewModel, innerPadding: PaddingValues)
     val valueData = AssetStats.topByValue(assets)
 
     if (assets.isEmpty()) {
-        EmptyState(message = "藏书暂无数据", modifier = Modifier.padding(innerPadding))
+        EmptyState(
+            message = "藏书暂无数据",
+            icon = Icons.Outlined.Book,
+            hint = "添加资产后这里会展示分析",
+            modifier = Modifier.padding(innerPadding)
+        )
         return
     }
 
@@ -148,11 +150,12 @@ private fun AssetsTrends(viewModel: AssetViewModel, innerPadding: PaddingValues)
         ChartCard(title = "资产状态分布") {
             DonutChart(data = donutData)
             Spacer(Modifier.height(12.dp))
-            Row(
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                donutData.forEach { (label, _, color) ->
+                donutData.take(6).forEach { (label, _, color) ->
                     Legend(color = color, label = label)
                 }
             }
@@ -162,7 +165,7 @@ private fun AssetsTrends(viewModel: AssetViewModel, innerPadding: PaddingValues)
             ChartCard(title = "分类价值") {
                 HorizontalBarChart(
                     data = categoryData,
-                    colorProvider = { index -> navyGradient(index) }
+                    colorProvider = { index -> chartBlue(index) }
                 )
             }
         }
@@ -171,7 +174,7 @@ private fun AssetsTrends(viewModel: AssetViewModel, innerPadding: PaddingValues)
             ChartCard(title = "每日成本排行（服役中）") {
                 HorizontalBarChart(
                     data = dailyCostData,
-                    colorProvider = { index -> navyGradient(index) }
+                    colorProvider = { index -> chartBlue(index) }
                 )
             }
         }
@@ -180,7 +183,7 @@ private fun AssetsTrends(viewModel: AssetViewModel, innerPadding: PaddingValues)
             ChartCard(title = "资产价值排行") {
                 HorizontalBarChart(
                     data = valueData,
-                    colorProvider = { index -> navyGradient(index) }
+                    colorProvider = { index -> chartBlue(index) }
                 )
             }
         }
@@ -192,16 +195,15 @@ private fun AssetsTrends(viewModel: AssetViewModel, innerPadding: PaddingValues)
 private fun BillsTrends(viewModel: ExpenseViewModel, innerPadding: PaddingValues) {
     val bills by viewModel.allBills.collectAsState()
 
-    val totalExpense = bills.filter { it.isExpense }.sumOf { it.amount }
     val totalIncome = bills.filter { !it.isExpense }.sumOf { it.amount }
-    val net = totalExpense - totalIncome
+    val net = bills.filter { it.isExpense }.sumOf { it.amount } - totalIncome
 
     // 支付方式分布（环形图）
     val payDonut = bills.groupBy { it.paymentMethod }
         .map { (k, v) -> k to v.sumOf { it.amount } }
         .sortedByDescending { it.second }
         .take(6)
-        .mapIndexed { i, (label, value) -> Triple(label, value, navyGradient(i)) }
+        .mapIndexed { i, (label, value) -> Triple(label, value, chartBlue(i)) }
 
     // 近 6 个月支出/收入（月度趋势柱状图）
     val monthly = (0L..5L).map { back ->
@@ -215,7 +217,12 @@ private fun BillsTrends(viewModel: ExpenseViewModel, innerPadding: PaddingValues
     }
 
     if (bills.isEmpty()) {
-        EmptyState(message = "记账暂无数据", modifier = Modifier.padding(innerPadding))
+        EmptyState(
+            message = "记账暂无数据",
+            icon = Icons.AutoMirrored.Outlined.ReceiptLong,
+            hint = "记录账单后这里会展示趋势",
+            modifier = Modifier.padding(innerPadding)
+        )
         return
     }
 
@@ -227,21 +234,58 @@ private fun BillsTrends(viewModel: ExpenseViewModel, innerPadding: PaddingValues
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Card(
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        // 本月支出大数字卡（苹果风格：大标题 + 超大数值 + 每日耗尽对比）
+        val now = Calendar.getInstance()
+        val monthExpense = bills
+            .filter { it.isExpense && it.year == now.get(Calendar.YEAR) && it.month == now.get(Calendar.MONTH) + 1 }
+            .sumOf { it.amount }
+        val budget by viewModel.dailyBudget.collectAsState()
+
+        GlassCard(
+            modifier = Modifier.fillMaxWidth(),
+            cornerRadius = 20.dp,
+            contentPadding = PaddingValues(20.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(20.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                BannerItem("总支出", formatCurrency(totalExpense), true)
-                BannerItem("总收入", formatCurrency(totalIncome), false)
-                BannerItem("净消费", formatCurrency(net), false)
-                BannerItem("账单数", "${bills.size}", false)
+            Column {
+                Text(
+                    text = "本月支出",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = textL2()
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = formatCurrency(monthExpense),
+                    style = AmountXLStyle,
+                    color = expenseColor()
+                )
+
+                // 每日耗尽：本月日均 vs 预算（设置了预算才显示）
+                if (budget > 0) {
+                    Spacer(Modifier.height(12.dp))
+                    val monthAvg = monthExpense / now.getActualMaximum(Calendar.DAY_OF_MONTH)
+                    val over = monthAvg > budget
+                    Text(
+                        text = if (over) {
+                            "日均 ${formatCurrency(monthAvg)} · 已超每日预算 ${formatCurrency(monthAvg - budget)}"
+                        } else {
+                            "日均 ${formatCurrency(monthAvg)} · 低于每日预算 ${formatCurrency(budget - monthAvg)}"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (over) SystemOrange else textL3()
+                    )
+                }
+
+                Spacer(Modifier.height(16.dp))
+                HorizontalDivider(color = trackColor())
+                Spacer(Modifier.height(16.dp))
+                StatRow(
+                    entries = listOf(
+                        StatEntry(label = "总收入", value = formatCurrency(totalIncome)),
+                        StatEntry(label = "净消费", value = formatCurrency(net)),
+                        StatEntry(label = "账单数", value = "${bills.size}")
+                    ),
+                    largeEmphasis = false
+                )
             }
         }
 
@@ -249,11 +293,12 @@ private fun BillsTrends(viewModel: ExpenseViewModel, innerPadding: PaddingValues
             ChartCard(title = "支付方式分布") {
                 DonutChart(data = payDonut)
                 Spacer(Modifier.height(12.dp))
-                Row(
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    payDonut.take(4).forEach { (label, _, color) ->
+                    payDonut.take(6).forEach { (label, _, color) ->
                         Legend(color = color, label = label)
                     }
                 }
@@ -261,91 +306,61 @@ private fun BillsTrends(viewModel: ExpenseViewModel, innerPadding: PaddingValues
         }
 
         ChartCard(title = "近 6 个月收支趋势") {
+            val expense = expenseColor()
+            val income = incomeColor()
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("支出", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("支出", style = MaterialTheme.typography.labelSmall, color = textL2())
                 HorizontalBarChart(
                     data = monthly.map { (label, e, _) -> label to e },
-                    colorProvider = { index -> navyGradient(index) }
+                    labelWidth = 44.dp,
+                    colorProvider = { expense },
+                    valueColor = expense
                 )
                 Text(
                     "收入",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = textL2(),
                     modifier = Modifier.padding(top = 6.dp)
                 )
                 HorizontalBarChart(
                     data = monthly.map { (label, _, i) -> label to i },
-                    colorProvider = { index -> navyGradient(index + 3) }
+                    labelWidth = 44.dp,
+                    colorProvider = { income },
+                    valueColor = income
                 )
             }
         }
     }
 }
 
-/** 蓝白主题：柔和蓝渐变取色 */
-private fun navyGradient(index: Int): Color {
-    val colors = listOf(
-        Color(0xFF3B82F6),
-        Color(0xFF4E90F7),
-        Color(0xFF6FA8F9),
-        Color(0xFF2563EB),
-        Color(0xFF3B82F6),
-        Color(0xFF93BEFB)
-    )
-    return colors[index % colors.size]
-}
+/** 蓝阶取色（ChartBlues 唯一来源，替代旧 navyGradient） */
+private fun chartBlue(index: Int): Color =
+    CangshuTokens.ChartBlues[index % CangshuTokens.ChartBlues.size]
 
 @Composable
 private fun OverviewBanner(totalValue: Double, totalDaily: Double, count: Int) {
-    Card(
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    GlassCard(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = 20.dp,
+        contentPadding = PaddingValues(20.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            BannerItem("总资产", formatCurrency(totalValue), true)
-            BannerItem("日均消耗", formatCurrency(totalDaily), false)
-            BannerItem("物品数", "$count", false)
-        }
-    }
-}
-
-@Composable
-private fun BannerItem(label: String, value: String, isPrimary: Boolean = false) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleMedium,
-            color = if (isPrimary) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-            fontWeight = if (isPrimary) androidx.compose.ui.text.font.FontWeight.SemiBold else androidx.compose.ui.text.font.FontWeight.Medium,
-            modifier = Modifier.padding(top = 4.dp)
+        StatRow(
+            entries = listOf(
+                StatEntry(label = "总资产", value = formatCurrency(totalValue), emphasis = true),
+                StatEntry(label = "日均消耗", value = formatCurrency(totalDaily)),
+                StatEntry(label = "物品数", value = "$count")
+            )
         )
     }
 }
 
 @Composable
 private fun ChartCard(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Card(
+    GlassCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        contentPadding = PaddingValues(16.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
-        ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.titleSmall,
@@ -362,19 +377,19 @@ private fun Legend(color: Color, label: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             modifier = Modifier
-                .size(10.dp)
-                .background(color, RoundedCornerShape(3.dp))
+                .size(12.dp)
+                .background(color, CircleShape)
         )
         Spacer(Modifier.width(6.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            style = MaterialTheme.typography.labelSmall,
+            color = textL2()
         )
     }
 }
 
-/** 环形图（Canvas 自绘，按数值占比画弧） */
+/** 环形图（Canvas 自绘，按数值占比画弧；环外扩 8dp 呼吸边距） */
 @Composable
 private fun DonutChart(data: List<Triple<String, Double, Color>>) {
     val total = data.sumOf { it.second }.coerceAtLeast(0.01)
@@ -383,20 +398,22 @@ private fun DonutChart(data: List<Triple<String, Double, Color>>) {
             .fillMaxWidth()
             .height(180.dp)
     ) {
-        val strokeWidth = size.minDimension * 0.16f
+        val inset = 8.dp.toPx()
+        val diameter = size.minDimension - inset * 2f
+        val strokeWidth = diameter * 0.14f
         var startAngle = -90f
         data.forEach { (_, value, color) ->
             val sweep = (value / total * 360f).toFloat()
             drawArc(
-                color = color,
+                color = color.copy(alpha = 0.92f),
                 startAngle = startAngle,
-                sweepAngle = sweep - 2f,
+                sweepAngle = sweep - 3f,
                 useCenter = false,
                 topLeft = Offset(
-                    (size.width - size.minDimension) / 2f + strokeWidth / 2f,
-                    (size.height - size.minDimension) / 2f + strokeWidth / 2f
+                    (size.width - size.minDimension) / 2f + inset + strokeWidth / 2f,
+                    inset + strokeWidth / 2f
                 ),
-                size = Size(size.minDimension - strokeWidth, size.minDimension - strokeWidth),
+                size = Size(diameter - strokeWidth, diameter - strokeWidth),
                 style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
             )
             startAngle += sweep
@@ -404,21 +421,18 @@ private fun DonutChart(data: List<Triple<String, Double, Color>>) {
     }
 }
 
-/** 水平柱状图（Canvas 自绘，数值标注在柱尾） */
+/**
+ * 水平进度条图（UI 2.2）：每行铺满宽 track 底轨 + 10dp 全圆角数值条，
+ * 左标签 12sp L2 固定列、右金额 amountS tnum；无数据月只留灰轨 + "—"
+ */
 @Composable
 private fun HorizontalBarChart(
     data: List<Pair<String, Double>>,
-    colorProvider: (Int) -> Color
+    colorProvider: (Int) -> Color,
+    labelWidth: androidx.compose.ui.unit.Dp = 52.dp,
+    valueColor: Color? = null
 ) {
-    val textMeasurer = rememberTextMeasurer()
-    val labelStyle = TextStyle(
-        fontSize = 11.sp,
-        color = MaterialTheme.colorScheme.onSurfaceVariant
-    )
-    val valueStyle = TextStyle(
-        fontSize = 11.sp,
-        color = MaterialTheme.colorScheme.onSurface
-    )
+    val track = trackColor()
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val maxValue = data.maxOfOrNull { it.second }?.coerceAtLeast(0.01) ?: 0.01
@@ -427,34 +441,41 @@ private fun HorizontalBarChart(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val labelLayout = textMeasurer.measure(label, labelStyle)
-                Canvas(modifier = Modifier.width(52.dp).height(16.dp)) {
-                    drawText(labelLayout, topLeft = Offset(0f, (size.height - labelLayout.size.height) / 2f))
-                }
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = textL2(),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.width(labelWidth)
+                )
                 Spacer(Modifier.width(8.dp))
-                Box(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Canvas(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(14.dp)
-                        ) {
-                            val barWidth = size.width * (value.toFloat() / maxValue.toFloat())
-                            drawRoundRect(
-                                color = colorProvider(index),
-                                size = Size(barWidth.coerceAtLeast(4f), size.height),
-                                cornerRadius = CornerRadius(7f, 7f)
-                            )
-                        }
-                        Spacer(Modifier.width(6.dp))
-                        val valueText = formatCurrency(value)
-                        Text(
-                            text = valueText,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface
+                Canvas(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(10.dp)
+                ) {
+                    drawRoundRect(
+                        color = track,
+                        size = Size(size.width, size.height),
+                        cornerRadius = CornerRadius(5f, 5f)
+                    )
+                    if (value > 0) {
+                        val barWidth = size.width * (value.toFloat() / maxValue.toFloat())
+                        drawRoundRect(
+                            color = colorProvider(index),
+                            size = Size(barWidth, size.height),
+                            cornerRadius = CornerRadius(5f, 5f)
                         )
                     }
                 }
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = if (value > 0) formatCurrency(value) else "—",
+                    style = AmountSStyle,
+                    color = valueColor ?: textL1(),
+                    maxLines = 1
+                )
             }
         }
     }

@@ -15,31 +15,38 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Photo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
+import coil3.compose.SubcomposeAsyncImage
 import java.io.File
 
 /**
  * 资产图片：只读文件路径（App 私有目录），不存在则显示占位。
  * v2 起移除 imageData BLOB，图片统一走文件路径。
  *
- * 默认 ContentScale.Fit：图片按原始比例完整显示（不裁剪、不变形），
- * 仅在容器内居中留白；cornerRadius 用于卡片圆角。
+ * 默认 ContentScale.Crop：固定比例容器内居中裁切，避免 letterbox 留白；
+ * 需要完整显示原始比例时调用处显式传 ContentScale.Fit。
+ * 加载期间显示 shimmer 骨架屏。
  */
 @Composable
 fun AssetImageView(
     imagePath: String?,
     contentDescription: String?,
     modifier: Modifier = Modifier,
-    contentScale: ContentScale = ContentScale.Fit,
+    contentScale: ContentScale = ContentScale.Crop,
     cornerRadius: Dp = 0.dp
 ) {
     val shape = RoundedCornerShape(cornerRadius)
     if (imagePath != null && File(imagePath).exists()) {
-        AsyncImage(
+        SubcomposeAsyncImage(
             model = File(imagePath),
             contentDescription = contentDescription,
             modifier = modifier.clip(shape),
-            contentScale = contentScale
+            contentScale = contentScale,
+            loading = {
+                ShimmerImagePlaceholder(modifier = Modifier.fillMaxSize())
+            },
+            error = {
+                ImagePlaceholder(Modifier.fillMaxSize())
+            }
         )
     } else {
         ImagePlaceholder(modifier.clip(shape))
