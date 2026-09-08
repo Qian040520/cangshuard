@@ -62,7 +62,11 @@ fun BillCard(
             Column(
                 modifier = Modifier
                     .padding(horizontal = 16.dp)
-                    .padding(bottom = 14.dp)
+                    .padding(
+                        // 无背景图时顶部同样需要内边距，避免内容贴住卡片上边缘
+                        top = if (bill.backgroundImagePath == null) 14.dp else 0.dp,
+                        bottom = 14.dp
+                    )
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -72,7 +76,7 @@ fun BillCard(
                     bill.merchant?.takeIf { it.isNotBlank() }?.let {
                         Text(
                             text = it,
-                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = textL1(),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

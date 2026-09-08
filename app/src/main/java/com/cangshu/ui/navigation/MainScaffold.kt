@@ -7,9 +7,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,16 +25,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.BarChart
-import androidx.compose.material.icons.filled.Book
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Book
@@ -75,7 +73,7 @@ import com.cangshu.ui.settings.StatusSettingsScreen
 import com.cangshu.ui.theme.GradientBackground
 import com.cangshu.ui.theme.ThemePrefs
 import com.cangshu.ui.theme.ThemeState
-import com.cangshu.ui.theme.textL3
+import com.cangshu.ui.theme.textL2
 import com.cangshu.ui.trends.TrendsScreen
 import com.cangshu.ui.wishlist.WishlistScreen
 import com.cangshu.util.LocationLookup
@@ -92,8 +90,7 @@ import kotlinx.coroutines.flow.combine
 private data class TabDestination(
     val route: String,
     val label: String,
-    val icon: ImageVector,          // 未选中：Outlined 描边
-    val selectedIcon: ImageVector   // 选中：Filled 填充
+    val icon: ImageVector   // 统一线性图标，选中/未选中仅靠颜色区分（iOS Tab Bar 做法）
 )
 
 /** 起点与终点都是 Tab 页时走纯淡入过渡，避免 Tab 间横向滑动 */
@@ -104,15 +101,12 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabToTab(): Bool
 }
 
 private val tabs = listOf(
-    TabDestination(
-        "tab_expense", "记账",
-        Icons.AutoMirrored.Outlined.ReceiptLong, Icons.AutoMirrored.Filled.ReceiptLong
-    ),
-    TabDestination("tab_assets", "藏书", Icons.Outlined.Book, Icons.Filled.Book),
-    TabDestination("tab_wishlist", "心愿", Icons.Outlined.FavoriteBorder, Icons.Filled.Favorite),
-    TabDestination("tab_ai", "AI", Icons.Outlined.AutoAwesome, Icons.Filled.AutoAwesome),
-    TabDestination("tab_trends", "趋势", Icons.Outlined.BarChart, Icons.Filled.BarChart),
-    TabDestination("tab_settings", "设置", Icons.Outlined.Settings, Icons.Filled.Settings)
+    TabDestination("tab_expense", "记账", Icons.AutoMirrored.Outlined.ReceiptLong),
+    TabDestination("tab_assets", "藏书", Icons.Outlined.Book),
+    TabDestination("tab_wishlist", "心愿", Icons.Outlined.FavoriteBorder),
+    TabDestination("tab_ai", "AI", Icons.Outlined.AutoAwesome),
+    TabDestination("tab_trends", "趋势", Icons.Outlined.BarChart),
+    TabDestination("tab_settings", "设置", Icons.Outlined.Settings)
 )
 
 /**
@@ -229,6 +223,8 @@ fun MainScaffold() {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        // 自定义 bottomBar 不带系统导航栏避让，需手动处理手势条区域
+                        .navigationBarsPadding()
                         .padding(horizontal = 16.dp, vertical = 12.dp)
                 ) {
                     GlassBar(
@@ -266,18 +262,28 @@ fun MainScaffold() {
                 // Scaffold/TopAppBar/imePadding 会重复叠加系统栏 inset
                 // （AI 聊天页输入栏因此被抬高 ~125dp、与键盘之间出现大空隙）
                 .consumeWindowInsets(innerPadding),
-            // Tab 间切换：纯淡入（200ms）；进出详情页：iOS 式滑动 + 淡入
+            // Tab 间切换：iOS 18 式淡入 + 微缩放（0.96→1）；进出详情页：iOS 式滑动 + 淡入
             enterTransition = {
-                if (isTabToTab()) fadeIn(tween(200))
-                else slideInHorizontally(initialOffsetX = { it / 4 }, animationSpec = tween(350)) + fadeIn(tween(350))
+                if (isTabToTab()) {
+                    fadeIn(tween(180)) + scaleIn(
+                        initialScale = 0.96f,
+                        animationSpec = tween(220, easing = EaseOut),
+                        transformOrigin = TransformOrigin.Center
+                    )
+                } else slideInHorizontally(initialOffsetX = { it / 4 }, animationSpec = tween(350)) + fadeIn(tween(350))
             },
             exitTransition = {
                 if (isTabToTab()) fadeOut(tween(200))
                 else slideOutHorizontally(targetOffsetX = { -it / 4 }, animationSpec = tween(350)) + fadeOut(tween(350))
             },
             popEnterTransition = {
-                if (isTabToTab()) fadeIn(tween(200))
-                else slideInHorizontally(initialOffsetX = { -it / 4 }, animationSpec = tween(350)) + fadeIn(tween(350))
+                if (isTabToTab()) {
+                    fadeIn(tween(180)) + scaleIn(
+                        initialScale = 0.96f,
+                        animationSpec = tween(220, easing = EaseOut),
+                        transformOrigin = TransformOrigin.Center
+                    )
+                } else slideInHorizontally(initialOffsetX = { -it / 4 }, animationSpec = tween(350)) + fadeIn(tween(350))
             },
             popExitTransition = {
                 if (isTabToTab()) fadeOut(tween(200))
@@ -463,7 +469,7 @@ fun MainScaffold() {
     } // GradientBackground
 }
 
-/** 底部 Tab 单项（图标 24dp + 文字 11sp；选中 = Filled 主蓝，未选中 = Outlined L3 灰） */
+/** 底部 Tab 单项（线性图标 24dp + 文字 11sp；选中 = 主蓝，未选中 = L2 灰保证可读性） */
 @Composable
 private fun BottomTabItem(
     tab: TabDestination,
@@ -471,7 +477,7 @@ private fun BottomTabItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val tint = if (selected) MaterialTheme.colorScheme.primary else textL3()
+    val tint = if (selected) MaterialTheme.colorScheme.primary else textL2()
     Column(
         modifier = modifier
             .fillMaxHeight()
@@ -480,7 +486,7 @@ private fun BottomTabItem(
         verticalArrangement = Arrangement.Center
     ) {
         Icon(
-            if (selected) tab.selectedIcon else tab.icon,
+            tab.icon,
             contentDescription = tab.label,
             tint = tint,
             modifier = Modifier.size(24.dp)

@@ -17,9 +17,9 @@ import com.cangshu.domain.copyWithTimestamp
 import com.cangshu.domain.dailyCost
 import com.cangshu.domain.serviceDays
 import com.cangshu.ui.components.AssetImageView
+import com.cangshu.ui.components.CangshuChip
 import com.cangshu.ui.components.formatCurrency
 import com.cangshu.ui.components.formatDate
-import com.cangshu.ui.theme.cangshuFilterChipColors
 import com.cangshu.viewmodel.AssetViewModel
 
 /**
@@ -46,10 +46,10 @@ fun AssetDetailSheet(
                 contentDescription = asset.name,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(200.dp)
-                    .padding(bottom = 16.dp),
+                    .height(200.dp),
                 cornerRadius = 20.dp
             )
+            Spacer(Modifier.height(16.dp))
 
             // 名称 + 状态
             Row(
@@ -120,14 +120,13 @@ fun AssetDetailSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 customStatuses.forEach { s ->
-                    FilterChip(
+                    CangshuChip(
+                        label = s.name,
                         selected = viewModel.statusMatches(asset.status, s.id),
                         onClick = {
                             val isSold = s.name.contains("卖") || s.name.contains("售")
                             viewModel.upsert(asset.copy(status = s.id, isSold = isSold).copyWithTimestamp())
-                        },
-                        label = { Text(s.name) },
-                        colors = cangshuFilterChipColors()
+                        }
                     )
                 }
             }
@@ -139,7 +138,7 @@ fun AssetDetailSheet(
 private fun StatusChip(status: String) {
     val label = AssetStatus.from(status).label
     Surface(
-        shape = RoundedCornerShape(6.dp),
+        shape = RoundedCornerShape(50),
         color = MaterialTheme.colorScheme.primaryContainer
     ) {
         Text(

@@ -11,6 +11,9 @@ import androidx.compose.ui.unit.dp
 import com.cangshu.domain.Bill
 import com.cangshu.ui.components.AssetImageView
 import com.cangshu.ui.components.formatCurrency
+import com.cangshu.ui.theme.AmountXLStyle
+import com.cangshu.ui.theme.expenseColor
+import com.cangshu.ui.theme.incomeColor
 import com.cangshu.viewmodel.ExpenseViewModel
 import com.cangshu.viewmodel.formatBillDate
 
@@ -38,17 +41,16 @@ fun BillDetailSheet(
                     contentDescription = "账单图",
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(180.dp)
-                        .padding(bottom = 16.dp),
+                        .height(180.dp),
                     cornerRadius = 20.dp
                 )
+                Spacer(Modifier.height(16.dp))
             }
 
             Text(
-                text = (if (bill.isExpense) "-" else "+") + formatCurrency(bill.amount),
-                style = MaterialTheme.typography.displaySmall,
-                color = if (bill.isExpense) MaterialTheme.colorScheme.onSurface
-                else MaterialTheme.colorScheme.primary
+                text = (if (bill.isExpense) "−" else "+") + formatCurrency(bill.amount),
+                style = AmountXLStyle,
+                color = if (bill.isExpense) expenseColor() else incomeColor()
             )
 
             Spacer(Modifier.height(16.dp))

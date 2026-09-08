@@ -207,7 +207,7 @@ fun DateTimeWheelSheet(
                         Text(
                             text = "取消",
                             style = MaterialTheme.typography.bodyMedium.copy(
-                                fontWeight = FontWeight.Medium,
+                                fontWeight = FontWeight.SemiBold,
                                 fontSize = 15.sp
                             ),
                             color = textL2()

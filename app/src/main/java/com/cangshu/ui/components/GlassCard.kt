@@ -1,16 +1,23 @@
 package com.cangshu.ui.components
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import com.cangshu.ui.theme.LocalIsDark
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
@@ -53,13 +60,29 @@ fun GlassCard(
     val bgColor = if (isDark) DarkSecondarySystemBackground else SystemBackground
     val borderColor = if (isDark) DarkBorderHairline else BorderHairline
 
+    // 按压态 scale 0.98（Apple 全系统统一微交互，替代水波纹）
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed && onClick != null) 0.98f else 1f,
+        animationSpec = tween(120),
+        label = "cardPressScale"
+    )
+
     Box(
         modifier = modifier
+            .scale(pressScale)
             .clip(cardShape)
             .background(bgColor)
             .border(borderWidth, borderColor, cardShape)
             .then(
-                if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
+                if (onClick != null) {
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        onClick = onClick
+                    )
+                } else Modifier
             )
             .padding(contentPadding)
     ) {
@@ -71,9 +94,8 @@ fun GlassCard(
  * 底部导航栏容器 — 苹果风格
  *
  * 设计要点：
- * - 毛玻璃效果（保留，因为底部导航栏苹果确实用毛玻璃）
- * - 但简化为纯色 + 顶部发丝线分隔
- * - 不做悬浮胶囊形，改为贴边式（更接近 iOS Tab Bar）
+ * - 半透明白底（浅）/ 半透明深灰（深），模拟 iOS Tab Bar 毛玻璃
+ * - 按传入圆角真实裁切 + 0.5dp 发丝线描边，保证悬浮胶囊边缘清晰
  */
 @Composable
 fun GlassBar(
@@ -93,23 +115,10 @@ fun GlassBar(
 
     Box(
         modifier = modifier
+            .clip(barShape)
             .background(bgColor)
-            // 顶部发丝线分隔
-            .then(
-                if (cornerRadius == 0.dp) Modifier else Modifier
-            )
+            .border(0.5.dp, borderColor, barShape)
     ) {
-        // 顶部分隔线（当为顶部/底部栏时）
-        if (cornerRadius == 0.dp) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .then(
-                        // 用边框替代顶部线
-                        Modifier
-                    )
-            )
-        }
         content()
     }
 }

@@ -28,7 +28,9 @@ import com.cangshu.ui.theme.textL2
 data class StatEntry(
     val label: String,
     val value: String,
-    val emphasis: Boolean = false
+    val emphasis: Boolean = false,
+    // 传数值时启用滚动动画（值变化时从 0 平滑滚到目标，代替静态 value）
+    val numeric: Double? = null
 )
 
 /**
@@ -79,17 +81,25 @@ fun StatRow(
                     valueStyle = if (largeEmphasis) {
                         AmountMStyle
                     } else {
-                        AmountMStyle.copy(fontWeight = FontWeight.Medium)
+                        AmountMStyle.copy(fontWeight = FontWeight.SemiBold)
                     }
                     valueColor = textL1()
                 }
-                Text(
-                    text = entry.value,
-                    style = valueStyle,
-                    color = valueColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                if (entry.numeric != null) {
+                    RollingAmount(
+                        target = entry.numeric,
+                        style = valueStyle,
+                        color = valueColor
+                    )
+                } else {
+                    Text(
+                        text = entry.value,
+                        style = valueStyle,
+                        color = valueColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }

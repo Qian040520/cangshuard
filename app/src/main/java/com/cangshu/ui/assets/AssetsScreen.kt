@@ -18,20 +18,21 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.automirrored.outlined.Label
+import androidx.compose.material.icons.automirrored.outlined.Sort
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.Label
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Sell
-import androidx.compose.material.icons.outlined.Sort
 import androidx.compose.material.icons.outlined.ViewHeadline
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -54,6 +55,8 @@ import com.cangshu.ui.components.EmptyState
 import com.cangshu.ui.components.GlassCard
 import com.cangshu.ui.components.OverviewCard
 import com.cangshu.ui.components.formatCurrency
+import com.cangshu.ui.components.listEntrance
+import com.cangshu.ui.components.rememberListEntrance
 import com.cangshu.ui.theme.cangshuTextFieldColors
 import com.cangshu.ui.theme.textL1
 import com.cangshu.ui.theme.AmountMStyle
@@ -194,9 +197,10 @@ fun AssetsScreen(
                 )
             } else {
                 // 不管有没有商品，都完整展示藏书页布局：顶部 + 总览 + 筛选 + 列表/FAB
+                val entranceActive = rememberListEntrance(assets.size)
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(2),
-                    contentPadding = PaddingValues(16.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
@@ -224,7 +228,7 @@ fun AssetsScreen(
                             )
                         }
                     }
-                    items(assets, key = { it.id }) { asset ->
+                    itemsIndexed(assets, key = { _, it -> it.id }) { index, asset ->
                         AssetCard(
                             asset = asset,
                             onClick = {
@@ -239,7 +243,9 @@ fun AssetsScreen(
                                     ).copyWithTimestamp()
                                 )
                             },
-                            modifier = Modifier.padding(4.dp)
+                            modifier = Modifier
+                                .padding(4.dp)
+                                .listEntrance(index, entranceActive)
                         )
                     }
                 }
@@ -434,7 +440,7 @@ private fun ShelfCard(
             Text(
                 text = asset.name.ifBlank { "未命名" },
                 style = MaterialTheme.typography.bodySmall.copy(
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.Medium
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
                 ),
                 color = textL1(),
                 maxLines = 1,
@@ -491,12 +497,12 @@ private fun AssetsHeader(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             OutlinedButton(onClick = onShowSort) {
-                Icon(Icons.Outlined.Sort, contentDescription = null, modifier = Modifier.padding(end = 4.dp))
+                Icon(Icons.AutoMirrored.Outlined.Sort, contentDescription = null, modifier = Modifier.padding(end = 4.dp))
                 Text("排序")
             }
             OutlinedButton(onClick = onShowTags) {
                 Icon(
-                    Icons.Outlined.Label,
+                    Icons.AutoMirrored.Outlined.Label,
                     contentDescription = null,
                     modifier = Modifier.padding(end = 4.dp),
                     tint = if (activeTag != null) MaterialTheme.colorScheme.primary
@@ -578,7 +584,7 @@ private fun SelectionBottomBar(
             horizontalArrangement = Arrangement.SpaceEvenly
         ) {
             BottomBarAction(Icons.Outlined.Delete, "删除", onDelete)
-            BottomBarAction(Icons.Outlined.Label, "分类", onCategory)
+            BottomBarAction(Icons.AutoMirrored.Outlined.Label, "分类", onCategory)
             BottomBarAction(Icons.Outlined.FavoriteBorder, "转心愿", onMoveToWishlist)
             BottomBarAction(Icons.Outlined.Sell, "标签", onTag)
         }
@@ -615,7 +621,7 @@ private fun BatchCategorySheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp)
+                .padding(horizontal = 20.dp)
                 .padding(bottom = 32.dp)
         ) {
             Text(
@@ -638,7 +644,7 @@ private fun BatchCategorySheet(
                         newCategory = ""
                     }
                 }) {
-                    Icon(Icons.Filled.Add, contentDescription = "新增分类")
+                    Icon(Icons.Outlined.Add, contentDescription = "新增分类")
                 }
             }
             Row(
@@ -685,7 +691,7 @@ private fun BatchTagSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp)
+                .padding(horizontal = 20.dp)
                 .padding(bottom = 32.dp)
         ) {
             Text(
@@ -698,7 +704,8 @@ private fun BatchTagSheet(
                 onValueChange = { tagInput = it },
                 label = { Text("标签名") },
                 singleLine = true,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                colors = cangshuTextFieldColors()
             )
             Spacer(Modifier.height(12.dp))
             Button(
@@ -727,7 +734,7 @@ private fun SortSheet(
     var selectedRule by remember { mutableStateOf(currentRule) }
     var selectedDirection by remember { mutableStateOf(currentDirection) }
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(modifier = Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
             Text(
                 text = "排序",
                 style = MaterialTheme.typography.titleLarge,
@@ -794,7 +801,7 @@ private fun TagFilterSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp)
+                .padding(horizontal = 20.dp)
                 .padding(bottom = 32.dp)
         ) {
             Text(

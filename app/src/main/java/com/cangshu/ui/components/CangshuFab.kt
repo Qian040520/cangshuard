@@ -6,7 +6,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
@@ -51,7 +51,7 @@ fun CangshuFab(
         )
     ) {
         Icon(
-            Icons.Filled.Add,
+            Icons.Outlined.Add,
             contentDescription = contentDescription,
             modifier = Modifier.size(24.dp)
         )

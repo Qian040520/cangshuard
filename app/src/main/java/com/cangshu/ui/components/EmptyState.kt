@@ -96,7 +96,7 @@ fun EmptyState(
                 text = message,
                 style = MaterialTheme.typography.bodyLarge.copy(
                     fontSize = 15.sp,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.SemiBold
                 ),
                 color = textL1(),
                 modifier = Modifier.padding(top = 20.dp)

@@ -6,7 +6,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.outlined.CameraAlt
@@ -26,9 +29,11 @@ import com.cangshu.ui.components.CangshuFab
 import com.cangshu.ui.components.CangshuSegmentedControl
 import com.cangshu.ui.components.DailyDepleteBar
 import com.cangshu.ui.components.EmptyState
-import com.cangshu.ui.components.GlassBar
+import com.cangshu.ui.components.GlassCard
 import com.cangshu.ui.components.StatEntry
 import com.cangshu.ui.components.StatRow
+import com.cangshu.ui.components.listEntrance
+import com.cangshu.ui.components.rememberListEntrance
 import com.cangshu.ui.components.formatCurrency
 import com.cangshu.ui.theme.hairline
 import com.cangshu.ui.theme.textL1
@@ -145,7 +150,8 @@ fun ExpenseScreen(
             // 期间切换 + 统计
             StatsHeader(viewModel = viewModel, stats = stats)
 
-            // 相册风格瀑布流
+            // 相册风格瀑布流（首屏卡片交错入场）
+            val entranceActive = rememberListEntrance(bills.size)
             if (bills.isEmpty()) {
                 EmptyState(
                     message = "暂无账单",
@@ -156,14 +162,15 @@ fun ExpenseScreen(
                 LazyVerticalStaggeredGrid(
                     columns = StaggeredGridCells.Fixed(2),
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalItemSpacing = 12.dp
                 ) {
-                    items(bills, key = { it.id }) { bill ->
+                    itemsIndexed(bills, key = { _, it -> it.id }) { index, bill ->
                         BillCard(
                             bill = bill,
-                            onClick = { onOpenBill(bill) }
+                            onClick = { onOpenBill(bill) },
+                            modifier = Modifier.listEntrance(index, entranceActive)
                         )
                     }
                 }
@@ -219,33 +226,43 @@ private fun DateTitle() {
 }
 
 /**
- * 期间标题 + 收支统计（玻璃卡）
+ * 期间标题 + 收支统计（标准白卡 + 发丝边，与其余卡片一致）
  */
 @Composable
 private fun StatsHeader(viewModel: ExpenseViewModel, stats: ExpenseStats) {
     val header by viewModel.headerText.collectAsState()
-    GlassBar(
+    GlassCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(16.dp),
-        cornerRadius = 20.dp
+        cornerRadius = 20.dp,
+        contentPadding = PaddingValues(16.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column {
             // 期间标题 + 前后切换
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(onClick = { viewModel.goPrevious() }) {
-                    Text("◀", color = MaterialTheme.colorScheme.primary)
+                IconButton(onClick = { viewModel.goPrevious() }) {
+                    Icon(
+                        Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
+                        contentDescription = "上一期间",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
                 }
                 Text(
                     text = header,
-                    style = MaterialTheme.typography.titleMedium
+                    style = MaterialTheme.typography.titleMedium,
+                    color = textL1()
                 )
-                TextButton(onClick = { viewModel.goNext() }) {
-                    Text("▶", color = MaterialTheme.colorScheme.primary)
+                IconButton(onClick = { viewModel.goNext() }) {
+                    Icon(
+                        Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                        contentDescription = "下一期间",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
                 }
             }
 
@@ -256,9 +273,9 @@ private fun StatsHeader(viewModel: ExpenseViewModel, stats: ExpenseStats) {
 
             StatRow(
                 entries = listOf(
-                    StatEntry(label = "总支出", value = formatCurrency(stats.totalExpense)),
-                    StatEntry(label = "总收入", value = formatCurrency(stats.totalIncome)),
-                    StatEntry(label = "净消费", value = formatCurrency(stats.net))
+                    StatEntry(label = "总支出", value = formatCurrency(stats.totalExpense), numeric = stats.totalExpense),
+                    StatEntry(label = "总收入", value = formatCurrency(stats.totalIncome), numeric = stats.totalIncome),
+                    StatEntry(label = "净消费", value = formatCurrency(stats.net), numeric = stats.net)
                 )
             )
         }
@@ -281,7 +298,7 @@ private fun SortSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp)
+                .padding(horizontal = 20.dp)
                 .padding(bottom = 32.dp)
         ) {
             Text(
@@ -364,7 +381,7 @@ private fun StatsRangeSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp)
+                .padding(horizontal = 20.dp)
                 .padding(bottom = 32.dp)
         ) {
             Row(

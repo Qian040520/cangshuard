@@ -1,7 +1,7 @@
 package com.cangshu
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.isSelectable
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -39,9 +39,9 @@ class TrendsAndAiTest : CangshuUiTest() {
         // 藏书视图：状态分布卡片
         rule.onNodeWithText("资产状态分布").assertIsDisplayed()
 
-        // 切到记账视图：趋势页顶部两个 FilterChip 是页面中唯二的可选中节点
-        // （底部 Tab 用的是 clickable 而非 selectable，不会混入）
-        rule.onAllNodes(isSelectable())[1].performClick()
+        // v2.2 趋势页改用 CangshuSegmentedControl（自定义控件，非 selectable）
+        // 顶部「记账」分段与底栏「记账」Tab 文字同名，取 TopAppBar 中先组合的（索引 0）
+        rule.onAllNodesWithText("记账")[0].performClick()
         // 记账侧无数据空态
         rule.onNodeWithText("记账暂无数据").assertIsDisplayed()
     }

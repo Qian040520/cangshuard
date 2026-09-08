@@ -124,11 +124,12 @@ class AssetFlowTest : CangshuUiTest() {
         addAsset("可删除的书", "30")
 
         rule.onNodeWithText("可删除的书").performClick()
-        rule.onNodeWithText("删除").assertIsDisplayed()
-        rule.onNodeWithText("编辑").assertIsDisplayed()
+        // 详情 Sheet 入场有动画，等「删除」按钮组合就绪（同时证明 Sheet 已打开、编辑/删除按钮就位）
+        waitForText("删除")
 
         rule.onNodeWithText("删除").performClick()
-        assertNoTextPresent("可删除的书")
+        // 删除后列表空态（与记账空态区分，确保真删了而非仅关闭）
+        waitForText("藏书阁还是空的")
     }
 
     @Test

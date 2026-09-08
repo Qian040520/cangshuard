@@ -34,6 +34,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.cangshu.AutoAccountService
 import com.cangshu.CangshuApp
+import com.cangshu.ui.components.CangshuSwitch
 import com.cangshu.ui.components.formatCurrency
 import com.cangshu.ui.theme.ThemeMode
 import com.cangshu.ui.theme.cangshuFilterChipColors
@@ -601,7 +602,7 @@ private fun QuickAccountSetupSection() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Switch(
+            CangshuSwitch(
                 checked = autoCaptureEnabled,
                 onCheckedChange = { checked ->
                     autoCaptureEnabled = checked

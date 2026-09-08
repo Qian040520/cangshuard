@@ -62,8 +62,8 @@ fun OverviewCard(
             StatRow(
                 entries = listOf(
                     StatEntry(label = "物品数", value = "${stats.count}"),
-                    StatEntry(label = "总资产", value = formatCurrency(stats.totalAssetValue), emphasis = true),
-                    StatEntry(label = "日均", value = formatCurrency(stats.totalDailyCost))
+                    StatEntry(label = "总资产", value = formatCurrency(stats.totalAssetValue), emphasis = true, numeric = stats.totalAssetValue),
+                    StatEntry(label = "日均", value = formatCurrency(stats.totalDailyCost), numeric = stats.totalDailyCost)
                 )
             )
 

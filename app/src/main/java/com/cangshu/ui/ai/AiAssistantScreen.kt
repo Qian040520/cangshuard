@@ -1,6 +1,12 @@
 package com.cangshu.ui.ai
 
 import android.speech.tts.Voice
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.StartOffset
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +26,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -34,7 +41,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -49,12 +55,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.cangshu.ai.ChatMessage
 import com.cangshu.ai.Role
+import com.cangshu.ui.components.CangshuSwitch
 import com.cangshu.ui.theme.cangshuFilterChipColors
 import com.cangshu.ui.theme.cangshuTextFieldColors
 import com.cangshu.util.AiTts
@@ -213,6 +221,10 @@ private fun ChatBubble(message: ChatMessage) {
     }
 }
 
+/**
+ * AI 思考中指示器 — iMessage 式三点脉冲气泡
+ * 参考 Uiverse.io 点加载器（staggered pulse）：7dp 圆点 · 400ms alpha 往返 · 150ms 逐点错峰
+ */
 @Composable
 private fun TypingIndicator() {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
@@ -220,9 +232,32 @@ private fun TypingIndicator() {
             modifier = Modifier
                 .clip(RoundedCornerShape(18.dp, 18.dp, 18.dp, 4.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                .padding(horizontal = 14.dp, vertical = 10.dp)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
         ) {
-            Text("…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                repeat(3) { index ->
+                    val transition = rememberInfiniteTransition(label = "typingDot$index")
+                    val dotAlpha by transition.animateFloat(
+                        initialValue = 0.3f,
+                        targetValue = 1f,
+                        animationSpec = infiniteRepeatable(
+                            animation = tween(400),
+                            repeatMode = RepeatMode.Reverse,
+                            initialStartOffset = StartOffset(index * 150)
+                        ),
+                        label = "typingDotAlpha$index"
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .alpha(dotAlpha)
+                            .background(MaterialTheme.colorScheme.onSurfaceVariant, CircleShape)
+                    )
+                }
+            }
         }
     }
 }
@@ -354,7 +389,7 @@ private fun AiAssistantSettingsSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                Switch(checked = ttsEnabled, onCheckedChange = onTtsToggle)
+                CangshuSwitch(checked = ttsEnabled, onCheckedChange = onTtsToggle)
             }
 
             // 音色选择

@@ -81,7 +81,7 @@ class NavigationFlowTest : CangshuUiTest() {
         rule.onNodeWithText("金额 *").assertIsDisplayed()
 
         rule.onNodeWithContentDescription("关闭").performClick()
-        waitForText("暂无账单，点 + 记一笔")
+        waitForText("暂无账单")
         rule.onNodeWithContentDescription("新增账单").assertIsDisplayed()
     }
 }

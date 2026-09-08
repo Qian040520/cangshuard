@@ -15,8 +15,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -28,6 +28,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.cangshu.domain.*
 import com.cangshu.ui.components.AssetImageView
+import com.cangshu.ui.components.CangshuSwitch
 import com.cangshu.ui.components.formatCurrency
 import com.cangshu.ui.theme.cangshuFilterChipColors
 import com.cangshu.ui.theme.cangshuTextFieldColors
@@ -164,7 +165,7 @@ private fun AddAssetForm(
                 },
                 navigationIcon = {
                     IconButton(onClick = onClose) {
-                        Icon(Icons.Default.Close, contentDescription = "关闭")
+                        Icon(Icons.Outlined.Close, contentDescription = "关闭")
                     }
                 },
                 actions = {
@@ -415,7 +416,7 @@ private fun AddAssetForm(
                             tagInput = ""
                         }
                     }) {
-                        Icon(Icons.Default.Add, contentDescription = "添加标签")
+                        Icon(Icons.Outlined.Add, contentDescription = "添加标签")
                     }
                 }
                 if (tags.isNotEmpty()) {
@@ -430,7 +431,7 @@ private fun AddAssetForm(
                                 label = { Text(t) },
                                 trailingIcon = {
                                     Icon(
-                                        Icons.Default.Close,
+                                        Icons.Outlined.Close,
                                         contentDescription = "删除",
                                         modifier = Modifier.size(16.dp)
                                     )
@@ -497,7 +498,7 @@ private fun AddAssetForm(
                 ) {
                     Text("收益记录", style = MaterialTheme.typography.titleSmall)
                     IconButton(onClick = { revenueRecords.add(RevenueRecord()) }) {
-                        Icon(Icons.Default.Add, contentDescription = "添加收益")
+                        Icon(Icons.Outlined.Add, contentDescription = "添加收益")
                     }
                 }
             }
@@ -535,7 +536,7 @@ private fun AddAssetForm(
                 ) {
                     Text("自定义附加项", style = MaterialTheme.typography.titleSmall)
                     IconButton(onClick = { customFields.add(CustomField()) }) {
-                        Icon(Icons.Default.Add, contentDescription = "添加字段")
+                        Icon(Icons.Outlined.Add, contentDescription = "添加字段")
                     }
                 }
             }
@@ -611,7 +612,7 @@ private fun AddAssetForm(
                                         .size(24.dp)
                                 ) {
                                     Icon(
-                                        Icons.Default.Close,
+                                        Icons.Outlined.Close,
                                         contentDescription = "删除",
                                         tint = Color.White,
                                         modifier = Modifier
@@ -672,7 +673,7 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, style = MaterialTheme.typography.bodyLarge)
-        Switch(checked = checked, onCheckedChange = onChange)
+        CangshuSwitch(checked = checked, onCheckedChange = onChange)
     }
 }
 
@@ -699,7 +700,7 @@ private fun RevenueRecordRow(
                 modifier = Modifier.weight(1f)
             )
             IconButton(onClick = onRemove) {
-                Icon(Icons.Default.Close, contentDescription = "删除收益")
+                Icon(Icons.Outlined.Close, contentDescription = "删除收益")
             }
         }
     }
@@ -730,7 +731,7 @@ private fun CustomFieldRow(
                     modifier = Modifier.weight(1f)
                 )
                 IconButton(onClick = onRemove) {
-                    Icon(Icons.Default.Close, contentDescription = "删除字段")
+                    Icon(Icons.Outlined.Close, contentDescription = "删除字段")
                 }
             }
         }

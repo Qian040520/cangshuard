@@ -161,7 +161,7 @@ private fun MarkAction(
         Text(
             text = text,
             style = MaterialTheme.typography.bodyMedium.copy(
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
                 fontSize = 13.sp
             ),
             color = color
@@ -208,7 +208,7 @@ private fun AssetCardBody(
                 ) {
                     Text(
                         text = asset.name.ifBlank { "未命名" },
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = textL1(),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

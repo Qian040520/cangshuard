@@ -280,8 +280,8 @@ private fun BillsTrends(viewModel: ExpenseViewModel, innerPadding: PaddingValues
                 Spacer(Modifier.height(16.dp))
                 StatRow(
                     entries = listOf(
-                        StatEntry(label = "总收入", value = formatCurrency(totalIncome)),
-                        StatEntry(label = "净消费", value = formatCurrency(net)),
+                        StatEntry(label = "总收入", value = formatCurrency(totalIncome), numeric = totalIncome),
+                        StatEntry(label = "净消费", value = formatCurrency(net), numeric = net),
                         StatEntry(label = "账单数", value = "${bills.size}")
                     ),
                     largeEmphasis = false
@@ -346,8 +346,8 @@ private fun OverviewBanner(totalValue: Double, totalDaily: Double, count: Int) {
     ) {
         StatRow(
             entries = listOf(
-                StatEntry(label = "总资产", value = formatCurrency(totalValue), emphasis = true),
-                StatEntry(label = "日均消耗", value = formatCurrency(totalDaily)),
+                StatEntry(label = "总资产", value = formatCurrency(totalValue), emphasis = true, numeric = totalValue),
+                StatEntry(label = "日均消耗", value = formatCurrency(totalDaily), numeric = totalDaily),
                 StatEntry(label = "物品数", value = "$count")
             )
         )

@@ -48,7 +48,7 @@ class ExpenseFlowTest : CangshuUiTest() {
         addBill("88.5", "新华书店")
 
         // 列表卡片以「-」前缀展示支出金额
-        rule.onNodeWithText("-¥88.50").assertIsDisplayed()
+        rule.onNodeWithText("−¥88.50").assertIsDisplayed()
         rule.onNodeWithText("新华书店").assertIsDisplayed()
     }
 
@@ -111,7 +111,7 @@ class ExpenseFlowTest : CangshuUiTest() {
     fun billDetail_openEditAndUpdateAmount() {
         waitForAppReady()
         addBill("50", "旧商户")
-        rule.onNodeWithText("-¥50.00").performClick()
+        rule.onNodeWithText("−¥50.00").performClick()
 
         // 详情 Sheet
         rule.onNodeWithText("编辑").assertIsDisplayed()
@@ -126,35 +126,35 @@ class ExpenseFlowTest : CangshuUiTest() {
         clickSave()
 
         // 编辑已生效到数据库（仅一条，金额=500）
-        waitForText("¥500.00")
+        waitForText("−¥500.00")
         // 统计头部随之刷新
-        assertAnyTextPresent("¥500.00")
+        assertAnyTextPresent("−¥500.00")
     }
 
     @Test
     fun billDetail_edit_updatesListCard() {
         waitForAppReady()
         addBill("50", "旧商户")
-        rule.onNodeWithText("-¥50.00").performClick()
+        rule.onNodeWithText("−¥50.00").performClick()
         rule.onNodeWithText("编辑").performClick()
         waitForText("编辑账单")
         rule.onNodeWithText("金额 *").performTextClearance()
         rule.onNodeWithText("金额 *").performTextInput("500")
         clickSave()
 
-        waitForText("-¥500.00")
-        assertNoTextPresent("-¥50.00")
+        waitForText("−¥500.00")
+        assertNoTextPresent("−¥50.00")
     }
 
     @Test
     fun billDetail_delete_removesFromList() {
         waitForAppReady()
         addBill("12.5", "待删除")
-        rule.onNodeWithText("-¥12.50").performClick()
+        rule.onNodeWithText("−¥12.50").performClick()
 
         rule.onNodeWithText("删除").performClick()
 
-        rule.onNodeWithText("暂无账单，点 + 记一笔").assertIsDisplayed()
+        rule.onNodeWithText("暂无账单").assertIsDisplayed()
     }
 
     @Test
@@ -180,11 +180,11 @@ class ExpenseFlowTest : CangshuUiTest() {
         // 默认按月：标题形如「2026年9月」
         rule.onNodeWithText("期间测试").assertIsDisplayed()
 
-        rule.onNodeWithText("◀").performClick()
+        rule.onNodeWithContentDescription("上一期间").performClick()
         // 切到上一个月，本月账单应被过滤掉
-        rule.onNodeWithText("暂无账单，点 + 记一笔").assertIsDisplayed()
+        rule.onNodeWithText("暂无账单").assertIsDisplayed()
 
-        rule.onNodeWithText("▶").performClick()
+        rule.onNodeWithContentDescription("下一期间").performClick()
         rule.onNodeWithText("期间测试").assertIsDisplayed()
     }
 
@@ -220,7 +220,7 @@ class ExpenseFlowTest : CangshuUiTest() {
     @Test
     fun emptyState_shownWhenNoBills() {
         waitForAppReady()
-        rule.onNodeWithText("暂无账单，点 + 记一笔").assertIsDisplayed()
+        rule.onNodeWithText("暂无账单").assertIsDisplayed()
     }
 
     @Test
@@ -245,7 +245,7 @@ class ExpenseFlowTest : CangshuUiTest() {
         rule.onNodeWithText("备注").performTextInput("测试备注内容")
         clickSave()
 
-        rule.onNodeWithText("-¥9.90").performClick()
+        rule.onNodeWithText("−¥9.90").performClick()
         rule.onNodeWithText("测试备注内容").assertIsDisplayed()
     }
 }

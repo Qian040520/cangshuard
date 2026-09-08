@@ -26,7 +26,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.cangshu.ui.theme.AmountMStyle
@@ -35,7 +34,6 @@ import com.cangshu.ui.theme.Blue500
 import com.cangshu.ui.theme.Blue600
 import com.cangshu.ui.theme.LocalIsDark
 import com.cangshu.ui.theme.SystemOrange
-import com.cangshu.ui.theme.SystemTeal
 import com.cangshu.ui.theme.TrackDark
 import com.cangshu.ui.theme.TrackLight
 import com.cangshu.ui.theme.expenseColor
@@ -46,7 +44,7 @@ import com.cangshu.ui.theme.textL3
  * 每日耗尽进度条 — 记账页顶部
  *
  * 三级状态（苹果式温和反馈，不弹窗不打断）：
- * - 正常 <80%：蓝→青渐变
+ * - 正常 <80%：纯色主蓝
  * - 预警 80%~100%：橙色 + 剩余额度提示
  * - 超支 >100%：红色 + 超支金额
  *
@@ -64,24 +62,18 @@ fun DailyDepleteBar(
     val ratio = spent / budget
 
     val stateColor: Color
-    val barBrush: Brush
     val hintText: String?
     when {
         ratio >= 1.0 -> {
             stateColor = expenseColor()
-            barBrush = Brush.horizontalGradient(listOf(stateColor, stateColor))
             hintText = "已超支 ${formatCurrency(spent - budget)}"
         }
         ratio >= 0.8 -> {
             stateColor = SystemOrange
-            barBrush = Brush.horizontalGradient(listOf(SystemOrange, SystemOrange))
             hintText = "今日额度还剩 ${((1 - ratio) * 100).toInt()}%，注意节奏～"
         }
         else -> {
             stateColor = if (isDark) Blue500 else Blue600
-            barBrush = Brush.horizontalGradient(
-                listOf(if (isDark) Blue500 else Blue600, SystemTeal)
-            )
             hintText = null
         }
     }
@@ -143,7 +135,7 @@ fun DailyDepleteBar(
                         .fillMaxWidth(animatedFill.coerceIn(0f, 1f))
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(3.dp))
-                        .background(barBrush)
+                        .background(stateColor)
                 )
             }
 

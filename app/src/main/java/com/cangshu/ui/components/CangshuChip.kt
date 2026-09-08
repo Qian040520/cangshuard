@@ -1,8 +1,11 @@
 package com.cangshu.ui.components
 
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -19,8 +22,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.cangshu.ui.theme.cardBg
@@ -32,6 +37,7 @@ import com.cangshu.ui.theme.textL2
  *
  * 规格：高 32dp · rFull 胶囊 · 内边距 H14 · 最小宽 64dp 内容居中
  * 选中 = 主蓝底白字；未选中 = track 底 L2 字
+ * 按压态 scale 0.96（Apple 全系统统一微交互）
  */
 @Composable
 fun CangshuChip(
@@ -40,13 +46,21 @@ fun CangshuChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.96f else 1f,
+        label = "chipScale"
+    )
     Surface(
         onClick = onClick,
+        interactionSource = interactionSource,
         shape = RoundedCornerShape(50),
         color = if (selected) MaterialTheme.colorScheme.primary else trackColor(),
         modifier = modifier
             .height(32.dp)
             .defaultMinSize(minWidth = 64.dp)
+            .scale(scale)
     ) {
         Box(
             contentAlignment = Alignment.Center,
