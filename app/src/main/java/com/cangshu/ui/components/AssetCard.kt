@@ -34,6 +34,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
@@ -70,10 +71,11 @@ fun AssetCard(
     asset: Asset,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
     onMarkStatus: ((asset: Asset, statusRaw: String) -> Unit)? = null
 ) {
     if (onMarkStatus == null) {
-        AssetCardBody(asset = asset, onClick = onClick, modifier = modifier)
+        AssetCardBody(asset = asset, onClick = onClick, onLongClick = onLongClick, modifier = modifier)
         return
     }
 
@@ -133,6 +135,7 @@ fun AssetCard(
         AssetCardBody(
             asset = asset,
             onClick = onClick,
+            onLongClick = onLongClick,
             modifier = Modifier
                 .fillMaxWidth()
                 .offset { IntOffset(dragState.requireOffset().roundToInt(), 0) }
@@ -173,11 +176,14 @@ private fun MarkAction(
 private fun AssetCardBody(
     asset: Asset,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null
 ) {
     GlassCard(
         modifier = modifier,
         onClick = onClick,
+        onLongClick = onLongClick,
+        elevation = 1.dp,
         contentPadding = PaddingValues(12.dp)
     ) {
         Row(verticalAlignment = Alignment.Top) {
@@ -185,7 +191,9 @@ private fun AssetCardBody(
                 AssetImageView(
                     imagePath = asset.imagePath,
                     contentDescription = asset.name,
-                    modifier = Modifier.size(76.dp),
+                    modifier = Modifier
+                        .size(76.dp)
+                        .shadow(2.dp, RoundedCornerShape(12.dp)),
                     cornerRadius = 12.dp,
                     contentScale = ContentScale.Crop
                 )
@@ -200,7 +208,7 @@ private fun AssetCardBody(
             Spacer(Modifier.width(12.dp))
 
             Column(modifier = Modifier.weight(1f)) {
-                // 名称 + 日均胶囊（名称是主角，日均是辅助信息，胶囊化避免与价格抢视觉）
+                // 名称（粗体大号）+ 日均胶囊
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -208,7 +216,10 @@ private fun AssetCardBody(
                 ) {
                     Text(
                         text = asset.name.ifBlank { "未命名" },
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                        style = MaterialTheme.typography.bodyLarge.copy(
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold
+                        ),
                         color = textL1(),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -234,14 +245,14 @@ private fun AssetCardBody(
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                // 价格是卡片的核心数值（用户买东西最先关注价格）
+                // 价格（主蓝醒目，卡片核心数值）
                 Text(
                     text = formatCurrency(asset.price),
                     style = AmountMStyle,
-                    color = textL1()
+                    color = MaterialTheme.colorScheme.primary
                 )
                 Spacer(Modifier.height(8.dp))
-                // 底部信息行：服役天数
+                // 底部信息行：服役天数（浅灰小字）
                 Text(
                     text = "服役 ${asset.serviceDays} 天",
                     style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),

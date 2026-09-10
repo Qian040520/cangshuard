@@ -4,18 +4,20 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Photo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.SubcomposeAsyncImage
+import com.cangshu.ui.theme.LocalIsDark
 import java.io.File
 
 /**
@@ -23,7 +25,7 @@ import java.io.File
  * v2 起移除 imageData BLOB，图片统一走文件路径。
  *
  * 默认 ContentScale.Crop：固定比例容器内居中裁切，避免 letterbox 留白；
- * 需要完整显示原始比例时调用处显式传 ContentScale.Fit。
+ * 占位图：简约物品矢量图标 + 浅灰渐变背景（深色模式自动切换深灰渐变）。
  * 加载期间显示 shimmer 骨架屏。
  */
 @Composable
@@ -55,15 +57,22 @@ fun AssetImageView(
 
 @Composable
 private fun ImagePlaceholder(modifier: Modifier = Modifier) {
+    val isDark = LocalIsDark.current
+    // 浅色：浅灰渐变；深色：深灰渐变（保持层级感）
+    val brush = if (isDark) {
+        Brush.verticalGradient(0f to androidx.compose.ui.graphics.Color(0xFF3A3A3C), 1f to androidx.compose.ui.graphics.Color(0xFF2C2C2E))
+    } else {
+        Brush.verticalGradient(0f to androidx.compose.ui.graphics.Color(0xFFF7F7FA), 1f to androidx.compose.ui.graphics.Color(0xFFEBEBF0))
+    }
     Box(
-        modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant),
+        modifier = modifier.background(brush),
         contentAlignment = Alignment.Center
     ) {
         Icon(
-            imageVector = Icons.Outlined.Photo,
+            imageVector = Icons.Outlined.Category,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.fillMaxSize(0.4f)
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+            modifier = Modifier.fillMaxSize(0.38f)
         )
     }
 }

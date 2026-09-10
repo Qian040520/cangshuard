@@ -5,6 +5,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -39,6 +42,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -66,6 +70,7 @@ import com.cangshu.ui.components.GlassBar
 import com.cangshu.ui.expense.AddExpenseScreen
 import com.cangshu.ui.expense.BillDetailSheet
 import com.cangshu.ui.expense.ExpenseScreen
+import com.cangshu.ui.mihui.MihuiOverlay
 import com.cangshu.ui.settings.AboutScreen
 import com.cangshu.ui.settings.CategorySettingsScreen
 import com.cangshu.ui.settings.SettingsScreen
@@ -76,6 +81,7 @@ import com.cangshu.ui.theme.ThemeState
 import com.cangshu.ui.theme.textL2
 import com.cangshu.ui.trends.TrendsScreen
 import com.cangshu.ui.wishlist.WishlistScreen
+import com.cangshu.util.AutoBackup
 import com.cangshu.util.LocationLookup
 import com.cangshu.viewmodel.AiAssistantViewModel
 import com.cangshu.viewmodel.AiAssistantViewModelFactory
@@ -145,6 +151,17 @@ fun MainScaffold() {
             }
     }
 
+    // ---- 定时本地备份：到期则在启动时静默导出（每日/每周，见设置页开关）----
+    LaunchedEffect(Unit) {
+        if (AutoBackup.maybeRun(context, app)) {
+            Toast.makeText(
+                context,
+                "已自动备份到 ${AutoBackup.describeLocation(context)}",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
     // ---- 快捷记账（无障碍路径）：消费读取结果（冷启动直接取一次 + 后续磁贴触发经 Coordinator 订阅）----
     LaunchedEffect(Unit) {
         suspend fun consume() {
@@ -195,6 +212,8 @@ fun MainScaffold() {
     // Sheet 状态（仅详情弹窗；新增/编辑走 Navigation 路由）
     var detailAsset by remember { mutableStateOf<Asset?>(null) }
     var detailBill by remember { mutableStateOf<Bill?>(null) }
+    // 觅回：长按藏书卡片进入的全屏 3D 藏书预览
+    var showMihui by remember { mutableStateOf(false) }
 
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -304,7 +323,8 @@ fun MainScaffold() {
                 AssetsScreen(
                     viewModel = assetViewModel,
                     onAddAsset = { navController.navigate("add_asset") },
-                    onOpenAsset = { detailAsset = it }
+                    onOpenAsset = { detailAsset = it },
+                    onEnterMihui = { showMihui = true }
                 )
             }
             // 心愿（与藏书共用 ViewModel 与数据表，靠 isAsset=false 区分数据源）
@@ -466,10 +486,18 @@ fun MainScaffold() {
             }
         )
     }
+
+    // ---- 觅回：全屏 3D 藏书预览（长按藏书卡片进入）----
+    if (showMihui) {
+        MihuiOverlay(
+            assetsFlow = assetViewModel.allAssets,
+            onExit = { showMihui = false }
+        )
+    }
     } // GradientBackground
 }
 
-/** 底部 Tab 单项（线性图标 24dp + 文字 11sp；选中 = 主蓝，未选中 = L2 灰保证可读性） */
+/** 底部 Tab 单项（线性图标 24dp + 文字 11sp；选中 = 主蓝 + 轻微放大弹性动画，未选中 = L2 灰） */
 @Composable
 private fun BottomTabItem(
     tab: TabDestination,
@@ -478,6 +506,14 @@ private fun BottomTabItem(
     modifier: Modifier = Modifier
 ) {
     val tint = if (selected) MaterialTheme.colorScheme.primary else textL2()
+    val iconScale by animateFloatAsState(
+        targetValue = if (selected) 1.15f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "tabIconScale"
+    )
     Column(
         modifier = modifier
             .fillMaxHeight()
@@ -489,12 +525,18 @@ private fun BottomTabItem(
             tab.icon,
             contentDescription = tab.label,
             tint = tint,
-            modifier = Modifier.size(24.dp)
+            modifier = Modifier
+                .size(24.dp)
+                .scale(iconScale)
         )
         Spacer(Modifier.height(3.dp))
         Text(
             tab.label,
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 11.sp,
+                fontWeight = if (selected) androidx.compose.ui.text.font.FontWeight.SemiBold
+                else androidx.compose.ui.text.font.FontWeight.Normal
+            ),
             color = tint
         )
     }

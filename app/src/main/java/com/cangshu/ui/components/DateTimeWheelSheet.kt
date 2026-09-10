@@ -1,4 +1,4 @@
-package com.cangshu.ui.expense
+package com.cangshu.ui.components
 
 import android.os.Build
 import androidx.compose.animation.core.Animatable
@@ -21,17 +21,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -49,7 +46,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
-import com.cangshu.ui.components.WheelTimePicker
 import com.cangshu.ui.theme.cardBg
 import com.cangshu.ui.theme.hairline
 import com.cangshu.ui.theme.textL1
@@ -60,24 +56,48 @@ import kotlinx.coroutines.launch
 import java.util.Calendar
 
 /**
- * 日期 + 时间选择弹窗（iOS 闹钟式，UI 2.2）：
- * rXl 28dp 卡面 + 60% 遮罩（Android 12+ 背景 24dp 模糊）+ 入场 scale/fade 200ms；
- * M3 日历令牌化（选中日主蓝圆底白字）+ 时/分双滚轮 + 取消/确定双按钮。
- * 四种等价关闭（遮罩 / 返回键 / ✕ / 取消）均不回写。
+ * 滚筒日期时间选择弹窗（iOS 闹钟式）：
+ * 年/月/日 + 时/分五滚轮，日列随年月天数联动重建；
+ * 快捷按钮「今天 / 昨天 / 上周」一键填充；取消/确定双按钮，四种关闭方式均不回写。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DateTimeWheelSheet(
     initialMs: Long,
     onDismiss: () -> Unit,
-    onConfirm: (Long) -> Unit
+    onConfirm: (Long) -> Unit,
+    title: String = "选择日期与时间"
 ) {
-    val cal = remember(initialMs) {
+    val initCal = remember(initialMs) {
         Calendar.getInstance().apply { timeInMillis = initialMs }
     }
-    val datePickerState = rememberDatePickerState(initialSelectedDateMillis = initialMs)
-    var hour by remember { mutableIntStateOf(cal.get(Calendar.HOUR_OF_DAY)) }
-    var minute by remember { mutableIntStateOf(cal.get(Calendar.MINUTE)) }
+    val currentYear = remember { Calendar.getInstance().get(Calendar.YEAR) }
+    val years = remember { (currentYear - 10..currentYear + 2).toList() }
+
+    var year by remember { mutableIntStateOf(initCal.get(Calendar.YEAR).coerceIn(years.first(), years.last())) }
+    var month by remember { mutableIntStateOf(initCal.get(Calendar.MONTH) + 1) }
+    var day by remember { mutableIntStateOf(initCal.get(Calendar.DAY_OF_MONTH)) }
+    var hour by remember { mutableIntStateOf(initCal.get(Calendar.HOUR_OF_DAY)) }
+    var minute by remember { mutableIntStateOf(initCal.get(Calendar.MINUTE)) }
+
+    // 日列随年月联动：天数变化时钳制选中日并重建滚轮
+    val daysInMonth = remember(year, month) {
+        val c = Calendar.getInstance()
+        c.set(year, month - 1, 1)
+        c.getActualMaximum(Calendar.DAY_OF_MONTH)
+    }
+    if (day > daysInMonth) day = daysInMonth
+
+    // 快捷填充后强制滚轮回位
+    var wheelResetKey by remember { mutableIntStateOf(0) }
+    fun applyQuick(offsetDays: Int) {
+        val c = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, offsetDays) }
+        year = c.get(Calendar.YEAR).coerceIn(years.first(), years.last())
+        month = c.get(Calendar.MONTH) + 1
+        day = c.get(Calendar.DAY_OF_MONTH)
+        hour = c.get(Calendar.HOUR_OF_DAY)
+        minute = c.get(Calendar.MINUTE)
+        wheelResetKey++
+    }
 
     // 入场动画 scale 0.96→1.0 + fade，200ms
     val scale = remember { Animatable(0.96f) }
@@ -87,7 +107,7 @@ fun DateTimeWheelSheet(
         launch { alpha.animateTo(1f, tween(200)) }
     }
 
-    // 遮罩背景模糊（Android 12+，低版本自动降级为纯 60% 遮罩）
+    // 遮罩背景模糊（Android 12+，低版本降级为纯 60% 遮罩）
     val view = LocalView.current
     val density = LocalDensity.current
     SideEffect {
@@ -120,7 +140,6 @@ fun DateTimeWheelSheet(
                     .clip(RoundedCornerShape(28.dp))
                     .background(cardBg())
                     .border(1.dp, hairline(), RoundedCornerShape(28.dp))
-                    // 消费空白处点击，避免穿透到遮罩误关
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
@@ -131,11 +150,11 @@ fun DateTimeWheelSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 12.dp),
+                        .padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "选择日期与时间",
+                        text = title,
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = textL1(),
                         modifier = Modifier.weight(1f)
@@ -155,41 +174,95 @@ fun DateTimeWheelSheet(
                     )
                 }
 
-                // 日历（M3 令牌化：选中日主蓝圆底白字、星期行 L3、去标题行）
-                DatePicker(
-                    state = datePickerState,
-                    title = null,
-                    colors = DatePickerDefaults.colors(
-                        containerColor = Color.Transparent,
-                        selectedDayContainerColor = MaterialTheme.colorScheme.primary,
-                        selectedDayContentColor = Color.White,
-                        dayContentColor = textL1(),
-                        todayContentColor = MaterialTheme.colorScheme.primary,
-                        weekdayContentColor = textL3(),
-                        subheadContentColor = textL2(),
-                        yearContentColor = textL2(),
-                        currentYearContentColor = textL1(),
-                        selectedYearContainerColor = MaterialTheme.colorScheme.primary,
-                        selectedYearContentColor = Color.White,
-                        dividerColor = hairline()
-                    )
-                )
+                // 快捷日期：今天 / 昨天 / 上周
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    QuickDateChip(label = "今天", onClick = { applyQuick(0) }, modifier = Modifier.weight(1f))
+                    QuickDateChip(label = "昨天", onClick = { applyQuick(-1) }, modifier = Modifier.weight(1f))
+                    QuickDateChip(label = "上周", onClick = { applyQuick(-7) }, modifier = Modifier.weight(1f))
+                }
 
-                // 时/分双滚轮
-                WheelTimePicker(
-                    initialHour = hour,
-                    initialMinute = minute,
-                    onTimeChange = { h, m ->
-                        hour = h
-                        minute = m
+                key(wheelResetKey) {
+                    // 年 / 月 / 日 三滚轮（日列随年月天数重建）
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        WheelPicker(
+                            items = years,
+                            initialIndex = years.indexOf(year).coerceAtLeast(0),
+                            format = { "${it}年" },
+                            onItemSelected = { y, _ -> year = y },
+                            modifier = Modifier.weight(1.2f)
+                        )
+                        WheelPicker(
+                            items = (1..12).toList(),
+                            initialIndex = month - 1,
+                            format = { "${it}月" },
+                            onItemSelected = { m, _ -> month = m },
+                            modifier = Modifier.weight(1f)
+                        )
+                        key("$year-$month") {
+                            WheelPicker(
+                                items = (1..daysInMonth).toList(),
+                                initialIndex = day - 1,
+                                format = { "${it}日" },
+                                onItemSelected = { d, _ -> day = d },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
-                )
+
+                    // 分隔线
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 2.dp)
+                            .height(0.5.dp)
+                            .background(hairline())
+                    )
+
+                    // 时 / 分 双滚轮
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        WheelPicker(
+                            items = (0..23).toList(),
+                            initialIndex = hour,
+                            format = { it.toString().padStart(2, '0') },
+                            onItemSelected = { h, _ -> hour = h },
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = ":",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = textL3(),
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        )
+                        WheelPicker(
+                            items = (0..59).toList(),
+                            initialIndex = minute,
+                            format = { it.toString().padStart(2, '0') },
+                            onItemSelected = { m, _ -> minute = m },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
 
                 // 底部按钮：取消（track 底）/ 确定（主蓝）
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 20.dp),
+                        .padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 20.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Box(
@@ -231,12 +304,15 @@ fun DateTimeWheelSheet(
                                 interactionSource = confirmInteraction,
                                 indication = null
                             ) {
-                                val selectedDateMs = datePickerState.selectedDateMillis ?: initialMs
                                 val resultCal = Calendar.getInstance().apply {
-                                    timeInMillis = selectedDateMs
-                                    set(Calendar.HOUR_OF_DAY, hour)
-                                    set(Calendar.MINUTE, minute)
-                                    set(Calendar.SECOND, 0)
+                                    set(
+                                        year,
+                                        month - 1,
+                                        day.coerceAtMost(daysInMonth),
+                                        hour,
+                                        minute,
+                                        0
+                                    )
                                     set(Calendar.MILLISECOND, 0)
                                 }
                                 onConfirm(resultCal.timeInMillis)
@@ -255,5 +331,36 @@ fun DateTimeWheelSheet(
                 }
             }
         }
+    }
+}
+
+/** 快捷日期胶囊按钮：今天/昨天/上周 */
+@Composable
+private fun QuickDateChip(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val chipScale by animateFloatAsState(
+        targetValue = if (pressed) 0.94f else 1f,
+        label = "quickChipScale"
+    )
+    Box(
+        modifier = modifier
+            .height(34.dp)
+            .scale(chipScale)
+            .clip(RoundedCornerShape(50))
+            .background(trackColor())
+            .border(0.5.dp, hairline(), RoundedCornerShape(50))
+            .clickable(
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+            color = textL2()
+        )
     }
 }

@@ -167,7 +167,11 @@ fun WishlistScreen(
             }
 
             if (topWishes.isEmpty()) {
-                EmptyState(message = "添加你想拥有的物品")
+                EmptyState(
+                    message = "添加你想拥有的物品",
+                    icon = Icons.Outlined.FavoriteBorder,
+                    hint = "点右下角 + 写下第一个心愿"
+                )
             } else {
                 // 首屏心愿卡交错入场
                 val entranceActive = rememberListEntrance(topWishes.size)

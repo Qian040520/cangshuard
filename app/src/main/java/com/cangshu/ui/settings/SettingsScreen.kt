@@ -34,14 +34,18 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.cangshu.AutoAccountService
 import com.cangshu.CangshuApp
+import com.cangshu.data.config.AutoBackupConfigStore
 import com.cangshu.ui.components.CangshuSwitch
+import com.cangshu.ui.components.LoadingOverlay
 import com.cangshu.ui.components.formatCurrency
+import com.cangshu.ui.theme.SystemOrange
 import com.cangshu.ui.theme.ThemeMode
 import com.cangshu.ui.theme.cangshuFilterChipColors
 import com.cangshu.ui.theme.cangshuTextFieldColors
 import com.cangshu.ui.theme.cardBg
 import com.cangshu.ui.theme.hairline
 import com.cangshu.ui.theme.textL1
+import com.cangshu.util.AutoBackup
 import com.cangshu.util.DataBackup
 import com.cangshu.util.ImageStorage
 import kotlinx.coroutines.Dispatchers
@@ -163,14 +167,14 @@ fun SettingsScreen(
             )
         }
     ) { innerPadding ->
+        Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 8.dp)
                 .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // ① 常规设置（版本号点击查看本版更新内容）
             SettingsCard(title = "常规") {
@@ -305,16 +309,17 @@ fun SettingsScreen(
                 }
             }
 
-            // ③ 数据备份（导出 zip 含图片 / 导入合并恢复）
+            // ③ 数据备份（导出 zip 含图片 / 导入合并恢复 / 定时自动备份）
             SettingsCard(title = "数据备份") {
                 Text(
-                    text = "所有数据只存在本机，卸载或换机会丢失。定期导出备份，可随时完整恢复（含图片）。",
+                    text = "注意：所有数据只存在本机，卸载或换机会丢失。请定期导出备份。",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = SystemOrange,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold
                 )
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
+                    Button(
                         onClick = { exportLauncher.launch(backupFileName()) },
                         enabled = !backupBusy,
                         modifier = Modifier.weight(1f)
@@ -327,6 +332,50 @@ fun SettingsScreen(
                         modifier = Modifier.weight(1f)
                     ) {
                         Text("导入恢复", maxLines = 1)
+                    }
+                }
+
+                // 定时自动备份（每日 / 每周，冷启动到期即导出）
+                Spacer(Modifier.height(16.dp))
+                HorizontalDivider(color = hairline())
+                Spacer(Modifier.height(12.dp))
+                val autoMode by app.autoBackupConfigStore.mode.collectAsState()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("定时自动备份", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            text = AutoBackup.lastBackupText(app.autoBackupConfigStore)
+                                ?.let { "上次：$it" }
+                                ?: "备份位置：${AutoBackup.describeLocation(context)}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    CangshuSwitch(
+                        checked = autoMode != AutoBackupConfigStore.Mode.OFF,
+                        onCheckedChange = { on ->
+                            app.autoBackupConfigStore.setMode(
+                                if (on) AutoBackupConfigStore.Mode.DAILY else AutoBackupConfigStore.Mode.OFF
+                            )
+                        }
+                    )
+                }
+                if (autoMode != AutoBackupConfigStore.Mode.OFF) {
+                    Spacer(Modifier.height(10.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(AutoBackupConfigStore.Mode.DAILY, AutoBackupConfigStore.Mode.WEEKLY)
+                            .forEach { m ->
+                                FilterChip(
+                                    selected = autoMode == m,
+                                    onClick = { app.autoBackupConfigStore.setMode(m) },
+                                    label = { Text(m.label) },
+                                    colors = cangshuFilterChipColors()
+                                )
+                            }
                     }
                 }
             }
@@ -360,6 +409,10 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        }
+
+        // 数据导出 / 导入统一 loading 遮罩
+        LoadingOverlay(visible = backupBusy, text = "正在处理…")
         }
     }
 
@@ -588,7 +641,8 @@ private fun QuickAccountSetupSection() {
     ) { granted -> locationGranted = granted }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // 无障碍读支付页开关（实验性，默认关闭）
+        // 无障碍读支付页开关（实验性，默认关闭；说明默认折叠，点击展开）
+        var detailExpanded by remember { mutableStateOf(false) }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -597,9 +651,14 @@ private fun QuickAccountSetupSection() {
             Column(modifier = Modifier.weight(1f)) {
                 Text("无障碍读支付页（实验性）", style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    "在微信/支付宝付款页下拉通知栏点磁贴，直接读取页面金额。部分手机读不到、且可能影响应用商店审核，默认关闭。",
+                    text = if (detailExpanded) {
+                        "在微信/支付宝付款页下拉通知栏点磁贴，直接读取页面金额。部分手机读不到、且可能影响应用商店审核，默认关闭。"
+                    } else {
+                        "实验性功能 · 点此查看说明"
+                    },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.clickable { detailExpanded = !detailExpanded }
                 )
             }
             CangshuSwitch(

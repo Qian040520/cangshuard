@@ -23,8 +23,8 @@ android {
         applicationId = "com.cangshu"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -99,6 +99,9 @@ dependencies {
     // Utils
     implementation(libs.gson)
     implementation(libs.okhttp)
+
+    // WebView 本地资源 https 化（觅回 3D：纹理 CORS / 视频纹理 / 自动播放）
+    implementation(libs.androidx.webkit)
 
     // Splash
     implementation(libs.core.splashscreen)

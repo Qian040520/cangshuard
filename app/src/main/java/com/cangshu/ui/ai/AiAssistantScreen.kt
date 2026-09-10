@@ -8,6 +8,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,12 +34,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -59,11 +66,13 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.cangshu.ai.ChatMessage
 import com.cangshu.ai.Role
 import com.cangshu.ui.components.CangshuSwitch
-import com.cangshu.ui.theme.cangshuFilterChipColors
 import com.cangshu.ui.theme.cangshuTextFieldColors
 import com.cangshu.util.AiTts
 import com.cangshu.viewmodel.AiAssistantViewModel
@@ -152,6 +161,15 @@ fun AiAssistantScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(messages) { ChatBubble(it) }
+                // 首次进入（仅欢迎语、还没问过）：简短引导话术模板
+                if (messages.size <= 1 && !thinking) {
+                    item {
+                        FirstRunGuide(
+                            templates = viewModel.quickQuestions.take(3),
+                            onSelect = { viewModel.sendQuick(it) }
+                        )
+                    }
+                }
                 if (thinking) {
                     item { TypingIndicator() }
                 }
@@ -275,12 +293,56 @@ private fun QuickQuestions(
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         questions.forEach { q ->
-            FilterChip(
-                selected = false,
-                onClick = { onSelect(q) },
-                label = { Text(q) },
-                colors = cangshuFilterChipColors()
+            QuestionPill(text = q, onClick = { onSelect(q) })
+        }
+    }
+}
+
+/** 快捷问题气泡：统一胶囊圆角 + 主蓝浅底，自适应文字宽度 */
+@Composable
+private fun QuestionPill(
+    text: String,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.primary
+        )
+    }
+}
+
+/** 首次进入引导：欢迎语下方给 3 条话术模板，点一下直接问 */
+@Composable
+private fun FirstRunGuide(
+    templates: List<String>,
+    onSelect: (String) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = "不知道问什么？试试这些",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(10.dp))
+        templates.forEach { q ->
+            QuestionPill(
+                text = q,
+                onClick = { onSelect(q) }
             )
+            Spacer(Modifier.height(8.dp))
         }
     }
 }
@@ -337,8 +399,10 @@ private fun AiAssistantSettingsSheet(
     val sheetState = rememberModalBottomSheetState()
     var nameInput by remember { mutableStateOf(name) }
     var apiKeyInput by remember { mutableStateOf(apiKey) }
+    var apiKeyVisible by remember { mutableStateOf(false) }
     var apiModelInput by remember { mutableStateOf(apiModel) }
     var apiBaseUrlInput by remember { mutableStateOf(apiBaseUrl) }
+    var voiceMenuExpanded by remember { mutableStateOf(false) }
     val voices = remember { AiTts.chineseVoices() }
 
     ModalBottomSheet(
@@ -392,7 +456,7 @@ private fun AiAssistantSettingsSheet(
                 CangshuSwitch(checked = ttsEnabled, onCheckedChange = onTtsToggle)
             }
 
-            // 音色选择
+            // 音色选择（下拉菜单，长音色名截断显示）
             if (voices.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
@@ -400,31 +464,59 @@ private fun AiAssistantSettingsSheet(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    val selectedVoiceLabel = voices
+                        .firstOrNull { it.name == currentVoiceName }?.name ?: "默认"
+                    ExposedDropdownMenuBox(
+                        expanded = voiceMenuExpanded,
+                        onExpandedChange = { voiceMenuExpanded = it }
                     ) {
-                        FilterChip(
-                            selected = currentVoiceName == null,
-                            onClick = { onVoiceSelect(null) },
-                            label = { Text("默认") },
-                            colors = cangshuFilterChipColors()
+                        OutlinedTextField(
+                            value = selectedVoiceLabel,
+                            onValueChange = {},
+                            readOnly = true,
+                            placeholder = { Text("默认") },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = cangshuTextFieldColors(),
+                            singleLine = true,
+                            trailingIcon = {
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = voiceMenuExpanded)
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .menuAnchor(MenuAnchorType.PrimaryNotEditable)
                         )
-                        voices.forEach { v ->
-                            FilterChip(
-                                selected = currentVoiceName == v.name,
-                                onClick = { onVoiceSelect(v.name) },
-                                label = { Text(v.name) },
-                                colors = cangshuFilterChipColors()
+                        ExposedDropdownMenu(
+                            expanded = voiceMenuExpanded,
+                            onDismissRequest = { voiceMenuExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("默认") },
+                                onClick = {
+                                    onVoiceSelect(null)
+                                    voiceMenuExpanded = false
+                                }
                             )
+                            voices.forEach { v ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            v.name,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    },
+                                    onClick = {
+                                        onVoiceSelect(v.name)
+                                        voiceMenuExpanded = false
+                                    }
+                                )
+                            }
                         }
                     }
                 }
             } else {
                 Text(
-                    "暂未检测到可用的中文音色，请确认系统已安装语音引擎。",
+                    "暂未检测到可用中文音色，请确认已安装语音引擎",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -445,7 +537,19 @@ private fun AiAssistantSettingsSheet(
                     placeholder = { Text("API Key（DeepSeek 官网申请）") },
                     shape = RoundedCornerShape(12.dp),
                     colors = cangshuTextFieldColors(),
-                    singleLine = true
+                    singleLine = true,
+                    visualTransformation = if (apiKeyVisible) VisualTransformation.None
+                    else PasswordVisualTransformation(),
+                    trailingIcon = {
+                        IconButton(onClick = { apiKeyVisible = !apiKeyVisible }) {
+                            Icon(
+                                imageVector = if (apiKeyVisible) Icons.Outlined.VisibilityOff
+                                else Icons.Outlined.Visibility,
+                                contentDescription = if (apiKeyVisible) "隐藏密钥" else "显示密钥",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 )
                 OutlinedTextField(
                     value = apiModelInput,

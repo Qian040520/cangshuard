@@ -2,6 +2,7 @@ package com.cangshu.ui.trends
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -20,12 +21,15 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.atan2
+import kotlin.math.PI
 import com.cangshu.domain.Asset
 import com.cangshu.domain.AssetStats
 import com.cangshu.domain.AssetStatus
@@ -113,11 +117,18 @@ private fun AssetsTrends(viewModel: AssetViewModel, innerPadding: PaddingValues)
     val totalValue = summary.totalValue
     val totalDaily = summary.totalDailyCost
 
-    // 环形图数据：自定义状态分布（动态）
+    // 环形图数据：自定义状态分布（动态）+ 点击详情（数量 / 该状态资产总价）
     val donutData = customStatuses.mapNotNull { s ->
-        val c = assets.count { AssetStats.statusMatches(it.status, s.id) }
-        if (c > 0) Triple(s.name, c.toDouble(), statusColor(customStatuses.indexOf(s))) else null
+        val matched = assets.filter { AssetStats.statusMatches(it.status, s.id) }
+        if (matched.isNotEmpty()) DonutSlice(
+            label = s.name,
+            value = matched.size.toDouble(),
+            color = statusColor(customStatuses.indexOf(s)),
+            countText = "${matched.size} 件",
+            sumText = formatCurrency(matched.sumOf { it.price })
+        ) else null
     }
+    var selectedDonutSlice by remember { mutableStateOf<DonutSlice?>(null) }
 
     val categoryData = AssetStats.topByCategory(assets)
     val dailyCostData = AssetStats.topByDailyCost(assets)
@@ -148,17 +159,26 @@ private fun AssetsTrends(viewModel: AssetViewModel, innerPadding: PaddingValues)
         )
 
         ChartCard(title = "资产状态分布") {
-            DonutChart(data = donutData)
+            DonutChart(data = donutData) { slice -> selectedDonutSlice = slice }
             Spacer(Modifier.height(12.dp))
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                donutData.take(6).forEach { (label, _, color) ->
-                    Legend(color = color, label = label)
+                donutData.take(6).forEach { slice ->
+                    Legend(color = slice.color, label = slice.label)
                 }
             }
+        }
+
+        // 点击环形区块：弹窗显示该状态数量与总价
+        selectedDonutSlice?.let { slice ->
+            DonutDetailDialog(
+                slice = slice,
+                total = donutData.sumOf { it.value },
+                onDismiss = { selectedDonutSlice = null }
+            )
         }
 
         if (categoryData.isNotEmpty()) {
@@ -198,12 +218,21 @@ private fun BillsTrends(viewModel: ExpenseViewModel, innerPadding: PaddingValues
     val totalIncome = bills.filter { !it.isExpense }.sumOf { it.amount }
     val net = bills.filter { it.isExpense }.sumOf { it.amount } - totalIncome
 
-    // 支付方式分布（环形图）
+    // 支付方式分布（环形图）+ 点击详情（金额 / 笔数）
     val payDonut = bills.groupBy { it.paymentMethod }
-        .map { (k, v) -> k to v.sumOf { it.amount } }
-        .sortedByDescending { it.second }
+        .map { (k, v) ->
+            DonutSlice(
+                label = k,
+                value = v.sumOf { it.amount },
+                color = chartBlue(0),
+                countText = "${v.size} 笔",
+                sumText = formatCurrency(v.sumOf { it.amount })
+            )
+        }
+        .sortedByDescending { it.value }
         .take(6)
-        .mapIndexed { i, (label, value) -> Triple(label, value, chartBlue(i)) }
+        .mapIndexed { i, s -> s.copy(color = chartBlue(i)) }
+    var selectedPaySlice by remember { mutableStateOf<DonutSlice?>(null) }
 
     // 近 6 个月支出/收入（月度趋势柱状图）
     val monthly = (0L..5L).map { back ->
@@ -291,18 +320,27 @@ private fun BillsTrends(viewModel: ExpenseViewModel, innerPadding: PaddingValues
 
         if (payDonut.isNotEmpty()) {
             ChartCard(title = "支付方式分布") {
-                DonutChart(data = payDonut)
+                DonutChart(data = payDonut) { slice -> selectedPaySlice = slice }
                 Spacer(Modifier.height(12.dp))
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    payDonut.take(6).forEach { (label, _, color) ->
-                        Legend(color = color, label = label)
+                    payDonut.take(6).forEach { slice ->
+                        Legend(color = slice.color, label = slice.label)
                     }
                 }
             }
+        }
+
+        // 点击环形区块：弹窗显示该支付方式金额与笔数
+        selectedPaySlice?.let { slice ->
+            DonutDetailDialog(
+                slice = slice,
+                total = payDonut.sumOf { it.value },
+                onDismiss = { selectedPaySlice = null }
+            )
         }
 
         ChartCard(title = "近 6 个月收支趋势") {
@@ -358,7 +396,7 @@ private fun OverviewBanner(totalValue: Double, totalDaily: Double, count: Int) {
 private fun ChartCard(title: String, content: @Composable ColumnScope.() -> Unit) {
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(16.dp)
+        contentPadding = PaddingValues(20.dp)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Text(
@@ -366,7 +404,7 @@ private fun ChartCard(title: String, content: @Composable ColumnScope.() -> Unit
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(16.dp))
             content()
         }
     }
@@ -383,29 +421,75 @@ private fun Legend(color: Color, label: String) {
         Spacer(Modifier.width(6.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.bodySmall,
             color = textL2()
         )
     }
 }
 
-/** 环形图（Canvas 自绘，按数值占比画弧；环外扩 8dp 呼吸边距） */
+/** 环形图切片：主数值 + 弹窗用详情文案 */
+private data class DonutSlice(
+    val label: String,
+    val value: Double,
+    val color: Color,
+    val countText: String,
+    val sumText: String
+)
+
+/**
+ * 环形图（Canvas 自绘，按数值占比画弧；环外扩 8dp 呼吸边距）
+ * 支持点击区块：命中圆环范围时回调该切片（弹窗显示数量 / 总价）
+ */
 @Composable
-private fun DonutChart(data: List<Triple<String, Double, Color>>) {
-    val total = data.sumOf { it.second }.coerceAtLeast(0.01)
+private fun DonutChart(
+    data: List<DonutSlice>,
+    onSliceTap: (DonutSlice) -> Unit
+) {
+    val total = data.sumOf { it.value }.coerceAtLeast(0.01)
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
             .height(180.dp)
+            .pointerInput(data) {
+                detectTapGestures { offset ->
+                    val w = size.width.toFloat()
+                    val h = size.height.toFloat()
+                    val minDim = minOf(w, h)
+                    val inset = 8.dp.toPx()
+                    val diameter = minDim - inset * 2f
+                    val strokeWidth = diameter * 0.14f
+                    val arcRadius = (diameter - strokeWidth) / 2f
+                    val center = Offset(
+                        (w - minDim) / 2f + inset + diameter / 2f,
+                        inset + diameter / 2f
+                    )
+                    val dist = (offset - center).getDistance()
+                    if (dist < arcRadius - strokeWidth / 2f || dist > arcRadius + strokeWidth / 2f + 12f) {
+                        return@detectTapGestures
+                    }
+                    var angle = atan2(offset.y - center.y, offset.x - center.x) * 180f / PI.toFloat()
+                    if (angle < 0f) angle += 360f
+                    val rel = (angle + 90f) % 360f
+                    var start = 0f
+                    data.forEach { slice ->
+                        val sweep = (slice.value / total * 360f).toFloat()
+                        if (rel >= start && rel < start + sweep) {
+                            onSliceTap(slice)
+                            return@detectTapGestures
+                        }
+                        start += sweep
+                    }
+                }
+            }
     ) {
         val inset = 8.dp.toPx()
         val diameter = size.minDimension - inset * 2f
         val strokeWidth = diameter * 0.14f
         var startAngle = -90f
-        data.forEach { (_, value, color) ->
-            val sweep = (value / total * 360f).toFloat()
+        data.forEach { slice ->
+            val sweep = (slice.value / total * 360f).toFloat()
             drawArc(
-                color = color.copy(alpha = 0.92f),
+                color = slice.color.copy(alpha = 0.92f),
                 startAngle = startAngle,
                 sweepAngle = sweep - 3f,
                 useCenter = false,
@@ -421,6 +505,45 @@ private fun DonutChart(data: List<Triple<String, Double, Color>>) {
     }
 }
 
+/** 环形图点击详情弹窗：占比 + 数量 + 总价 */
+@Composable
+private fun DonutDetailDialog(
+    slice: DonutSlice,
+    total: Double,
+    onDismiss: () -> Unit
+) {
+    val percent = if (total > 0) slice.value / total * 100 else 0.0
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(12.dp)
+                        .background(slice.color, CircleShape)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(slice.label)
+            }
+        },
+        text = {
+            Column {
+                Text(
+                    text = "占比 ${String.format(java.util.Locale.CHINA, "%.1f", percent)}%",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(Modifier.height(8.dp))
+                Text("数量：${slice.countText}", style = MaterialTheme.typography.bodyMedium)
+                Text("合计：${slice.sumText}", style = MaterialTheme.typography.bodyMedium)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("知道了") }
+        }
+    )
+}
+
 /**
  * 水平进度条图（UI 2.2）：每行铺满宽 track 底轨 + 10dp 全圆角数值条，
  * 左标签 12sp L2 固定列、右金额 amountS tnum；无数据月只留灰轨 + "—"
@@ -434,7 +557,7 @@ private fun HorizontalBarChart(
 ) {
     val track = trackColor()
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val maxValue = data.maxOfOrNull { it.second }?.coerceAtLeast(0.01) ?: 0.01
         data.forEachIndexed { index, (label, value) ->
             Row(
@@ -443,13 +566,13 @@ private fun HorizontalBarChart(
             ) {
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.bodySmall,
                     color = textL2(),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.width(labelWidth)
                 )
-                Spacer(Modifier.width(8.dp))
+                Spacer(Modifier.width(10.dp))
                 Canvas(
                     modifier = Modifier
                         .weight(1f)
@@ -469,7 +592,7 @@ private fun HorizontalBarChart(
                         )
                     }
                 }
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(
                     text = if (value > 0) formatCurrency(value) else "—",
                     style = AmountSStyle,

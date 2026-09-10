@@ -1,0 +1,840 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>觅回 · 藏品卡轮播</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #000000;
+    font-family: "Noto Sans CJK SC", "Noto Sans SC", sans-serif;
+    color: #fff;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* ============ 舞台：纯黑背景 + 1350px 透视相机 ============ */
+  .stage {
+    position: fixed; inset: 0; background: #000;
+    overflow: hidden; opacity: 0; transition: opacity .8s ease;
+  }
+  .stage.on { opacity: 1; }
+  .persp {
+    position: relative; width: 100%; height: 100%;
+    display: flex; align-items: center; justify-content: center;
+    perspective: 1350px;
+    pointer-events: none;
+  }
+  .viewport { position: absolute; left: 50%; top: 50%; transform-style: preserve-3d; }
+
+  /* ============ 卡片 ============ */
+  .card {
+    position: absolute; left: 0; top: 0;
+    transform-style: preserve-3d;
+    pointer-events: auto;
+    cursor: pointer;
+    transition: opacity .4s; /* 默认只过渡 opacity，transform 由 JS 每帧直写保证跟手 */
+  }
+  /* 聚焦/返回/翻面吸附的平滑过渡；拖动时禁用 */
+  .card.anim { transition: transform .5s cubic-bezier(.22, .61, .36, 1), opacity .4s; }
+  .card.dragging { transition: opacity .4s !important; }
+  /* 仅可视窗口内的卡保留合成层：全量 will-change 在大藏书量下会撑爆 GPU 层数 */
+  .card.live { will-change: transform; }
+  /* 聚焦时其余卡片淡出 */
+  .card.dimmed { opacity: 0 !important; pointer-events: none; }
+
+  .layer { position: absolute; inset: 0; border-radius: 16px; pointer-events: none; }
+
+  /* 中间结构切片：灰色卡体（体积厚度） */
+  .layer.mid { background: #808080; border: 1px solid #808080; }
+
+  /* 正反面 */
+  .layer.face {
+    background: #0f0f0f;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    overflow: hidden;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.15);
+  }
+
+  /* 用户图片：正面全幅 / 背面低透明度垫底（不用 blur，性能优先） */
+  .bg-img {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; opacity: 0; transition: opacity .5s;
+  }
+  .bg-img.show { opacity: 1; }
+  .bg-fallback { position: absolute; inset: 0; border-radius: 16px; }
+
+  /* ---------- 背面信息面 ---------- */
+  .back-tint { position: absolute; inset: 0; background: rgba(8, 8, 12, 0.72); }
+  .info {
+    position: absolute; inset: 0; z-index: 20; padding: calc(var(--cw) * 0.055);
+    display: flex; flex-direction: column; justify-content: space-between;
+    text-align: left;
+  }
+  .info .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .info .nm {
+    font-size: max(13px, calc(var(--cw) * 0.058)); font-weight: 700;
+    letter-spacing: .06em; color: #fff; line-height: 1.25;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 62%;
+  }
+  .info .cat {
+    margin-top: .35em;
+    font-size: max(9px, calc(var(--cw) * 0.028)); font-weight: 400;
+    color: rgba(255, 255, 255, 0.55); letter-spacing: .08em;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .info .price {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: max(14px, calc(var(--cw) * 0.066)); font-weight: 700;
+    color: #fff; letter-spacing: .02em; white-space: nowrap;
+  }
+  .info .bottom { display: flex; flex-direction: column; gap: .25em; }
+  .info .row {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: max(9px, calc(var(--cw) * 0.026)); font-weight: 500;
+    color: rgba(255, 255, 255, 0.75); letter-spacing: .05em; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis;
+  }
+  .info .row .lbl { color: rgba(255, 255, 255, 0.4); }
+  .info .note {
+    font-size: max(9px, calc(var(--cw) * 0.026)); font-weight: 300;
+    color: rgba(255, 255, 255, 0.55); letter-spacing: .04em;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  /* ============ App UI ============ */
+  .topbar {
+    position: fixed; top: 0; left: 0; right: 0;
+    padding: calc(var(--sat, 28px) + 14px) 20px 16px;
+    display: flex; align-items: center; justify-content: space-between;
+    z-index: 100; pointer-events: none;
+  }
+  .topbar > * { pointer-events: auto; }
+  .title { font-size: 15px; font-weight: 600; letter-spacing: 6px; color: rgba(255, 255, 255, 0.85); }
+  .title small { display: block; font-size: 9px; font-weight: 300; letter-spacing: 3px; color: rgba(255, 255, 255, 0.45); margin-top: 3px; }
+  .back-btn {
+    width: 38px; height: 38px; border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: rgba(255, 255, 255, 0.08);
+    color: rgba(255, 255, 255, 0.9);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: all .3s;
+  }
+  .back-btn:active { transform: scale(0.92); background: rgba(255, 255, 255, 0.18); }
+  .hint {
+    position: fixed; bottom: calc(var(--sab, 24px) + 20px);
+    left: 0; right: 0; text-align: center;
+    font-size: 11px; font-weight: 300; letter-spacing: 2px;
+    color: rgba(255, 255, 255, 0.5);
+    z-index: 100; pointer-events: none;
+    transition: opacity .6s;
+  }
+  .hint .dot {
+    display: inline-block; width: 3px; height: 3px; border-radius: 50%;
+    background: rgba(255, 255, 255, 0.6); margin: 0 10px; vertical-align: middle;
+  }
+  .empty {
+    position: fixed; inset: 0; z-index: 50;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; pointer-events: none;
+  }
+  .empty[hidden] { display: none; }
+  .empty .t { font-size: 20px; letter-spacing: 6px; color: rgba(255, 255, 255, 0.9); }
+  .empty .s { font-size: 12px; font-weight: 300; letter-spacing: 2px; color: rgba(255, 255, 255, 0.5); margin-top: 14px; }
+</style>
+</head>
+<body>
+
+<div class="stage" id="stage">
+  <div class="persp">
+    <div class="viewport" id="viewport"></div>
+  </div>
+</div>
+
+<div class="topbar">
+  <div class="title">觅回<small>MI HUI · 藏品</small></div>
+  <div class="back-btn" id="backBtn">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </div>
+</div>
+
+<div class="hint" id="hint">
+  滑动切换 <span class="dot"></span> 点卡片查看 <span class="dot"></span> 再点翻面 <span class="dot"></span> 点空白返回
+</div>
+
+<div class="empty" id="empty" hidden>
+  <div class="t">藏书阁还是空的</div>
+  <div class="s">先收进几件藏品，再来觅回</div>
+</div>
+
+<script>
+/* ============================================================
+   觅回 —— 3D 垂直循环卡片轮播（纯 CSS 3D）
+   · 轮播态：连续 progress 圆形滚动 + smoothstep + 磁性停顿
+   · 聚焦态：点击卡片居中放大，点卡片翻面，拖动自由旋转
+   · 性能：无 blur / 无 backdrop-filter，静止时脏检查跳帧
+   ============================================================ */
+
+// ---------- 安全区 inset ----------
+try {
+  const ins = JSON.parse(MihuiNative.getInsets());
+  const dpr = window.devicePixelRatio || 1;
+  document.documentElement.style.setProperty('--sat', Math.round((ins.top || 0) / dpr) + 'px');
+  document.documentElement.style.setProperty('--sab', Math.round((ins.bottom || 0) / dpr) + 'px');
+} catch (e) {}
+
+// ---------- 藏品数据 ----------
+let BOOKS = [];
+try {
+  BOOKS = JSON.parse(MihuiNative.getBooksJson()) || [];
+} catch (e) { BOOKS = []; }
+if (!Array.isArray(BOOKS)) BOOKS = [];
+BOOKS = BOOKS.filter(b => b && b.name);
+
+// 浏览器预览 fallback
+if (BOOKS.length === 0 && !window.MihuiNative) {
+  BOOKS = [
+    { id: '1', name: '限量版手办', author: '手办', price: 1299.00, date: '2024-03-15', days: 180, note: '非常精美，值得收藏' },
+    { id: '2', name: '机械键盘', author: '数码', price: 899.00, date: '2024-01-20', days: 234, note: '手感一流' },
+    { id: '3', name: '游戏卡带', author: '游戏', price: 429.00, date: '2024-05-10', days: 124, note: '塞尔达传说' },
+    { id: '4', name: '蓝牙耳机', author: '数码', price: 1899.00, date: '2023-12-01', days: 285, note: '降噪神器' },
+    { id: '5', name: '智能手表', author: '数码', price: 2999.00, date: '2024-02-14', days: 209, note: '健康监测' },
+    { id: '6', name: '相机镜头', author: '摄影', price: 5699.00, date: '2023-09-08', days: 369, note: '人像利器' },
+    { id: '7', name: '游戏机', author: '游戏', price: 3899.00, date: '2024-04-01', days: 163, note: '次世代体验' }
+  ];
+}
+
+const emptyEl = document.getElementById('empty');
+const hintEl = document.getElementById('hint');
+if (BOOKS.length === 0) {
+  emptyEl.hidden = false;
+  hintEl.style.display = 'none';
+}
+
+// ---------- 无封面时的暗彩渐变 ----------
+const CARD_COLORS = [
+  '#FF3B30', '#FF9500', '#FFCC00', '#34C759', '#007AFF',
+  '#5856D6', '#FF2D55', '#AF52DE', '#00C7BE'
+];
+function fallbackGrad(i, alpha) {
+  const c = CARD_COLORS[i % CARD_COLORS.length];
+  return 'radial-gradient(120% 140% at 20% 0%, ' + c + alpha + ' 0%, transparent 55%),' +
+         'linear-gradient(135deg, #17171c 0%, #0b0b0f 100%)';
+}
+
+// ---------- 构建卡片 DOM ----------
+const viewport = document.getElementById('viewport');
+const cardCount = BOOKS.length;
+const cardsRefs = [];
+const THICKNESS_LAYERS = [-1.47, -0.73, 0, 0.73, 1.47];
+
+function el(cls) {
+  const d = document.createElement('div');
+  if (cls) d.className = cls;
+  return d;
+}
+
+BOOKS.forEach(function (book, i) {
+  const card = el('card');
+
+  THICKNESS_LAYERS.forEach(function (zOff, layerIdx) {
+    const isFront = layerIdx === THICKNESS_LAYERS.length - 1;
+    const isBack = layerIdx === 0;
+
+    if (!isFront && !isBack) {
+      const mid = el('layer mid');
+      mid.style.transform = 'translateZ(' + zOff + 'px)';
+      card.appendChild(mid);
+      return;
+    }
+
+    if (isFront) {
+      // ---------- 正面：用户图片全幅 ----------
+      const front = el('layer face');
+      front.style.transform = 'translateZ(' + zOff + 'px)';
+
+      const fb = el('bg-fallback');
+      fb.style.background = fallbackGrad(i, '2e');
+      front.appendChild(fb);
+
+      const img = document.createElement('img');
+      img.className = 'bg-img card-img-front';
+      img.alt = '';
+      img.onerror = function () { img.classList.remove('show'); };
+      front.appendChild(img);
+
+      card.appendChild(front);
+    } else {
+      // ---------- 背面：个人信息面 ----------
+      const back = el('layer face');
+      back.style.transform = 'translateZ(' + zOff + 'px) rotateX(180deg)';
+
+      const fb = el('bg-fallback');
+      fb.style.background = fallbackGrad(i, '1a');
+      back.appendChild(fb);
+
+      // 封面图低透明度垫底（替代 blur，性能友好）
+      const img = document.createElement('img');
+      img.className = 'bg-img card-img-back';
+      img.alt = '';
+      img.style.opacity = '0.25';
+      img.style.transition = 'opacity .5s';
+      img.classList.add('show');
+      img.onload = function () { img.style.opacity = '0.25'; };
+      img.onerror = function () { img.style.opacity = '0'; };
+      back.appendChild(img);
+
+      back.appendChild(el('back-tint'));
+
+      const info = el('info');
+      const cat = book.author || '藏品';
+      const note = book.note || '';
+      info.innerHTML =
+        '<div class="top">' +
+          '<div style="min-width:0">' +
+            '<div class="nm">' + (book.name || '未命名') + '</div>' +
+            '<div class="cat">' + cat + '</div>' +
+          '</div>' +
+          '<div class="price">¥ ' + Number(book.price || 0).toFixed(2) + '</div>' +
+        '</div>' +
+        '<div class="bottom">' +
+          '<div class="row"><span class="lbl">购入 </span>' + (book.date || '—') +
+            ' <span class="lbl"> 服役 </span>' + (book.days || 0) + ' 天</div>' +
+          (note ? '<div class="note">' + note + '</div>' : '') +
+        '</div>';
+      back.appendChild(info);
+
+      card.appendChild(back);
+    }
+  });
+
+  viewport.appendChild(card);
+  cardsRefs.push(card);
+});
+
+// ---------- 响应式尺寸 ----------
+let metrics = { cardW: 336, cardH: 211 };
+function handleResize() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+
+  let cardW = Math.round(w * 0.16 + 130);
+  const heightFactor = Math.min(1.0, Math.max(0.65, h / 850));
+  cardW = Math.round(cardW * heightFactor);
+  cardW = Math.min(336, Math.max(150, cardW));
+  const cardH = Math.round(cardW / 1.5925);
+
+  metrics = { cardW: cardW, cardH: cardH };
+
+  document.documentElement.style.setProperty('--cw', cardW + 'px');
+  viewport.style.width = cardW + 'px';
+  viewport.style.height = cardH + 'px';
+  viewport.style.marginLeft = (-cardW / 2) + 'px';
+  viewport.style.marginTop = (-cardH / 2) + 'px';
+  cardsRefs.forEach(function (c) {
+    c.style.width = cardW + 'px';
+    c.style.height = cardH + 'px';
+  });
+}
+handleResize();
+window.addEventListener('resize', handleResize);
+
+// ---------- 封面按需加载：只请求可视窗口（±3）内的卡，转动到再补 ----------
+const coverRequested = {};
+const coverData = {};
+function ensureCover(i) {
+  const b = BOOKS[i];
+  if (!b || !b.hasCover || coverRequested[b.id]) return;
+  coverRequested[b.id] = true;
+  try { MihuiNative.requestCover(b.id); } catch (e) {}
+}
+function updateCoverRequests(centerIdx) {
+  if (cardCount === 0) return;
+  for (let k = -3; k <= 3; k++) {
+    ensureCover(((centerIdx + k) % cardCount + cardCount) % cardCount);
+  }
+}
+// 背面图延迟到聚焦时才解码：正反面同图，全量双解码会翻倍位图内存
+function applyBackCover(idx) {
+  const b = BOOKS[idx];
+  const card = cardsRefs[idx];
+  if (!b || !card) return;
+  const backImg = card.querySelector('.card-img-back');
+  if (backImg && !backImg.getAttribute('src') && coverData[b.id]) {
+    backImg.src = coverData[b.id];
+  }
+}
+
+/* ============================================================
+   状态机：carousel（轮播） / focus（聚焦）
+   ============================================================ */
+let mode = 'carousel';
+let progress = 0;
+let focusedIdx = -1;
+let flipAngle = 0;     // 聚焦卡累计翻转角（0=正面, 180=背面）
+let tiltAngle = 0;     // 聚焦卡侧倾角（松手回 0）
+let returnUntil = 0;   // unfocus 后该时间戳前循环跳过该卡（等过渡完成）
+
+const mouse = { x: 0, y: 0, targetX: 0, targetY: 0 };
+
+// ---------- 轮播位置计算（1:1 参考算法）----------
+const GAP = 36;
+const PEEK = -55;
+const PERSP_D = 1350;
+const FOCUS_Z = 520;
+
+function carouselTransform(i, virtualActiveIndex, h) {
+  let offset = i - virtualActiveIndex;
+  const halfCount = cardCount / 2;
+  while (offset > halfCount) offset -= cardCount;
+  while (offset < -halfCount) offset += cardCount;
+
+  const absOffset = Math.abs(offset);
+  const sign = Math.sign(offset);
+  const cardH = metrics.cardH;
+
+  if (absOffset > 3.0) return null; // 出屏隐藏
+
+  let y = 0, z = 0, rot = 0;
+
+  if (absOffset <= 1) {
+    const t = absOffset;
+    const eT = t * t * (3 - 2 * t);
+    y = -sign * (eT * (cardH + GAP));
+    z = 400 + eT * (220 - 400);
+    rot = eT * 132;
+  } else if (absOffset <= 2) {
+    const t = absOffset - 1;
+    const eT = t * t * (3 - 2 * t);
+    const zStart = 220, rotStart = 132, zEnd = -60, rotEnd = 175;
+    const sEnd = PERSP_D / (PERSP_D - zEnd);
+    const yEnd = (h / 2 - PEEK) / sEnd - (cardH / 2);
+    y = -sign * ((cardH + GAP) + eT * (yEnd - (cardH + GAP)));
+    z = zStart + eT * (zEnd - zStart);
+    rot = rotStart + eT * (rotEnd - rotStart);
+  } else {
+    const t = Math.min(absOffset - 2, 1);
+    const eT = t * t * (3 - 2 * t);
+    const zStart = -60, rotStart = 175, zEnd3 = -250, rotEnd3 = 195;
+    const sEnd2 = PERSP_D / (PERSP_D - zStart);
+    const yEnd2 = (h / 2 - PEEK) / sEnd2 - (cardH / 2);
+    const sEnd3 = PERSP_D / (PERSP_D - zEnd3);
+    const yEnd3 = (h / 2 + 100) / sEnd3 + (cardH / 2);
+    y = -sign * (yEnd2 + eT * (yEnd3 - yEnd2));
+    z = zStart + eT * (zEnd3 - zStart);
+    rot = rotStart + eT * (rotEnd3 - rotStart);
+  }
+
+  const localRot = -sign * rot;
+  const centerFactor = Math.max(0, 1 - absOffset);
+  const tiltX = -mouse.y * 12 * centerFactor;
+  const tiltY = mouse.x * 15 * centerFactor;
+
+  return {
+    y: y, z: z,
+    rotX: localRot + tiltX,
+    rotY: tiltY,
+    centerFactor: centerFactor
+  };
+}
+
+function applyCarouselTransform(card, tr) {
+  const z = Math.round(tr.z);
+  if (card._zIdx !== z) { card._zIdx = z; card.style.zIndex = z; } // zIndex 变更才写，省样式重算
+  card.style.transform =
+    'translateY(' + tr.y.toFixed(2) + 'px) ' +
+    'translateZ(' + tr.z.toFixed(2) + 'px) ' +
+    'rotateX(' + tr.rotX.toFixed(2) + 'deg) ' +
+    'rotateY(' + tr.rotY.toFixed(2) + 'deg) ' +
+    'rotateZ(-3deg)';
+}
+
+function setFocusTransform(rotX, rotY, anim) {
+  const card = cardsRefs[focusedIdx];
+  if (!card) return;
+  card.classList.toggle('anim', !!anim);
+  card.style.zIndex = 9999;
+  card.style.transform =
+    'translateY(0px) translateZ(' + FOCUS_Z + 'px) ' +
+    'rotateX(' + rotX.toFixed(2) + 'deg) ' +
+    'rotateY(' + rotY.toFixed(2) + 'deg)';
+}
+
+// ---------- 聚焦 / 取消聚焦 ----------
+function focusCard(i) {
+  if (mode === 'focus' && focusedIdx === i) return;
+  mode = 'focus';
+  focusedIdx = i;
+  flipAngle = 0;
+  tiltAngle = 0;
+  inertiaActive = false;
+  cardsRefs.forEach(function (c, j) {
+    if (j !== i) {
+      c.classList.add('dimmed');
+      if (c._live) { c._live = false; c.classList.remove('live'); } // 淡出的卡让出合成层
+    }
+  });
+  const card = cardsRefs[i];
+  if (card && !card._live) { card._live = true; card.classList.add('live'); }
+  ensureCover(i);      // 聚焦卡封面优先补
+  applyBackCover(i);   // 背面图此刻才解码
+  setFocusTransform(0, 0, true);
+  try { MihuiNative.haptic(); } catch (e) {}
+}
+
+function unfocusCard() {
+  if (mode !== 'focus') return;
+  const card = cardsRefs[focusedIdx];
+  mode = 'carousel';
+  var wasFocused = focusedIdx;
+  focusedIdx = -1;
+  flipAngle = 0;
+  tiltAngle = 0;
+  inertiaActive = false;
+  momentumTarget = null;
+  cardsRefs.forEach(function (c) { c.classList.remove('dimmed'); });
+  if (card) {
+    if (!card._live) { card._live = true; card.classList.add('live'); } // 回位过渡期保留合成层
+    // 让它平滑过渡回轮播位置：先设目标，等过渡完成后再交还循环
+    const tr = carouselTransform(wasFocused, lastVirtualActive, window.innerHeight);
+    if (tr) {
+      card.classList.add('anim');
+      card.classList.remove('dragging');
+      applyCarouselTransform(card, tr);
+    }
+    returnUntil = performance.now() + 520;
+  }
+  try { MihuiNative.haptic(); } catch (e) {}
+}
+
+// ---------- 翻面（点击聚焦卡）：累计角 +180°，任何角度都走最近半圈 ----------
+function flipFocused() {
+  flipAngle = Math.round(flipAngle / 360) * 360 + 180;
+  setFocusTransform(flipAngle, 0, true);
+  try { MihuiNative.haptic(); } catch (e) {}
+}
+
+// ---------- 渲染循环 ----------
+let lastVirtualActive = 0;
+let lastCenterIdx = -999;
+
+function renderLoop(now) {
+  // 惯性阻尼
+  mouse.x += (mouse.targetX - mouse.x) * 0.08;
+  mouse.y += (mouse.targetY - mouse.y) * 0.08;
+
+  const h = window.innerHeight;
+
+  if (mode === 'carousel') {
+    if (momentumTarget !== null) {
+      // 甩动缓动到目标卡
+      progress += (momentumTarget - progress) * 0.16;
+      if (Math.abs(momentumTarget - progress) < 0.0025) {
+        progress = momentumTarget;
+        momentumTarget = null;
+      }
+    } else if (!draggingCarousel) {
+      progress += 0.0016; // 待机慢速自转
+    }
+
+    // 中心卡变化时补齐可视窗口的封面请求
+    const centerIdx = Math.round(progress);
+    if (centerIdx !== lastCenterIdx) {
+      lastCenterIdx = centerIdx;
+      updateCoverRequests(centerIdx);
+    }
+
+    const roundedIndex = Math.round(progress);
+    const diffFromRound = progress - roundedIndex;
+    const easedDiff = Math.sign(diffFromRound) * Math.pow(Math.abs(diffFromRound) * 2, 4.2) / 2;
+    const virtualActiveIndex = roundedIndex + easedDiff;
+    lastVirtualActive = virtualActiveIndex;
+
+    for (let i = 0; i < cardCount; i++) {
+      const card = cardsRefs[i];
+      if (!card) continue;
+      // 刚 unfocus 的卡在过渡期内跳过（避免打断 CSS transition）
+      if (now < returnUntil && card._returning) continue;
+      const tr = carouselTransform(i, virtualActiveIndex, h);
+      if (!tr) {
+        // 出屏：释放合成层 + 隐藏，双保险省 GPU
+        if (card._live) { card._live = false; card.classList.remove('live'); }
+        if (card._vis) { card._vis = false; card.style.visibility = 'hidden'; }
+        continue;
+      }
+      if (!card._live) { card._live = true; card.classList.add('live'); }
+      if (!card._vis) { card._vis = true; card.style.visibility = 'visible'; }
+      applyCarouselTransform(card, tr);
+    }
+  } else if (inertiaActive) {
+    // 聚焦卡旋转惯性：角速度衰减，停后吸附整面
+    flipAngle += vFlip;
+    tiltAngle = Math.max(-75, Math.min(75, tiltAngle + vTilt));
+    vFlip *= 0.93;
+    vTilt *= 0.88;
+    if (Math.abs(vFlip) < 0.25 && Math.abs(vTilt) < 0.25) {
+      inertiaActive = false;
+      tiltAngle = 0;
+      flipAngle = Math.round(flipAngle / 180) * 180;
+      setFocusTransform(flipAngle, 0, true);
+      try { MihuiNative.haptic(); } catch (e) {}
+    } else {
+      setFocusTransform(flipAngle, tiltAngle, false);
+    }
+  }
+
+  requestAnimationFrame(renderLoop);
+}
+requestAnimationFrame(renderLoop);
+
+// unfocus 时标记 returning 卡
+const _unfocusCard = unfocusCard;
+unfocusCard = function () {
+  if (mode === 'focus') {
+    cardsRefs.forEach(function (c) { c._returning = false; });
+    if (cardsRefs[focusedIdx]) cardsRefs[focusedIdx]._returning = true;
+  }
+  _unfocusCard();
+  setTimeout(function () {
+    cardsRefs.forEach(function (c) {
+      c._returning = false;
+      c.classList.remove('anim'); // 交还轮播循环直写，保证跟手
+    });
+  }, 540);
+};
+
+/* ============================================================
+   统一 Pointer 交互
+   · 轮播态：垂直滑动切换（甩动带惯性跨卡）；点卡片 → 聚焦
+   · 聚焦态：点卡片 → 翻面；拖卡片 → 自由旋转（松手带惯性）；
+             快速竖向轻扫 → 甩回轮播；点空白 → 返回
+   ============================================================ */
+let ptrDown = false;
+let ptrStartX = 0, ptrStartY = 0;
+let ptrLastX = 0, ptrLastY = 0;
+let ptrMoved = false;
+let draggingCarousel = false;
+let draggingCard = false;
+let downOnFocusedCard = false;
+const TAP_THRESHOLD = 10;
+const ROT_K = 0.45; // 度/像素
+let ptrDownTime = 0;        // 手势起始时间（轻扫判定用）
+let velX = 0, velY = 0;     // 平滑指针速度 px/ms
+let lastMoveT = 0;
+let momentumTarget = null;  // 轮播甩动缓动目标
+let inertiaActive = false;  // 聚焦卡旋转惯性
+let vFlip = 0, vTilt = 0;   // 惯性角速度 度/帧
+
+function hitCard(x, y) {
+  const elm = document.elementFromPoint(x, y);
+  if (!elm) return -1;
+  let n = elm;
+  while (n && n !== viewport) {
+    const idx = cardsRefs.indexOf(n);
+    if (idx >= 0) return idx;
+    n = n.parentElement;
+  }
+  return -1;
+}
+
+window.addEventListener('pointerdown', function (e) {
+  if (exiting) return;
+  ptrDown = true;
+  ptrMoved = false;
+  ptrStartX = ptrLastX = e.clientX;
+  ptrStartY = ptrLastY = e.clientY;
+  momentumTarget = null;   // 新手势打断进行中的动量/惯性
+  inertiaActive = false;
+  velX = 0; velY = 0;
+  lastMoveT = ptrDownTime = performance.now();
+
+  if (mode === 'focus') {
+    downOnFocusedCard = hitCard(e.clientX, e.clientY) === focusedIdx;
+    if (downOnFocusedCard) {
+      draggingCard = true;
+      cardsRefs[focusedIdx].classList.add('dragging'); // 拖动中禁 transition
+    }
+  }
+});
+
+window.addEventListener('pointermove', function (e) {
+  if (!ptrDown) {
+    // 桌面鼠标悬停视差
+    if (mode === 'carousel') {
+      const rx = (e.clientX - window.innerWidth / 2) / (window.innerWidth / 2);
+      const ry = (e.clientY - window.innerHeight / 2) / (window.innerHeight / 2);
+      mouse.targetX = Math.max(-1, Math.min(1, rx));
+      mouse.targetY = Math.max(-1, Math.min(1, ry));
+    }
+    return;
+  }
+
+  const dx = e.clientX - ptrLastX;
+  const dy = e.clientY - ptrLastY;
+  const totalDx = e.clientX - ptrStartX;
+  const totalDy = e.clientY - ptrStartY;
+  if (!ptrMoved && Math.hypot(totalDx, totalDy) > TAP_THRESHOLD) ptrMoved = true;
+  ptrLastX = e.clientX;
+  ptrLastY = e.clientY;
+
+  // 平滑速度（EMA）：松手惯性 / 轻扫判定共用（CSS 像素/ms）
+  const nowT = performance.now();
+  const dtMs = Math.max(1, nowT - lastMoveT);
+  velX = 0.6 * velX + 0.4 * (dx / dtMs);
+  velY = 0.6 * velY + 0.4 * (dy / dtMs);
+  lastMoveT = nowT;
+
+  if (mode === 'focus' && draggingCard) {
+    // 聚焦卡自由旋转：水平→侧倾，垂直→翻转
+    tiltAngle += dx * ROT_K;
+    flipAngle -= dy * ROT_K;
+    setFocusTransform(flipAngle, tiltAngle, false);
+    return;
+  }
+
+  if (mode === 'carousel' && ptrMoved) {
+    // 轮播滑动：下拉（clientY 增大）→ progress 增 → 上方卡流入中心
+    draggingCarousel = true;
+    if (!carouselDragStart) { carouselDragStart = { p: progress, y: ptrStartY }; }
+    progress = carouselDragStart.p + (e.clientY - ptrStartY) / (metrics.cardH + GAP);
+  }
+});
+let carouselDragStart = null;
+
+window.addEventListener('pointerup', function (e) {
+  if (!ptrDown) return;
+  ptrDown = false;
+  const wasCardDrag = draggingCard;
+  draggingCard = false;
+  const wasCarouselDrag = draggingCarousel;
+  draggingCarousel = false;
+
+  if (mode === 'focus') {
+    const card = cardsRefs[focusedIdx];
+    if (card) card.classList.remove('dragging');
+
+    if (wasCardDrag && ptrMoved) {
+      const dtTotal = performance.now() - ptrDownTime;
+      const speed = Math.hypot(velX, velY);
+      const totalDx = e.clientX - ptrStartX;
+      const totalDy = e.clientY - ptrStartY;
+      // 快速竖向轻扫 = 甩回轮播（横向快甩保留给旋转惯性）
+      if (speed > 1.3 && dtTotal < 350 &&
+          Math.abs(totalDy) > Math.abs(totalDx) * 1.2 && Math.abs(totalDy) > 50) {
+        unfocusCard();
+        return;
+      }
+      // 松手惯性：速度换算成角速度，衰减到停后吸附整面；低速走 CSS 过渡直接吸附
+      vFlip = -velY * ROT_K * 16;
+      vTilt = velX * ROT_K * 16;
+      if (Math.abs(vFlip) > 1.5 || Math.abs(vTilt) > 1.5) {
+        inertiaActive = true;
+      } else {
+        tiltAngle = 0;
+        flipAngle = Math.round(flipAngle / 180) * 180;
+        setFocusTransform(flipAngle, 0, true);
+        try { MihuiNative.haptic(); } catch (e) {}
+      }
+      return;
+    }
+
+    if (!ptrMoved) {
+      const hit = hitCard(e.clientX, e.clientY);
+      if (hit === focusedIdx) {
+        flipFocused();          // 点卡片 → 翻面
+      } else {
+        unfocusCard();          // 点空白/别的卡 → 返回侧边
+      }
+    } else {
+      // 空白处划动：视为想退出
+      unfocusCard();
+    }
+    return;
+  }
+
+  if (mode === 'carousel') {
+    if (wasCarouselDrag) {
+      carouselDragStart = null;
+      // 甩动惯性：松手速度换算整卡推进量（最多跨 2 张），缓动到位
+      const perCard = metrics.cardH + GAP;
+      const advance = Math.max(-2, Math.min(2, velY * 240 / perCard));
+      momentumTarget = Math.round(progress + advance);
+      try { MihuiNative.haptic(); } catch (e) {}
+      return;
+    }
+    if (!ptrMoved) {
+      const hit = hitCard(e.clientX, e.clientY);
+      if (hit >= 0) {
+        focusCard(hit);         // 点卡片 → 聚焦到中间
+      }
+    }
+  }
+});
+
+window.addEventListener('pointercancel', function () {
+  ptrDown = false;
+  draggingCard = false;
+  draggingCarousel = false;
+  carouselDragStart = null;
+  if (mode === 'focus') {
+    const card = cardsRefs[focusedIdx];
+    if (card) card.classList.remove('dragging');
+  }
+});
+
+document.addEventListener('mouseleave', function () {
+  mouse.targetX = 0; mouse.targetY = 0;
+});
+
+/* ============================================================
+   App 桥
+   ============================================================ */
+let started = false;
+window.__start = function () {
+  if (started) return;
+  started = true;
+  document.getElementById('stage').classList.add('on');
+};
+
+let exiting = false;
+window.__requestExit = function () {
+  if (exiting) return;
+  exiting = true;
+  hintEl.style.opacity = '0';
+  document.getElementById('stage').classList.remove('on');
+  setTimeout(function () {
+    try { MihuiNative.close(); } catch (e) {}
+  }, 850);
+};
+document.getElementById('backBtn').addEventListener('click', function () {
+  window.__requestExit();
+});
+
+// 实拍封面注入（正面立即显示，背面存缓存、聚焦时再解码）
+window.__applyCover = function (id, dataUrl) {
+  if (!dataUrl) return;
+  const idx = BOOKS.findIndex(function (b) { return b.id === id; });
+  if (idx < 0 || !cardsRefs[idx]) return;
+  coverData[id] = dataUrl;
+  const frontImg = cardsRefs[idx].querySelector('.card-img-front');
+  if (frontImg) {
+    frontImg.onload = function () { frontImg.classList.add('show'); };
+    frontImg.src = dataUrl;
+  }
+  if (mode === 'focus' && focusedIdx === idx) applyBackCover(idx);
+};
+
+if (!window.MihuiNative) {
+  setTimeout(function () { window.__start(); }, 100);
+  setTimeout(function () { hintEl.style.opacity = '0'; }, 8000);
+} else {
+  updateCoverRequests(Math.round(progress)); // 首屏只取可视窗口封面，转动到再按需补
+}
+</script>
+</body>
+</html>

@@ -3,6 +3,7 @@ package com.cangshu
 import android.app.Application
 import com.cangshu.ai.AdaptiveBrain
 import com.cangshu.data.config.AiConfigStore
+import com.cangshu.data.config.AutoBackupConfigStore
 import com.cangshu.data.config.DailyBudgetConfigStore
 import com.cangshu.data.config.QuickAccountConfigStore
 import com.cangshu.data.local.CangshuDatabase
@@ -42,6 +43,9 @@ class CangshuApp : Application() {
 
     /** 每日耗尽预算（0 = 未设置），SharedPreferences 持久化 + StateFlow 响应式 */
     val dailyBudgetConfigStore: DailyBudgetConfigStore by lazy { DailyBudgetConfigStore(this) }
+
+    /** 定时本地备份（关闭 / 每日 / 每周），SharedPreferences 持久化 + StateFlow 响应式 */
+    val autoBackupConfigStore: AutoBackupConfigStore by lazy { AutoBackupConfigStore(this) }
 
     /** 估算本地存储占用（数据库 + 图片目录） */
     fun storageUsage(): String {

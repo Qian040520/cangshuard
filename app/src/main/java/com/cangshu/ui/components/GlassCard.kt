@@ -2,9 +2,11 @@ package com.cangshu.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import com.cangshu.ui.theme.LocalIsDark
@@ -18,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
@@ -41,10 +44,12 @@ import com.cangshu.ui.theme.DarkSystemBackground
  *
  * 命名保留 GlassCard 以保证向后兼容，实际已为纯净卡片风格
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun GlassCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     darkVariant: Boolean = false,
     cornerRadius: Dp = 16.dp,
     borderWidth: Dp = 0.5.dp,
@@ -72,11 +77,23 @@ fun GlassCard(
     Box(
         modifier = modifier
             .scale(pressScale)
+            .then(
+                if (elevation > 0.dp) {
+                    Modifier.shadow(elevation, cardShape, clip = false)
+                } else Modifier
+            )
             .clip(cardShape)
             .background(bgColor)
             .border(borderWidth, borderColor, cardShape)
             .then(
-                if (onClick != null) {
+                if (onClick != null && onLongClick != null) {
+                    Modifier.combinedClickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        onClick = onClick,
+                        onLongClick = onLongClick
+                    )
+                } else if (onClick != null) {
                     Modifier.clickable(
                         interactionSource = interactionSource,
                         indication = null,

@@ -21,12 +21,12 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.automirrored.outlined.Sort
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Book
+import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.FavoriteBorder
@@ -38,6 +38,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import com.cangshu.domain.Asset
 import com.cangshu.domain.AssetStatus
@@ -73,7 +76,8 @@ import com.cangshu.viewmodel.OverviewStats
 fun AssetsScreen(
     viewModel: AssetViewModel,
     onAddAsset: () -> Unit,
-    onOpenAsset: (Asset) -> Unit
+    onOpenAsset: (Asset) -> Unit,
+    onEnterMihui: () -> Unit = {}
 ) {
     val assets by viewModel.assets.collectAsState()
     val overview by viewModel.overview.collectAsState()
@@ -83,6 +87,7 @@ fun AssetsScreen(
     val status by viewModel.statusFilter.collectAsState()
     val tag by viewModel.tagFilter.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
+    val haptic = LocalHapticFeedback.current
 
     var isSearching by remember { mutableStateOf(false) }
     var showSortSheet by remember { mutableStateOf(false) }
@@ -234,6 +239,13 @@ fun AssetsScreen(
                             onClick = {
                                 if (isSelectionMode) viewModel.toggleSelected(asset.id)
                                 else onOpenAsset(asset)
+                            },
+                            // 长按直达「觅回」3D 藏书预览（卖出/退役走左滑，编辑走详情页）
+                            onLongClick = if (isSelectionMode) null else {
+                                {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onEnterMihui()
+                                }
                             },
                             onMarkStatus = { a, statusRaw ->
                                 viewModel.upsert(
@@ -511,6 +523,7 @@ private fun AssetsHeader(
                 Text(if (activeTag != null) "标签：#$activeTag" else "标签")
             }
             OutlinedButton(onClick = onEnterSelection) {
+                Icon(Icons.Outlined.Checklist, contentDescription = null, modifier = Modifier.padding(end = 4.dp))
                 Text("批量")
             }
         }
