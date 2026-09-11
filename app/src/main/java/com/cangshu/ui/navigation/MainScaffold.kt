@@ -462,9 +462,11 @@ fun MainScaffold() {
     }
 
     // ---- 资产详情 Sheet ----
-    detailAsset?.let { asset ->
+    detailAsset?.let { snapshot ->
+        // 按 id 取实时流：Sheet 内切换状态后头部胶囊/日均需立即刷新，快照会停在旧值
+        val live by assetViewModel.allAssets.collectAsState()
         AssetDetailSheet(
-            asset = asset,
+            asset = live.firstOrNull { it.id == snapshot.id } ?: snapshot,
             viewModel = assetViewModel,
             onDismiss = { detailAsset = null },
             onEdit = {

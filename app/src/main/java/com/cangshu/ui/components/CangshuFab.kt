@@ -40,14 +40,17 @@ fun CangshuFab(
         onClick = onClick,
         modifier = modifier
             .size(56.dp)
-            .scale(scale),
+            .scale(scale)
+            .liquidGlass(CircleShape, GlassTier.Prominent, tinted = true),
         shape = CircleShape,
-        containerColor = androidx.compose.material3.MaterialTheme.colorScheme.primary,
-        contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onPrimary,
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        contentColor = androidx.compose.ui.graphics.Color.White,
         interactionSource = interactionSource,
         elevation = FloatingActionButtonDefaults.elevation(
-            defaultElevation = 6.dp,
-            pressedElevation = 3.dp
+            defaultElevation = 0.dp,
+            pressedElevation = 0.dp,
+            focusedElevation = 0.dp,
+            hoveredElevation = 0.dp
         )
     ) {
         Icon(

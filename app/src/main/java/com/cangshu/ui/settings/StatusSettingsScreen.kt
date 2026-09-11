@@ -12,8 +12,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.cangshu.ui.components.GlassButton
 import com.cangshu.ui.components.StatusDot
 import com.cangshu.ui.theme.cangshuFilterChipColors
 import com.cangshu.ui.theme.cangshuTextFieldColors
@@ -81,7 +83,7 @@ fun StatusSettingsScreen(
                         enabled = statuses.size < 4
                     )
                     Spacer(Modifier.width(8.dp))
-                    Button(
+                    GlassButton(
                         onClick = {
                             val ok = viewModel.addStatus(newName)
                             if (ok) {
@@ -93,11 +95,11 @@ fun StatusSettingsScreen(
                                 Toast.makeText(context, "已达上限（最多 4 个状态），无法继续新增", Toast.LENGTH_SHORT).show()
                             }
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                        tinted = true,
                         enabled = newName.isNotBlank() && statuses.size < 4
                     ) {
-                        Icon(Icons.Outlined.Add, contentDescription = null)
-                        Text("新增")
+                        Icon(Icons.Outlined.Add, contentDescription = null, tint = Color.White)
+                        Text("新增", color = Color.White)
                     }
                 }
             }

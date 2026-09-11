@@ -38,6 +38,9 @@ import com.cangshu.ui.components.CangshuSwitch
 import com.cangshu.ui.components.CollapsibleSection
 import com.cangshu.ui.components.DateTimeWheelSheet
 import com.cangshu.ui.components.FadeScrollRow
+import com.cangshu.ui.components.GlassButton
+import com.cangshu.ui.components.GlassIconButton
+import com.cangshu.ui.components.GlassTextButton
 import com.cangshu.ui.components.LoadingOverlay
 import com.cangshu.ui.components.RequiredLabel
 import com.cangshu.ui.components.SectionTitle
@@ -47,6 +50,7 @@ import com.cangshu.ui.theme.cardBg
 import com.cangshu.ui.theme.cangshuFilterChipColors
 import com.cangshu.ui.theme.cangshuTextFieldColors
 import com.cangshu.ui.theme.hairline
+import com.cangshu.ui.theme.textL1
 import com.cangshu.ui.theme.textL2
 import com.cangshu.util.ImageStorage
 import com.cangshu.viewmodel.AssetViewModel
@@ -222,19 +226,23 @@ private fun AddAssetForm(
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onClose) {
-                        Icon(Icons.Outlined.Close, contentDescription = "关闭")
-                    }
+                    GlassIconButton(
+                        icon = Icons.Outlined.Close,
+                        description = "关闭",
+                        onClick = onClose,
+                        modifier = Modifier.padding(start = 8.dp)
+                    )
                 },
                 actions = {
-                    TextButton(
+                    GlassTextButton(
+                        text = "保存",
                         onClick = {
                             // 必填校验：名称 + 价格
                             val nameError = name.isBlank()
                             val priceError = price.isBlank() || (price.toDoubleOrNull() ?: -1.0) < 0
                             nameFieldError = nameError
                             priceFieldError = priceError
-                            if (nameError || priceError) return@TextButton
+                            if (nameError || priceError) return@GlassTextButton
 
                             // 自定义状态：isSold 由状态名是否含"卖/售"推断
                             val statusNameNow = viewModel.statusName(statusId)
@@ -275,8 +283,8 @@ private fun AddAssetForm(
                             toast("已保存")
                             onClose()
                         },
-                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary)
-                    ) { Text("保存", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) }
+                        modifier = Modifier.padding(end = 8.dp)
+                    )
                 }
             )
         }
@@ -303,21 +311,18 @@ private fun AddAssetForm(
                                 .padding(4.dp),
                             cornerRadius = 16.dp
                         )
-                        Button(
+                        GlassButton(
                             onClick = {
                                 pickMainImage.launch(
                                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                                 )
                             },
                             modifier = Modifier.align(Alignment.BottomCenter),
-                            shape = RoundedCornerShape(50),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary
-                            )
+                            tinted = true
                         ) {
-                            Icon(Icons.Outlined.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Outlined.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp), tint = androidx.compose.ui.graphics.Color.White)
                             Spacer(Modifier.width(6.dp))
-                            Text("更换图片")
+                            Text("更换图片", color = androidx.compose.ui.graphics.Color.White)
                         }
                     }
                 }
@@ -690,7 +695,7 @@ private fun AddAssetForm(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text("附加图片（${additionalImages.size}/6）", style = MaterialTheme.typography.titleSmall)
-                                OutlinedButton(
+                                GlassButton(
                                     onClick = {
                                         pickAdditionalImages.launch(
                                             PickVisualMediaRequest(
@@ -698,15 +703,17 @@ private fun AddAssetForm(
                                             )
                                         )
                                     },
-                                    enabled = additionalImages.size < 6
+                                    enabled = additionalImages.size < 6,
+                                    height = 34.dp
                                 ) {
                                     Icon(
                                         Icons.Outlined.PhotoCamera,
                                         contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
+                                        modifier = Modifier.size(16.dp),
+                                        tint = textL1()
                                     )
                                     Spacer(Modifier.width(4.dp))
-                                    Text("添加")
+                                    Text("添加", color = textL1())
                                 }
                             }
                             if (additionalImages.isNotEmpty()) {

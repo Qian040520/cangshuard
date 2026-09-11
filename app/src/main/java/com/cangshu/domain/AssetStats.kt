@@ -29,8 +29,16 @@ object AssetStats {
         "sold" to "s2"
     )
 
+    /** 默认状态 id：id 稳定，用户在设置里改名不影响口径判断 */
+    const val STATUS_IN_SERVICE = "s0"
+    const val STATUS_RETIRED = "s1"
+    const val STATUS_SOLD = "s2"
+
     /** 旧固定枚举 raw → 新配置 id（存量数据兼容） */
     fun legacyStatusId(raw: String?): String? = raw?.let { LEGACY_STATUS_IDS[it] }
+
+    /** 归一化为配置 id：legacy raw 与配置 id 都收敛到同一表示 */
+    fun normalizeStatusId(raw: String?): String? = legacyStatusId(raw) ?: raw
 
     /** 条目状态是否匹配筛选 id（兼容旧 raw 值） */
     fun statusMatches(assetStatus: String?, filterId: String): Boolean =

@@ -34,6 +34,9 @@ import com.cangshu.domain.PaymentMethod
 import com.cangshu.ui.components.AssetImageView
 import com.cangshu.ui.components.CangshuRadioOption
 import com.cangshu.ui.components.DateTimeWheelSheet
+import com.cangshu.ui.components.GlassButton
+import com.cangshu.ui.components.GlassIconButton
+import com.cangshu.ui.components.GlassTextButton
 import com.cangshu.ui.components.LoadingOverlay
 import com.cangshu.ui.components.RequiredLabel
 import com.cangshu.ui.components.SectionTitle
@@ -213,17 +216,19 @@ private fun AddExpenseForm(
             TopAppBar(
                 title = { Text(if (existing == null) "新增账单" else "编辑账单") },
                 navigationIcon = {
-                    IconButton(onClick = onClose) {
-                        Icon(Icons.Outlined.Close, contentDescription = "关闭")
-                    }
+                    GlassIconButton(
+                        icon = Icons.Outlined.Close,
+                        description = "关闭",
+                        onClick = onClose,
+                        modifier = Modifier.padding(start = 8.dp)
+                    )
                 },
                 actions = {
-                    TextButton(
+                    GlassTextButton(
+                        text = "保存",
                         onClick = ::save,
-                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary)
-                    ) {
-                        Text("保存", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                    }
+                        modifier = Modifier.padding(end = 8.dp)
+                    )
                 }
             )
         }
@@ -248,21 +253,18 @@ private fun AddExpenseForm(
                             modifier = Modifier.fillMaxSize(),
                             cornerRadius = 16.dp
                         )
-                        Button(
+                        GlassButton(
                             onClick = {
                                 pickImage.launch(
                                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                                 )
                             },
                             modifier = Modifier.align(Alignment.BottomCenter),
-                            shape = RoundedCornerShape(50),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary
-                            )
+                            tinted = true
                         ) {
-                            Icon(Icons.Outlined.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Outlined.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp), tint = androidx.compose.ui.graphics.Color.White)
                             Spacer(Modifier.width(6.dp))
-                            Text(if (backgroundPath == null) "添加背景图" else "更换图片")
+                            Text(if (backgroundPath == null) "添加背景图" else "更换图片", color = androidx.compose.ui.graphics.Color.White)
                         }
                     }
                 }

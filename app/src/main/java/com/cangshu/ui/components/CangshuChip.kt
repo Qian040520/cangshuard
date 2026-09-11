@@ -56,16 +56,17 @@ fun CangshuChip(
         onClick = onClick,
         interactionSource = interactionSource,
         shape = RoundedCornerShape(50),
-        color = if (selected) MaterialTheme.colorScheme.primary else trackColor(),
+        color = Color.Transparent,
         modifier = modifier
-            .height(32.dp)
-            .defaultMinSize(minWidth = 64.dp)
             .scale(scale)
+            .liquidGlass(RoundedCornerShape(50), GlassTier.Compact, tinted = selected)
+            .height(32.dp)
     ) {
+        // 不能用 fillMaxSize：不可横滚的 Row 里会让首个胶囊吃满整行，挤掉其余胶囊
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
-                .fillMaxSize()
+                .defaultMinSize(minWidth = 64.dp)
                 .padding(horizontal = 14.dp)
         ) {
             Text(
@@ -94,7 +95,7 @@ fun CangshuSegmentedControl(
     BoxWithConstraints(
         modifier = modifier
             .height(36.dp)
-            .background(trackColor(), RoundedCornerShape(50))
+            .liquidGlass(RoundedCornerShape(50), GlassTier.Compact)
             .padding(3.dp)
     ) {
         val segmentWidth = maxWidth / options.size.coerceAtLeast(1)

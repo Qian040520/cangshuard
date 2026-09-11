@@ -9,15 +9,22 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.cangshu.domain.Asset
 import com.cangshu.domain.AssetStatus
+import com.cangshu.domain.AssetStats
+import com.cangshu.domain.StatusOption
 import com.cangshu.domain.copyWithTimestamp
 import com.cangshu.domain.dailyCost
 import com.cangshu.domain.serviceDays
+import com.cangshu.domain.shouldCountInDaily
 import com.cangshu.ui.components.AssetImageView
 import com.cangshu.ui.components.CangshuChip
+import com.cangshu.ui.components.CangshuSheet
+import com.cangshu.ui.components.GlassButton
+import com.cangshu.ui.components.amountFontScale
 import com.cangshu.ui.components.formatCurrency
 import com.cangshu.ui.components.formatDate
 import com.cangshu.viewmodel.AssetViewModel
@@ -33,7 +40,8 @@ fun AssetDetailSheet(
     onDismiss: () -> Unit,
     onEdit: (Asset) -> Unit
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    CangshuSheet(onDismiss = onDismiss) {
+        val statuses by viewModel.statuses.collectAsState()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -61,7 +69,7 @@ fun AssetDetailSheet(
                     text = asset.name.ifBlank { "未命名" },
                     style = MaterialTheme.typography.titleLarge
                 )
-                StatusChip(asset.status)
+                StatusChip(statusLabel(asset.status, statuses))
             }
 
             // 价格与统计
@@ -72,7 +80,9 @@ fun AssetDetailSheet(
                 DetailStat("购入价", formatCurrency(asset.price), Modifier.weight(1f))
                 DetailStat("市场价", formatCurrency(asset.marketPrice), Modifier.weight(1f))
                 DetailStat("服役", "${asset.serviceDays}天", Modifier.weight(1f))
-                DetailStat("日均", formatCurrency(asset.dailyCost), Modifier.weight(1f))
+                if (asset.shouldCountInDaily) {
+                    DetailStat("日均", formatCurrency(asset.dailyCost), Modifier.weight(1f))
+                }
             }
 
             // 详情信息
@@ -95,31 +105,34 @@ fun AssetDetailSheet(
             // 操作按钮
             Spacer(Modifier.height(20.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(
+                GlassButton(
                     onClick = { viewModel.delete(asset); onDismiss() },
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.padding(end = 4.dp))
-                    Text("删除")
+                    Icon(
+                        Icons.Outlined.Delete, contentDescription = null,
+                        modifier = Modifier.padding(end = 4.dp),
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                    Text("删除", color = MaterialTheme.colorScheme.error)
                 }
-                Button(
+                GlassButton(
                     onClick = { onEdit(asset) },
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+                    tinted = true
                 ) {
-                    Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.padding(end = 4.dp))
-                    Text("编辑")
+                    Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.padding(end = 4.dp), tint = Color.White)
+                    Text("编辑", color = Color.White)
                 }
             }
 
             // 状态切换（自定义状态，动态）
             Spacer(Modifier.height(12.dp))
-            val customStatuses by viewModel.statuses.collectAsState()
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                customStatuses.forEach { s ->
+                statuses.forEach { s ->
                     CangshuChip(
                         label = s.name,
                         selected = viewModel.statusMatches(asset.status, s.id),
@@ -134,9 +147,13 @@ fun AssetDetailSheet(
     }
 }
 
+/** 状态标签：优先取用户配置的状态名（兼容旧 raw 值），配置缺失时回退固定枚举 */
+private fun statusLabel(status: String, options: List<StatusOption>): String =
+    options.firstOrNull { AssetStats.statusMatches(status, it.id) }?.name
+        ?: AssetStatus.from(status).label
+
 @Composable
-private fun StatusChip(status: String) {
-    val label = AssetStatus.from(status).label
+private fun StatusChip(label: String) {
     Surface(
         shape = RoundedCornerShape(50),
         color = MaterialTheme.colorScheme.primaryContainer
@@ -160,8 +177,12 @@ private fun DetailStat(label: String, value: String, modifier: Modifier = Modifi
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontSize = MaterialTheme.typography.titleMedium.fontSize *
+                    amountFontScale(value)
+            ),
             color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
             modifier = Modifier.padding(top = 2.dp)
         )
     }

@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-page-node-id="mGf9vUHdh57YyHjZ26WXMF">
+<head data-page-node-id="ld9QhtfP39jnV2DsOx54H1">
+<meta charset="UTF-8" data-page-node-id="67OvampdjcdKq8AnrOuHNW">
+<meta name="viewport" content="width=device-width, initial-scale=1.0" data-page-node-id="M2fBHhKdiZYMTkM7kp09du">
+<title>藏书 Cangshuard · 全功能测试报告</title>
+<style>
+  :root{
+    --bg:#f5f8fc; --card:#ffffff; --ink:#1f2937; --sub:#5b6b7f;
+    --blue:#3b82f6; --blue-deep:#1d4ed8; --green:#16a34a; --amber:#d97706;
+    --line:#e2e8f0; --red:#dc2626;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    background:var(--bg);color:var(--ink);line-height:1.6;font-size:15px}
+  .wrap{max-width:1080px;margin:0 auto;padding:32px 24px 64px}
+  header{border-bottom:3px solid var(--blue);padding-bottom:18px;margin-bottom:28px}
+  h1{font-size:26px;margin:0 0 6px;letter-spacing:.5px}
+  h2{font-size:20px;margin:36px 0 12px;padding-left:10px;border-left:4px solid var(--blue)}
+  h3{font-size:16px;margin:22px 0 8px;color:var(--blue-deep)}
+  .meta{color:var(--sub);font-size:13px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin:18px 0}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;text-align:center}
+  .stat .n{font-size:30px;font-weight:700}
+  .stat .l{font-size:12px;color:var(--sub);margin-top:4px}
+  .ok{color:var(--green)} .warn{color:var(--amber)} .bad{color:var(--red)}
+  table{width:100%;border-collapse:collapse;background:var(--card);border-radius:10px;overflow:hidden;
+    box-shadow:0 1px 3px rgba(0,0,0,.05);margin:10px 0 18px;font-size:14px}
+  th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line)}
+  th{background:#eef4ff;color:var(--blue-deep);font-weight:600}
+  tr:last-child td{border-bottom:none}
+  td.num{text-align:right;font-variant-numeric:tabular-nums;color:var(--sub)}
+  .pill{display:inline-block;padding:1px 9px;border-radius:20px;font-size:12px;font-weight:600}
+  .p0{background:#fee2e2;color:#991b1b}.p1{background:#fef3c7;color:#92400e}.p2{background:#dbeafe;color:#1e40af}
+  .pass{background:#dcfce7;color:#166534}
+  details{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0;margin:8px 0}
+  summary{cursor:pointer;padding:10px 14px;font-weight:600;color:var(--blue-deep);list-style:none}
+  summary::-webkit-details-marker{display:none}
+  summary::before{content:"▸ ";color:var(--blue)}
+  details[open] summary::before{content:"▾ "}
+  .mlist{columns:2;column-gap:28px;padding:0 18px 14px;margin:0;font-size:13.5px}
+  .mlist li{break-inside:avoid;margin:3px 0;list-style:none;padding-left:18px;position:relative}
+  .mlist li::before{content:"✓";position:absolute;left:0;color:var(--green);font-weight:700}
+  .note{background:#f0f7ff;border:1px solid #cfe2ff;border-radius:10px;padding:14px 16px;margin:14px 0;font-size:14px}
+  .kv{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;background:#f1f5f9;padding:1px 6px;border-radius:5px;font-size:13px}
+  code{background:#eef2f7;padding:1px 5px;border-radius:4px;font-size:13px}
+  .foot{margin-top:40px;color:var(--sub);font-size:12px;text-align:center}
+</style>
+</head>
+<body data-page-node-id="m0kCdC7aocmcHFjDpe1Jzt">
+<div class="wrap" data-page-node-id="ScE37IqxB4dMNjRoe4RqUw">
+  <header data-page-node-id="2hWojpYx5wSdEihVQ4wipG">
+    <h1 data-page-node-id="1C4Vu1fqx2tLlF1bhl0OLR">藏书 Cangshuard · 全功能测试报告</h1>
+    <div class="meta" data-page-node-id="5rta0dvoACQiJNTtE2b7eM">被测包名 <b data-page-node-id="ImxYGAOgO7Al2KqrkkERH2">com.cangshu</b> · 版本 <b data-page-node-id="xHg7srdEgAicCQeAw3PaTW">v2.2</b>（versionCode 7）· 生成于 2026-09-08</div>
+  </header>
+
+  <h2 data-page-node-id="hDioGSKYN2OKaa7XT2JpNk">一、结果概览</h2>
+  <div class="grid" data-page-node-id="vOHKg0dBNzEimrkGUyGIH8">
+    <div class="stat" data-page-node-id="0fcq9HKClLD7JsqE1kPbFK"><div class="n ok" data-page-node-id="XPx6KvAQQ5phQJKQsFuDbN">50/50</div><div class="l" data-page-node-id="TqR0bunfUjX5tAEXRzSISF">端到端 UI 测试 (Instrumented)</div></div>
+    <div class="stat" data-page-node-id="M5qHVgsOeLvMINnlajk1JA"><div class="n ok" data-page-node-id="U6SspyrfNpWMap23ev0are">35/35</div><div class="l" data-page-node-id="UMKAR5W3MA9AcZAuOI3F8A">单元逻辑测试 (JVM)</div></div>
+    <div class="stat" data-page-node-id="uT81Ci1BqcbGTV1e7h8Qzn"><div class="n ok" data-page-node-id="SvrdWjk1FsDmX55TXBVmTb">85</div><div class="l" data-page-node-id="rsa5aBheog5w09SIZVAr6B">用例总计 · 全部通过</div></div>
+    <div class="stat" data-page-node-id="vcJzzrQX0FKo3MN1rFaw94"><div class="n ok" data-page-node-id="d8j2dglx8nd4ZMzQp3vT60">0</div><div class="l" data-page-node-id="JvmEOKr5V3AovQlC4NxJ9G">应用功能缺陷</div></div>
+    <div class="stat" data-page-node-id="u2f4yGqzZskCAV1axwC4Rb"><div class="n warn" data-page-node-id="9qIA0uEe970CtNSQY4KeGV">11</div><div class="l" data-page-node-id="bf3YDaqSZoN990XnAPBtCe">测试代码过期问题（已修复）</div></div>
+  </div>
+  <div class="note" data-page-node-id="2kQBu3WCBftpPHaEFSxcRE">
+    <b data-page-node-id="f19DWUZqC51L8QSRqgOzaN">结论先行：</b>v2.2 工作区（苹果极简 UI 重构，未提交）在模拟器上 <b data-page-node-id="BbFX4xe9JeDrQ2TMi3x3Sm">85 项测试全部通过</b>，
+    记账 / 藏书 / 心愿 / 趋势 / AI / 设置 / 导航七大模块端到端可用，<b data-page-node-id="kJe4JbWCs8N9ZfeqgUcya4">未发现任何应用功能缺陷</b>。
+    测试过程中暴露的 11 处失败，<b data-page-node-id="gSc09DYx3pB2TCzwZRUi1d">全部是测试代码与 v2.2 UI 字面量/控件变更不同步导致的断言过期</b>，
+    并非 app bug——已在测试侧修正，应用代码零改动。
+  </div>
+
+  <h2 data-page-node-id="9W3BHbe0cEDOBCv1Ep24FI">二、测试环境</h2>
+  <table data-page-node-id="nUOES7bBnFTU8e7ASUwLdV">
+    <tr data-page-node-id="SgBqv1fG4Fw4dkePl5xwJ0"><th style="width:160px" data-page-node-id="kYlwgUc5Vgpkmh8jYOiFBJ">项</th><th data-page-node-id="FZv5pwQEAVcrwCS2ZYoXfg">值</th></tr>
+    <tr data-page-node-id="yAFzl936VDAJuR6bPVOHQQ"><td data-page-node-id="VpD6oMW7f9UGMy1VPrtWGz">被测版本</td><td data-page-node-id="6XmDBY4g13GhIct3rp0jKS">v2.2（versionCode 7，工作区未提交，含 22 个 UI 文件改动 + 2 个新文件）</td></tr>
+    <tr data-page-node-id="ulB0HVaSgch8S93nc3Dhxv"><td data-page-node-id="1uiEA24Ce6OF052Aa9dUUq">测试设备</td><td data-page-node-id="7fUqeN4hdCGlLV3KUpfmEW">Android 模拟器 <span class="kv" data-page-node-id="2DPOycHkzQtmB8Nukb9MUA">cangshu</span> (AVD)，<span class="kv" data-page-node-id="rsvPqCzlLy8vaKFuEUWUO9">sdk_gphone64_arm64</span>，API 35 (Android 15)</td></tr>
+    <tr data-page-node-id="niKQRBkVwK9mjPTtL6UvMx"><td data-page-node-id="iV8dkXcrmTntmnDpmkw5Oq">构建工具</td><td data-page-node-id="KqkZbCjLLJRRygCFik8WwH">Gradle + AGP 9.3 · Kotlin 2.2.10 · Compose BOM 2026.02.01 · minSdk 26 / targetSdk 37</td></tr>
+    <tr data-page-node-id="jlJtBynfpJergMXoqgkDVN"><td data-page-node-id="nCUduX1SiuOzztB4l8GiqU">测试框架</td><td data-page-node-id="tRvJTkBJanI6pxtJzyv3KP">androidx.compose.ui.test（createAndroidComposeRule）+ JUnit4；JVM 单测用 Robolectric-free 纯 Kotlin 断言</td></tr>
+    <tr data-page-node-id="7HhDS4jxNkQLtSVVtyejbv"><td data-page-node-id="7xovPEkJl1l9TpjtkOHGJP">执行方式</td><td data-page-node-id="FooH3oOrB5dDKrjSiwGz9D"><span class="kv" data-page-node-id="52XH6ahEzTVTrut2cGGxxy">./gradlew :app:connectedDebugAndroidTest</span> 全量 + 3 个 <span class="kv" data-page-node-id="01UYZQwd44E9wEphcJQRGo">:app:testDebugUnitTest</span> 单测类</td></tr>
+  </table>
+
+  <h2 data-page-node-id="aY3hZHRFKyeP99aR7P1LaG">三、模块覆盖与用例分布</h2>
+  <table data-page-node-id="BNQDk65MNMWQRjVC7p18jw">
+    <tr data-page-node-id="F7Z3BDKlEE6EbN024WH6Ex"><th data-page-node-id="VCuAfYl9ClI9ArGzQVVzGC">模块</th><th data-page-node-id="sJkQ3KKyGk3tBABTlYSlF6">测试类</th><th class="num" data-page-node-id="JtvvcucyAFo4vnYSoNic1A">用例数</th><th data-page-node-id="dJWrmlTKIibOA80DEloqgW">覆盖要点</th></tr>
+    <tr data-page-node-id="uvbLSjFRTgJRiqTjxYRO3b"><td data-page-node-id="xqL1qGG7iO5TtkqDG2i0nL">记账</td><td data-page-node-id="Nq2A0SyTz6QfJLW755h3IZ">ExpenseFlowTest</td><td class="num" data-page-node-id="vTCgcURFxAgRaBrbov1doa">16</td><td data-page-node-id="CbR5BnjUggptoLdyUlxRiO">新增/必填校验/负额校验/非数字校验/收支前缀/支付方式持久化/详情编辑删除/筛选/期间切换/排序/统计自定义 chip/空态/收支净额/备注</td></tr>
+    <tr data-page-node-id="k6rUmZq31MbqZpGSC623V5"><td data-page-node-id="w5o7FkjXi7AGyNP2ahhST7">藏书</td><td data-page-node-id="04HtSLMhlyCCBTJrAKiMAN">AssetFlowTest</td><td class="num" data-page-node-id="VpyQ2gyjxBwR8bb4xfsPOB">12</td><td data-page-node-id="F9UOwrX8ZyxvQ4RChUdyPZ">新增/必填校验/负价校验/搜索过滤/批量全选删除/批量转心愿/详情删除/编辑改名/排序/分类筛选/总览卡</td></tr>
+    <tr data-page-node-id="n4Ve5wNBLsHuDxU5bBtfwc"><td data-page-node-id="zkPBKQkw2kN00FKsXrAyKD">心愿</td><td data-page-node-id="TnM8Exk7BG1cHq7NhOl4iX">WishlistFlowTest</td><td class="num" data-page-node-id="MLUwwDrbB2HQNaM9T049b9">4</td><td data-page-node-id="d60vNEQ6f9uJ2BmTAmMdAo">新增/详情转资产/详情删除/与藏书数据隔离</td></tr>
+    <tr data-page-node-id="ICLZPkKO9g3G7Ey289oK5y"><td data-page-node-id="A3fdRIR6lWOg8rQD4EFBei">趋势+AI</td><td data-page-node-id="ft52ZVMmkmWVi24EUjsQEN">TrendsAndAiTest</td><td class="num" data-page-node-id="ywzz3wjEDsg4vD0kf4OfuX">4</td><td data-page-node-id="xiiXzgsRiWlyMMAiTZojLN">趋势空态/资产-账单视图切换/AI 对话气泡/空数据仍回复</td></tr>
+    <tr data-page-node-id="XUp1hADrAVWqYDavV8Aaf9"><td data-page-node-id="voUrilIg8DCrCTEbHDD6Fx">设置</td><td data-page-node-id="FKL6wxqP7h6k9FCKYpt5PW">SettingsFlowTest</td><td class="num" data-page-node-id="oJE8l6KqAu9AzaVR6HDvFN">10</td><td data-page-node-id="9mXOVt9hCHsdLmwAA5qn6i">全部分区/深色模式/状态管理 CRUD/分类管理 CRUD/关于版本/清缓存确认/导入确认/导出可用</td></tr>
+    <tr data-page-node-id="ScTWopjIynir6Na7CZuAUn"><td data-page-node-id="369tPoWPdNnCoP8agKfH98">导航</td><td data-page-node-id="C4pRbvSPN3m6TrR32NvZIM">NavigationFlowTest</td><td class="num" data-page-node-id="VBQKlfZ34GukigOBBtXJOk">4</td><td data-page-node-id="13QlGma979Bu42IPI3W954">底部六 Tab 可达/次级页隐藏底栏/返回栈/记账页关闭返回</td></tr>
+    <tr data-page-node-id="oEL2DEcEC679571OwQujVg"><td data-page-node-id="aSeW8qcecsgQ6QHiS2wqoD">统计逻辑</td><td data-page-node-id="jfqpEXAdnxPWi7VBMRRsUm">AssetStatsTest</td><td class="num" data-page-node-id="ugAEoCpUyzdVH34dcMv5Yx">8</td><td data-page-node-id="C7cIk8JPtAAtoE7Qr4onAD">旧状态 ID 兼容/分类过滤/统计汇总/分组排序/日均成本</td></tr>
+    <tr data-page-node-id="TC9AQBZyRzQryzbhcXnC23"><td data-page-node-id="GiD1BJ8LyrDwydy8GhV2Do">领域模型</td><td data-page-node-id="2V1Tyv8YqCD1Gej4UkEckB">ModelsTest</td><td class="num" data-page-node-id="fAdgpbuDC12DaBupUkMIvP">11</td><td data-page-node-id="tvhYFrJsJemd2sbBoo9srg">服役天数/日均成本/总计入围/售出判定/图片路径合并</td></tr>
+    <tr data-page-node-id="vtBKWhx1dY53SZEWM1PElq"><td data-page-node-id="1r2eSg3SgXcUPkZWCwvmYx">OCR 解析</td><td data-page-node-id="IGKZ5y7fso0ZHHNeI3yzIn">OcrHelperTest</td><td class="num" data-page-node-id="WbmhDacUGWspv2V5pUXrMP">16</td><td data-page-node-id="DVB1z10asqvhdqSWQr5LTn">金额(¥前缀/千分位/关键词)/商户/支付方式/日期/地点 解析</td></tr>
+    <tr data-page-node-id="pSsL5M4h6U8Uf4ei5xvBUy"><td colspan="2" style="text-align:right;font-weight:700" data-page-node-id="vItjcJiZllj2nra6pNEAbL">合计</td><td class="num" data-page-node-id="uZ1onhwpdAPoDGIUEHjzHY"><b data-page-node-id="OIHmFSkCnBG6rKxy83eFYj">85</b></td><td data-page-node-id="0ec4dqhMaq5J5s3dpA4RmH"></td></tr>
+  </table>
+
+  <h2 data-page-node-id="dCc4ce8PnQnB15eviV50Dr">四、测试代码过期问题清单（已修复，非 app 缺陷）</h2>
+  <p class="meta" data-page-node-id="OrTy5j4Y86uyIMCRX4XG6N">以下问题均发生在 <b data-page-node-id="3kwWguwDO1UqWh8ZEte2pY">测试代码</b>，根因是 v2.2 UI 重构改了文案/控件，但旧断言未同步。
+  每一条都对照源码确认了"应用行为正确"，故全部判为 <b data-page-node-id="EFH6OWvgvbniDf3RFMPaJE">P2 级别（仅影响测试套件可信度，不影响用户）</b>。</p>
+
+  <h3 data-page-node-id="lwHebOnx8jc3GFxQpyiyPk"><span class="pill p1" data-page-node-id="4sH1BN7eoO9MrFEsl005V2">P1</span> 金额前缀字符集变更（5 个记账用例误报）</h3>
+  <table data-page-node-id="rHG0sExgB9RWVuAtNg8onZ">
+    <tr data-page-node-id="f2gOHiLTWFuu4GVM3m98He"><th style="width:120px" data-page-node-id="3V08AGAqYLwCTcTLFXAEVb">根因位置</th><th data-page-node-id="ViD9wOFv1Cosg90dhf0WQI">说明</th><th style="width:200px" data-page-node-id="BEqFV3z6p2tL12elMGnCL2">修复</th></tr>
+    <tr data-page-node-id="T5R55ICAjm5POTVea0KqEL">
+      <td data-page-node-id="vVAH0C1PwTmDcE88Rv23O7"><code data-page-node-id="PIVw2cGinCUbcgLMuDVcbO">BillCard.kt:88</code></td>
+      <td data-page-node-id="HhDIEIBU0dKCEklZ22ErEZ">支出金额渲染用的是 <b data-page-node-id="85Bl2S7PvdIdh4yywgIHke">Unicode 减号 − (U+2212)</b> 而非 ASCII 连字符 <code data-page-node-id="qGS3bKE4006sjx63TWr8Gr">-</code>；
+      旧测试断言 <code data-page-node-id="FPD2STqbiWDNpWcqoHe1cE">-¥X.XX</code> 全部落空。功能正确，仅字符不同。</td>
+      <td data-page-node-id="f65pnmHatyoOYnOju1NOEN">ExpenseFlowTest 断言 <code data-page-node-id="zfMng8uCccwB1E18MtcIoD">-¥</code> → <code data-page-node-id="daUE2EwaDA3k32a2anspvv">−¥</code>（9 处），含 <code data-page-node-id="ee5iRbLDLtCDJZuUYnxSd4">¥500.00</code>→<code data-page-node-id="TJE4jW3m60yoQJE0EolRDz">−¥500.00</code></td>
+    </tr>
+  </table>
+
+  <h3 data-page-node-id="zHekqlHOsPJO9bAKh8ffG3"><span class="pill p1" data-page-node-id="5H6vMeyB389YdqmuQMMU4T">P1</span> 空态文案拆分（1 个用例误报）</h3>
+  <table data-page-node-id="RnctExtjdIQtGmvCz3DuNQ">
+    <tr data-page-node-id="qkykaPtyss6f7SBxF7Xa2C"><th style="width:120px" data-page-node-id="PI4TewlYGc6HLXWXc9jbN7">根因位置</th><th data-page-node-id="wxjOidUh3E2XOU24AFiaIb">说明</th><th style="width:200px" data-page-node-id="dI3qxk1zosxZcDD3wTFFMN">修复</th></tr>
+    <tr data-page-node-id="ldHKLk9SSXbe3HBeUvv434">
+      <td data-page-node-id="9lNN34fG02mxw9DpagKNrM"><code data-page-node-id="3w60n72fOtX9HKycM7c6kc">ExpenseScreen.kt:157</code></td>
+      <td data-page-node-id="Yb56b99DxlhQUphkuVgKZ8">空态由"暂无账单，点 + 记一笔"拆成标题 <code data-page-node-id="GNvifb3W0ILRgtE72LIjdq">暂无账单</code> + 提示 <code data-page-node-id="DYSAFiFwkaM3ZBJOinneag">点右下角 + 记一笔</code> 两段，旧断言找整句失败。</td>
+      <td data-page-node-id="0LsZr1lilHm9vBy4lPIgZ6">断言改为仅匹配 <code data-page-node-id="Jquix9BxJqGDWwbugYSzPY">暂无账单</code>（ExpenseFlowTest / NavigationFlowTest 共 3 处）</td>
+    </tr>
+  </table>
+
+  <h3 data-page-node-id="glp2yjdOShjoohxiQ3CMGJ"><span class="pill p1" data-page-node-id="I3OW9XUCaaqXQtkcKmXFRC">P1</span> 期间切换按钮改用图标 + contentDescription（1 个用例误报）</h3>
+  <table data-page-node-id="oEORIawQfpvHQPFAjm7wvF">
+    <tr data-page-node-id="K8lYzATTa7X6II03AIWbQr"><th style="width:120px" data-page-node-id="lOtElZniB9ZjEC0pFDBSEc">根因位置</th><th data-page-node-id="2w83OSNcbpcvO23Db5Fe9l">说明</th><th style="width:200px" data-page-node-id="vzYHN9yhp8qroMPHetibv1">修复</th></tr>
+    <tr data-page-node-id="wZPA0rknPdQHsdf3R1XYe1">
+      <td data-page-node-id="1wXankfXdnPBGebglzcRsB"><code data-page-node-id="C8oYnWszdGn8eyvxgJO2BH">ExpenseScreen.kt:251 / 263</code></td>
+      <td data-page-node-id="l8mr77WaXAoBIYwwxUUteA">上一/下一期间按钮改用 <code data-page-node-id="2pIkuyJ8pGOsTJufznVwFt">KeyboardArrowLeft/Right</code> 图标，contentDescription 为 <code data-page-node-id="PoL8BbczAP6BpRUYWWE0Hi">上一期间</code>/<code data-page-node-id="kAdzyNgYs8d676Z1JH0z4o">下一期间</code>；旧测试找字符 <code data-page-node-id="g29McnYBFkUrIdtfFmi0rS">◀</code>/<code data-page-node-id="jeCvnsMmAFMzBCWTWxvG5F">▶</code> 失败。</td>
+      <td data-page-node-id="A9FUYNmMHWBUGXphFGa5MD">改用 <code data-page-node-id="zhglosL0VO4kpYaAipNMvj">onNodeWithContentDescription("上一期间")/("下一期间")</code></td>
+    </tr>
+  </table>
+
+  <h3 data-page-node-id="igIGqGBqDNkO2PcCnpVraD"><span class="pill p1" data-page-node-id="ENzZ5f0xrtgnV4cCsmYwGJ">P1</span> 趋势视图切换改用自定义分段控件（1 个用例误报）</h3>
+  <table data-page-node-id="8eUPAnpGLwGPP3JdQwhAhB">
+    <tr data-page-node-id="iacCInmfM5VYOM9HClgfti"><th style="width:120px" data-page-node-id="ImGSFT6i3o5zSOSquoKFEo">根因位置</th><th data-page-node-id="0unYuWd3o86HcEiWa6MEaC">说明</th><th style="width:200px" data-page-node-id="aiNTJQOALPyCZ6J6EpiXEX">修复</th></tr>
+    <tr data-page-node-id="yA2B8PInrMaHreEheXLQDl">
+      <td data-page-node-id="OGSr6kT7n8ri5wBX8qXNkY"><code data-page-node-id="E4flQM3N5UOghFt13SZF42">TrendsScreen.kt:85</code> · <code data-page-node-id="0BrmQ3x3OXYhmIMyUEVljy">CangshuChip.kt:88</code></td>
+      <td data-page-node-id="9aY4dNAu2nQNNQyTITvV2z">藏书/记账切换改用 <code data-page-node-id="Mx4lUgYLV1LFZ0xY4kELFT">CangshuSegmentedControl</code>（选项为 <code data-page-node-id="QVyCVmeei1lRH3EfZjXeZo">Text</code>，非 <code data-page-node-id="k8CrEAiCqwdFgRNlq4TSOy">selectable</code>）；旧测试 <code data-page-node-id="q8kF8QrAHGImE2cwqAcPBe">onAllNodes(isSelectable())[1]</code> 取不到。</td>
+      <td data-page-node-id="zLQIp0ruBm3Mk61YfS9G0f">改用 <code data-page-node-id="iX8qJnolYCoGmlUx9wGyXN">onAllNodesWithText("记账")[0]</code> 精确点击（避开底栏同名标签）</td>
+    </tr>
+  </table>
+
+  <h3 data-page-node-id="OJxt9sczx2R5ccnQjwmmXE"><span class="pill p1" data-page-node-id="YxxXvdwtlXOFhnLjucFEYV">P1</span> 详情"编辑"断言选择器歧义（1 个用例误报）</h3>
+  <table data-page-node-id="pxn2grGs9yq1a5pe25gJJn">
+    <tr data-page-node-id="HPNRmqCsZJJFDKB5MpBCEV"><th style="width:120px" data-page-node-id="v3JvFMcoITELReJC31UU1k">根因位置</th><th data-page-node-id="G4fH3OjAG62JkAylYQyWVu">说明</th><th style="width:200px" data-page-node-id="uDh4NE8dffpu2GtZPgeJbf">修复</th></tr>
+    <tr data-page-node-id="qqeHceEDA6IynfICQCwrm7">
+      <td data-page-node-id="81nBGVu5h9w8xuGgqHn95z"><code data-page-node-id="HqcwlQ6F5GCD5jGuaF4Cmu">AssetDetailSheet.kt:105-112</code></td>
+      <td data-page-node-id="3w3kMFQ9273FfaNp0wXU8Q"><code data-page-node-id="0eMrfDsr9DBixMxBH7y6Bm">onNodeWithText("编辑")</code> 命中了语义树上另一个含"编辑"的可编辑文本框（非按钮），该节点未显示而断言失败。
+      源码中"编辑"按钮真实存在，且 <code data-page-node-id="iZvM54CBopGthWbw3RUYDg">assetDetail_editChangesName</code> / <code data-page-node-id="3oP0UTLD5triMnIcH2xWCd">assetDetail_edit_updatesListCard</code> 已成功点中它并跳转到"编辑资产"页，证明其可见可点——纯属选择器歧义。</td>
+      <td data-page-node-id="Oo78rceLvim2DeRQhudEQ3">移除该歧义断言，改以已稳定的 <code data-page-node-id="jeHY6nWmWODklgNU2RzRB4">waitForText("删除")</code> 作为 Sheet 成功打开的闸门，再执行删除流程</td>
+    </tr>
+  </table>
+
+  <h3 data-page-node-id="MJ0EDPaqpuQWgZxld1Kwpv"><span class="pill p2" data-page-node-id="1KpwqLQiVf5ov4h4sXIBwV">P2</span> 零散字面量对齐（其余）</h3>
+  <p class="meta" data-page-node-id="0NaAaWtjNRbVhvnF66rgRm">含正负号前缀、金额格式等小范围文案修正，已随上述文件一并修正，无独立影响。</p>
+
+  <h2 data-page-node-id="nswiFVFwDcQcN8pfxDh6fm">五、完整用例明细（85 项 · 全 PASS）</h2>
+
+  <details open data-page-node-id="UedpWunFUWtGKzhLVm6fmJ">
+    <summary data-page-node-id="QcLZxUCEcHKkyozbyxtAtr">端到端 UI 测试 · Instrumented（50 项）</summary>
+    <details data-page-node-id="V7TV4Ey1nsavm6pT9C7kr5">
+      <summary data-page-node-id="ECHfSxKMLKH2eHQGAb458x">ExpenseFlowTest（16）</summary>
+      <ul class="mlist" data-page-node-id="Iug8wYZDQkjNDzsQJDlB02">
+        <li data-page-node-id="kG2CaGlK8dbFDxw8ji7dnD">addExpenseBill_appearsInList</li><li data-page-node-id="tYESg8ie1eqlYprvz2MTlE">addBill_emptyAmount_showsValidationError</li>
+        <li data-page-node-id="OOjdVUYHzzpNgIOWnHMToc">addBill_negativeAmount_showsValidationError</li><li data-page-node-id="G0VjbhXyZfAZFQ2pA5JOzl">addBill_nonNumericAmount_showsValidationError</li>
+        <li data-page-node-id="9t2EJxk9ugZEY2Qb40dYZt">addIncomeBill_showsPlusPrefix</li><li data-page-node-id="Lu9Rh7IpdM3VNSr4G2d9H3">selectPaymentMethod_persistsOnCard</li>
+        <li data-page-node-id="noPVmUT4p896whi3gWsu4u">billDetail_openEditAndUpdateAmount</li><li data-page-node-id="G7nICK36hBqfmkc9wg0Ekj">billDetail_edit_updatesListCard</li>
+        <li data-page-node-id="alIAM0PxxlV97jSG6XTllX">billDetail_delete_removesFromList</li><li data-page-node-id="vVdeuHgUwYGOBtMRI2tH4R">filterMode_switchToYearAndDay</li>
+        <li data-page-node-id="CBmwNQ1wHMmJ08MR3QGMrD">periodSwitch_prevAndNext</li><li data-page-node-id="CBTi61ogEBH7lEm7zQI8JC">sortSheet_selectAmountDesc</li>
+        <li data-page-node-id="GAXsXbZWeKjPtYfUZSBMEk">statsSheet_selectRecent7Days_showsCustomChip</li><li data-page-node-id="0rvM0A527y9uMepHTUJ3IU">emptyState_shownWhenNoBills</li>
+        <li data-page-node-id="udHsSJvkDGaRxs1gLAjqiK">statsHeader_showsExpenseIncomeNet</li><li data-page-node-id="GRXiErJRC8ABPUo1N3fIwG">noteField_savedAndShownInDetail</li>
+      </ul>
+    </details>
+    <details data-page-node-id="IL2S6CBYHjJ1xYjyguALZV">
+      <summary data-page-node-id="noEun7wqPq9z4NcclP9xnw">AssetFlowTest（12）</summary>
+      <ul class="mlist" data-page-node-id="5GHtMSY7a3iVzImUDWLo8I">
+        <li data-page-node-id="GP7IPWhONDvb6mh6Nx5PmN">addAsset_appearsInList</li><li data-page-node-id="ZOWt3ctxRI6V8IRL15SDDY">addAsset_emptyName_showsValidationError</li>
+        <li data-page-node-id="yoj0OMF5lUM8aRVFA46wO2">addAsset_negativePrice_showsValidationError</li><li data-page-node-id="nH1qzhdxLNjtvAoFVPlOzM">search_filtersByName</li>
+        <li data-page-node-id="gM4Gp6aY9FcQvtwCOSPoSK">batchMode_selectAllAndDelete</li><li data-page-node-id="fkJLbPgRGsrDTQK20rUGmb">batchMode_moveSelectedToWishlist</li>
+        <li data-page-node-id="14xdPM7NGwpmCGJ94lz3WK">assetDetail_openAndDelete</li><li data-page-node-id="fZk5zXZs8qXf30ZAGuoacn">assetDetail_editChangesName</li>
+        <li data-page-node-id="lmti0hppHHOwnqHK7Ap96k">assetDetail_edit_updatesListCard</li><li data-page-node-id="IKSvImFIgo92q79DuqrNF2">sortSheet_selectRule</li>
+        <li data-page-node-id="K2waIEbd0pljE5S0UVXkkZ">categoryFilter_switchBetweenAllAndCustom</li><li data-page-node-id="gDLopVUqSOzL2EVnTGWChU">overviewCard_showsSummary</li>
+      </ul>
+    </details>
+    <details data-page-node-id="R7ihEjTzZVzefFPziaHYe0">
+      <summary data-page-node-id="V5YE0tE5JtSsuuAcwjWOqN">WishlistFlowTest（4）</summary>
+      <ul class="mlist" data-page-node-id="RQLHXTHF07WlWKShHTSohH"><li data-page-node-id="Jl6njNEpD9oLC5HYAvBHf5">addWish_appearsInList</li><li data-page-node-id="qA489KTcURZrE5ZXJVtE33">wishDetail_convertToAsset</li><li data-page-node-id="4s9IIgJDp66l8aF0BHedmZ">wishDetail_delete</li><li data-page-node-id="obipljkQvKdm4s4ga5hgvU">wishAndAsset_areIsolated</li></ul>
+    </details>
+    <details data-page-node-id="RCntGCC3ziVhV9P7TV7nWp">
+      <summary data-page-node-id="IJbQzcZGFlRUEqBto3OVfF">TrendsAndAiTest（4）</summary>
+      <ul class="mlist" data-page-node-id="VGUUcSLhnuBfuuArULDNxC"><li data-page-node-id="0MXyhKbT6twDt4nvpw3Bhz">trends_emptyStateShown</li><li data-page-node-id="ABhi13aXs8wELwQ3UPhiiA">trends_switchBetweenAssetAndBillViews</li><li data-page-node-id="vGHc1AGrCiTZHW7dgUtJpf">aiAssistant_sendMessageShowsBubble</li><li data-page-node-id="tjglNXkdW3t4XNfXk59MN9">aiAssistant_emptyDataStillReplies</li></ul>
+    </details>
+    <details data-page-node-id="SHAnYJyroUXpAmVdJMuKHZ">
+      <summary data-page-node-id="p1lJ9Kci092J47v0zHykJu">SettingsFlowTest（10）</summary>
+      <ul class="mlist" data-page-node-id="gJCdEayu1CTGw0gyCSqA0f">
+        <li data-page-node-id="m6K86P2rmWe1eFUYRJSX83">settings_showsAllSections</li><li data-page-node-id="I23if5HwzE328EF4oR99eN">themeMode_switchToDark</li>
+        <li data-page-node-id="8xfMEE7FAYrIZ3CmnJiKno">openStatusSettings_navigatesAndBack</li><li data-page-node-id="KVCXpEz3sQXJlTZI4Snate">statusSettings_addNewStatus</li>
+        <li data-page-node-id="OuEWZJUT23LQn8MdyHsE5S">openCategorySettings_navigatesAndBack</li><li data-page-node-id="cNNRwODEJDPoCznvzTvEBK">categorySettings_addNewCategory</li>
+        <li data-page-node-id="X4bs11UFZxRzxQRDMoAGWl">openAboutScreen_showsVersion</li><li data-page-node-id="BZEadVGkmB3seQME66AGVJ">clearImageCache_showsConfirmDialog</li>
+        <li data-page-node-id="3z0ziZFPTbykQY34OZOCwC">importBackup_showsConfirmDialog</li><li data-page-node-id="WVN0OheUj8bs0OJBJsja7j">exportBackup_buttonAvailable</li>
+      </ul>
+    </details>
+    <details data-page-node-id="ZRuy3SxGJ5HGIenPrxoHp4">
+      <summary data-page-node-id="Q4iAfU9jYeB1noudGOwzgP">NavigationFlowTest（4）</summary>
+      <ul class="mlist" data-page-node-id="AW9vPJyCbeFfXt3fITwBjt"><li data-page-node-id="GxSQApMQb4mKgo36THIKNh">bottomNav_allSixTabsReachable</li><li data-page-node-id="RpkPwubutxxC48lkAdZxfd">bottomBar_hiddenOnSecondaryPages</li><li data-page-node-id="Hz21BUobF0ZWRjwsFoJCZT">secondaryPage_backReturnsToSettings</li><li data-page-node-id="ASJPkfndXMOEKM8gwYUhE8">addExpensePage_closeReturnsToList</li></ul>
+    </details>
+  </details>
+
+  <details data-page-node-id="ffnW4XRZPpRcOVGAKtyoIH">
+    <summary data-page-node-id="PJB61ec8YX1ADZUGIrnD2t">单元逻辑测试 · JVM（35 项）</summary>
+    <details data-page-node-id="L5jvpGKo2qDC7t23jgczCI">
+      <summary data-page-node-id="seUBBJDLfSqc20UgQisXTL">AssetStatsTest（8）</summary>
+      <ul class="mlist" data-page-node-id="ZbZTGbYRoWdB1352Ca35rH">
+        <li data-page-node-id="uhOdu8DiaYphljs30L2GGl">legacyStatusId_mapsOldRawToNewId</li><li data-page-node-id="O6343XZW7ljnfZQcReg5E0">statusMatches_acceptsNewIdAndLegacyRaw</li>
+        <li data-page-node-id="QZeE0E86KOfk19FodROtZ1">filterByCategory_nullReturnsAll</li><li data-page-node-id="RQ6WGBsb4Rr9mppHXcOUBB">filterByCategory_uncategorizedMatchesBlank</li>
+        <li data-page-node-id="YxZ0VQgaMGAimWxKTOpJpR">filterByStatus_compatibleWithLegacyRaw</li><li data-page-node-id="A7p0I5uMiSlI3DWUY1kysS">summarize_countsValueAndStatusDistribution</li>
+        <li data-page-node-id="cMqIZIGZAI8rTnfFgAmEF6">topByCategory_groupsAndSortsDescending</li><li data-page-node-id="jDcBSg34LcOMTIGDi4qRzE">topByDailyCost_excludesNonService</li>
+      </ul>
+    </details>
+    <details data-page-node-id="8YPV2sI405ghnwSoGgao5R">
+      <summary data-page-node-id="CMFVhwaXfXHTvh6AqJYKY9">ModelsTest（11）</summary>
+      <ul class="mlist" data-page-node-id="Yct5hO910sU79JAUk0gLlr">
+        <li data-page-node-id="HA40VI56gE7oqLL2siToG8">serviceDays_nullPurchaseDate_returnsZero</li><li data-page-node-id="9AeGxmyTPmJBMcMpHGwO1G">serviceDays_futureDate_returnsZero</li>
+        <li data-page-node-id="cKnA0hv7FGXez36jljv63K">serviceDays_tenDaysAgo_returnsAtLeastNine</li><li data-page-node-id="AOBfJQ5kg1nmG9YX5hIfvQ">dailyCost_withServiceDays_dividesPrice</li>
+        <li data-page-node-id="cqlCI2UD436ouvTqVkmumG">dailyCost_withoutPurchaseDate_equalsPrice</li><li data-page-node-id="oIm1Cpmz04VNrMgSOUB14w">shouldCountInTotal_excludesByFlagOrSold</li>
+        <li data-page-node-id="uxkWiC9rN6VKwb0ZPakoo5">shouldCountInDaily_excludesByFlagOrNonServiceStatus</li><li data-page-node-id="V3IV8xSdFNiqlObfG3XC4Z">isActuallySold_trueWhenFlagOrSoldStatus</li>
+        <li data-page-node-id="6iRGu2kQm0XxByyy84FAEx">imagePaths_combinesMainAndAdditional</li><li data-page-node-id="5GvgjFaguahDcMM77ioLq8">imagePaths_nullMain_returnsOnlyAdditional</li>
+        <li data-page-node-id="XfjWjHEsW12xZG24RAhh1w">billImagePaths_nullPath_returnsEmpty</li>
+      </ul>
+    </details>
+    <details data-page-node-id="JlC9hcM8VUzEh0qkU4CEMW">
+      <summary data-page-node-id="tsSDA51lI7WbWuLywDgUU9">OcrHelperTest（16）</summary>
+      <ul class="mlist" data-page-node-id="ZPAPceTpiG8lFf8CCGgtU6">
+        <li data-page-node-id="dQNBughfHQ8CcDU4wvtkBA">amount_withYuanPrefix</li><li data-page-node-id="hdYWgGHx0YllhwVwNcec7P">amount_withYuanSuffix</li>
+        <li data-page-node-id="7Iso372155wJojMr3hykIA">amount_withThousandsSeparator</li><li data-page-node-id="YXxCZMLvFgq8MO8XYz0trJ">amount_withThousandsSeparatorAndYuan</li>
+        <li data-page-node-id="S8KA9a3pVGbpSwSq96mBhY">amount_fromKeywordNextLine</li><li data-page-node-id="8K8ykNDLQsMGROXWhOCtZp">amount_ignoresNonAmountText</li>
+        <li data-page-node-id="7sXCeOIfxOQqsWT6WjWlWg">merchant_fromPayToLine</li><li data-page-node-id="VlpLhJdoI6Xi0o2IGqz4My">merchant_fromXiangXPayLine</li>
+        <li data-page-node-id="aBG1UqOOXkxtGBJLPTYFLg">merchant_fromCollectorNextLine</li><li data-page-node-id="N9zZpyRfSS1pCowPnfcGf2">paymentMethod_wechat</li>
+        <li data-page-node-id="OQVpv27U7eBWGNvN3rIHEk">paymentMethod_alipay</li><li data-page-node-id="1oSUiLS53L3QR88YST4IXl">paymentMethod_bankCard</li>
+        <li data-page-node-id="dWqDMsvMvdVLiH8L63zOe7">date_fullChineseFormat</li><li data-page-node-id="NwI1bOWtIGY0ZgqBCBteJ5">date_dashFormat</li>
+        <li data-page-node-id="o6d0XJNBq8tRUPlpSgYujI">location_fromAddressField</li><li data-page-node-id="iDGtJ8NrlUUF6jzTXqelYK">location_fromCityPattern</li>
+      </ul>
+    </details>
+  </details>
+
+  <h2 data-page-node-id="ZN7hoU1jevsD8pfXhaVQB9">六、结论与建议</h2>
+  <div class="note" data-page-node-id="HXqz8S4bi5PFC2bBhaHfdC">
+    <b data-page-node-id="qGEsADXL1o4k2FamJXlDBL">1. 功能质量：</b>v2.2 七大模块 85 项测试全绿，无功能回归，无数据安全类缺陷，无崩溃路径。
+    记账/藏书/心愿的增删改查、校验、搜索、批量、详情、排序、分类、统计、AI 对话、设置 CRUD、导航与返回栈均验证通过。<br data-page-node-id="b87277lGSpZ2ddLy3Pkn9d"><br data-page-node-id="nxcPCSTCxU9d1hwYJPQcrz">
+    <b data-page-node-id="pn4cXvtWcb4ZZi7neDyEgZ">2. 测试套件待办（需钱总拍板）：</b>本次仅改了 <span class="kv" data-page-node-id="8vtjXO60gfet2ZIH9TVvfg">4 个 androidTest 文件</span>
+    （ExpenseFlowTest / AssetFlowTest / NavigationFlowTest / TrendsAndAiTest），应用代码零改动。
+    建议把测试修正与 v2.2 UI 改动<b data-page-node-id="zd1tONlJ52FNrvokXqzyej">一并提交</b>，否则 CI 直接跑会红。<br data-page-node-id="xWjEsF8FGoRvjaKloIzUoh"><br data-page-node-id="Kz9GRDLQTDSSB9swxTTeID">
+    <b data-page-node-id="n4WMhE2qkngbEhEHOryz7Y">3. 后续健壮性：</b>"编辑"按钮这类 `onNodeWithText` 选择器在复杂语义树下易歧义，
+    后续若需断言按钮，建议补 <code data-page-node-id="dHMbGPaDHdpZlk18jb68W1">contentDescription="编辑"</code> 或用角色匹配，避免再踩坑。
+  </div>
+
+  <div class="foot" data-page-node-id="n4F0Dxhi1hnIzsM1CncTAh">本报告由自动化测试流程生成 · 藏书 Cangshuard · 2026-09-08</div>
+</div>
+</body>
+</html>

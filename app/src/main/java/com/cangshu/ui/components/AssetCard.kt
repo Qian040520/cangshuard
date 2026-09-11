@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cangshu.domain.Asset
 import com.cangshu.domain.AssetStatus
+import com.cangshu.domain.AssetStats
 import com.cangshu.domain.dailyCost
 import com.cangshu.domain.serviceDays
 import com.cangshu.domain.shouldCountInDaily
@@ -118,7 +119,7 @@ fun AssetCard(
                     .fillMaxHeight()
             ) {
                 scope.launch { dragState.animateTo(false) }
-                onMarkStatus(asset, AssetStatus.SOLD.raw)
+                onMarkStatus(asset, AssetStats.STATUS_SOLD)
             }
             MarkAction(
                 text = "退役",
@@ -128,7 +129,7 @@ fun AssetCard(
                     .fillMaxHeight()
             ) {
                 scope.launch { dragState.animateTo(false) }
-                onMarkStatus(asset, AssetStatus.RETIRED.raw)
+                onMarkStatus(asset, AssetStats.STATUS_RETIRED)
             }
         }
 
@@ -208,56 +209,58 @@ private fun AssetCardBody(
             Spacer(Modifier.width(12.dp))
 
             Column(modifier = Modifier.weight(1f)) {
-                // 名称（粗体大号）+ 日均胶囊
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = asset.name.ifBlank { "未命名" },
-                        style = MaterialTheme.typography.bodyLarge.copy(
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold
-                        ),
-                        color = textL1(),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    // 服役中才显示日均胶囊；退役/卖出的物品谈「每日耗尽」没意义
-                    if (asset.shouldCountInDaily) {
-                        Spacer(Modifier.width(8.dp))
-                        Box(
-                            modifier = Modifier
-                                .background(
-                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
-                                    RoundedCornerShape(50)
-                                )
-                                .padding(horizontal = 8.dp, vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = "¥${String.format(java.util.Locale.CHINA, "%.1f", asset.dailyCost)}/天",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary
+                // 名称独占首行（两列网格下右列很窄，与胶囊同行会把名称挤没）
+                Text(
+                    text = asset.name.ifBlank { "未命名" },
+                    style = MaterialTheme.typography.bodyLarge.copy(
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold
+                    ),
+                    color = textL1(),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(8.dp))
+                // 价格（主蓝醒目，卡片核心数值；大额按字数缩档防换行）
+                val priceText = formatCurrency(asset.price)
+                Text(
+                    text = priceText,
+                    style = AmountMStyle.copy(
+                        fontSize = AmountMStyle.fontSize * amountFontScale(priceText)
+                    ),
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(8.dp))
+                // 底部信息：服役天数、日均胶囊各占一行（两列网格右列窄，同行会互相挤压）
+                Text(
+                    text = "服役${asset.serviceDays}天",
+                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
+                    color = textL2(),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                // 服役中才显示日均胶囊；退役/卖出的物品谈「每日耗尽」没意义
+                if (asset.shouldCountInDaily) {
+                    Spacer(Modifier.height(4.dp))
+                    Box(
+                        modifier = Modifier
+                            .background(
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                RoundedCornerShape(50)
                             )
-                        }
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = formatDailyCost(asset.dailyCost),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1
+                        )
                     }
                 }
-                Spacer(Modifier.height(8.dp))
-                // 价格（主蓝醒目，卡片核心数值）
-                Text(
-                    text = formatCurrency(asset.price),
-                    style = AmountMStyle,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(Modifier.height(8.dp))
-                // 底部信息行：服役天数（浅灰小字）
-                Text(
-                    text = "服役 ${asset.serviceDays} 天",
-                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                    color = textL2()
-                )
             }
         }
     }
@@ -268,10 +271,10 @@ private fun AssetCardBody(
  */
 @Composable
 fun StatusDot(status: String?, modifier: Modifier = Modifier) {
-    val index = when {
-        status?.startsWith("s") == true -> status.removePrefix("s").toIntOrNull() ?: 0
-        else -> AssetStatus.from(status ?: "").ordinal
-    }
+    // 先归一化到配置 id：legacy raw（"sold"）直接 removePrefix 会把 "old" 当编号解析失败
+    val id = AssetStats.normalizeStatusId(status) ?: ""
+    val index = id.removePrefix("s").toIntOrNull()
+        ?: AssetStatus.from(status ?: "").ordinal
     Box(
         modifier = modifier
             .size(10.dp)

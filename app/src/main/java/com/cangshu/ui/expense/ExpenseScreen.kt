@@ -26,10 +26,13 @@ import com.cangshu.domain.BillSortRule
 import com.cangshu.ui.components.BillCard
 import com.cangshu.ui.components.CangshuChip
 import com.cangshu.ui.components.CangshuFab
+import com.cangshu.ui.components.CangshuSheet
 import com.cangshu.ui.components.CangshuSegmentedControl
 import com.cangshu.ui.components.DailyDepleteBar
 import com.cangshu.ui.components.EmptyState
 import com.cangshu.ui.components.GlassCard
+import com.cangshu.ui.components.GlassButton
+import com.cangshu.ui.components.GlassIconButton
 import com.cangshu.ui.components.StatEntry
 import com.cangshu.ui.components.StatRow
 import com.cangshu.ui.components.listEntrance
@@ -73,31 +76,25 @@ fun ExpenseScreen(
                     DateTitle()
                 },
                 actions = {
-                    // 右上角：快捷记账（选截图）+ 统计面板 + 排序（统一 24dp · L2）
-                    IconButton(onClick = onQuickSnapshot) {
-                        Icon(
-                            Icons.Outlined.CameraAlt,
-                            contentDescription = "快捷记账",
-                            tint = textL2(),
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                    IconButton(onClick = { showStatsSheet = true }) {
-                        Icon(
-                            Icons.Outlined.Insights,
-                            contentDescription = "统计",
-                            tint = textL2(),
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                    IconButton(onClick = { showSortSheet = true }) {
-                        Icon(
-                            Icons.AutoMirrored.Outlined.Sort,
-                            contentDescription = "排序",
-                            tint = textL2(),
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
+                    // 右上角：快捷记账（选截图）+ 统计面板 + 排序（液态玻璃图标圆）
+                    GlassIconButton(
+                        icon = Icons.Outlined.CameraAlt,
+                        description = "快捷记账",
+                        onClick = onQuickSnapshot,
+                        modifier = Modifier.padding(end = 8.dp)
+                    )
+                    GlassIconButton(
+                        icon = Icons.Outlined.Insights,
+                        description = "统计",
+                        onClick = { showStatsSheet = true },
+                        modifier = Modifier.padding(end = 8.dp)
+                    )
+                    GlassIconButton(
+                        icon = Icons.AutoMirrored.Outlined.Sort,
+                        description = "排序",
+                        onClick = { showSortSheet = true },
+                        modifier = Modifier.padding(end = 4.dp)
+                    )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.Transparent
@@ -294,7 +291,7 @@ private fun SortSheet(
     onDismiss: () -> Unit
 ) {
     var selected by remember { mutableStateOf(current) }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    CangshuSheet(onDismiss = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -324,11 +321,12 @@ private fun SortSheet(
                     }
                 }
             Spacer(Modifier.height(12.dp))
-            Button(
+            GlassButton(
                 onClick = { onSelect(selected) },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                tinted = true
             ) {
-                Text("完成")
+                Text("完成", color = Color.White)
             }
         }
     }
@@ -377,7 +375,7 @@ private fun StatsRangeSheet(
 
     val fmt = SimpleDateFormat("MM.dd", Locale.CHINA)
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    CangshuSheet(onDismiss = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

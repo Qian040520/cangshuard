@@ -24,6 +24,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -36,6 +37,7 @@ import com.cangshu.AutoAccountService
 import com.cangshu.CangshuApp
 import com.cangshu.data.config.AutoBackupConfigStore
 import com.cangshu.ui.components.CangshuSwitch
+import com.cangshu.ui.components.GlassButton
 import com.cangshu.ui.components.LoadingOverlay
 import com.cangshu.ui.components.formatCurrency
 import com.cangshu.ui.theme.SystemOrange
@@ -319,19 +321,20 @@ fun SettingsScreen(
                 )
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
+                    GlassButton(
                         onClick = { exportLauncher.launch(backupFileName()) },
                         enabled = !backupBusy,
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f),
+                        tinted = true
                     ) {
-                        Text(if (backupBusy) "处理中…" else "导出备份", maxLines = 1)
+                        Text(if (backupBusy) "处理中…" else "导出备份", maxLines = 1, color = Color.White)
                     }
-                    OutlinedButton(
+                    GlassButton(
                         onClick = { showImportConfirm = true },
                         enabled = !backupBusy,
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("导入恢复", maxLines = 1)
+                        Text("导入恢复", maxLines = 1, color = textL1())
                     }
                 }
 
@@ -435,10 +438,10 @@ fun SettingsScreen(
             title = { Text("v$versionName 更新内容") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ChangelogItem("每日耗尽", "设置每日预算后，记账页顶部实时显示今日消耗进度，临近额度变橙、超支变红")
-                    ChangelogItem("藏书阁", "新增书架视图：按分类分组横向滑动浏览，每组显示件数与小计")
-                    ChangelogItem("趋势", "本月支出大数字卡片，日均自动与每日预算对比")
-                    ChangelogItem("卡片重排", "价格回归主视觉，日均消耗改为胶囊标签，只对服役中物品显示")
+                    ChangelogItem("液态玻璃", "全局界面升级为 Apple 风格液态玻璃：底栏、顶栏按钮、搜索框、胶囊筛选、弹窗材质统一")
+                    ChangelogItem("弹窗模糊", "排序、筛选、详情等底部弹窗在支持的机型上叠加真背景模糊，其余机型自动回退厚材质")
+                    ChangelogItem("视觉修复", "金额长数字自动缩放防截断，暗色模式输入框、筛选标签、弹窗文字对比度全面修复")
+                    ChangelogItem("实时同步", "搜索与筛选时顶部汇总卡同步统计；资产详情弹窗实时跟随数据变化")
                 }
             },
             confirmButton = {
@@ -692,23 +695,25 @@ private fun QuickAccountSetupSection() {
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
+                GlassButton(
                     onClick = {
                         context.startActivity(
                             Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
                         )
                     },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    height = 36.dp
                 ) {
-                    Icon(Icons.Outlined.TouchApp, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Outlined.TouchApp, contentDescription = null, modifier = Modifier.size(16.dp), tint = textL1())
                     Spacer(Modifier.width(6.dp))
-                    Text(if (serviceOn) "查看服务" else "开启服务", maxLines = 1)
+                    Text(if (serviceOn) "查看服务" else "开启服务", maxLines = 1, color = textL1())
                 }
-                OutlinedButton(
+                GlassButton(
                     onClick = { locationLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION) },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    height = 36.dp
                 ) {
-                    Text(if (locationGranted) "定位已授权" else "授权定位", maxLines = 1)
+                    Text(if (locationGranted) "定位已授权" else "授权定位", maxLines = 1, color = textL1())
                 }
             }
         }

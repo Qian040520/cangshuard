@@ -12,8 +12,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.cangshu.ui.components.GlassButton
 import com.cangshu.ui.theme.cangshuTextFieldColors
 import com.cangshu.viewmodel.AssetViewModel
 
@@ -77,18 +79,18 @@ fun CategorySettingsScreen(
                         modifier = Modifier.weight(1f)
                     )
                     Spacer(Modifier.width(8.dp))
-                    Button(
+                    GlassButton(
                         onClick = {
                             if (newCategory.isNotBlank()) {
                                 viewModel.addCategory(newCategory)
                                 newCategory = ""
                             }
                         },
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                        tinted = true,
                         enabled = newCategory.isNotBlank()
                     ) {
-                        Icon(Icons.Outlined.Add, contentDescription = null)
-                        Text("新增")
+                        Icon(Icons.Outlined.Add, contentDescription = null, tint = Color.White)
+                        Text("新增", color = Color.White)
                     }
                 }
             }

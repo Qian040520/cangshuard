@@ -88,9 +88,11 @@ fun RollingAmount(
         progress.snapTo(0f)
         progress.animateTo(1f, animationSpec = tween(500, easing = EaseOutCubic))
     }
+    // 按目标值字数定档缩放：滚动过程中字号不变，避免数字跳动
+    val scale = remember(target) { amountFontScale(format(target)) }
     Text(
         text = format(target * progress.value),
-        style = style,
+        style = style.copy(fontSize = style.fontSize * scale),
         color = color,
         maxLines = maxLines,
         overflow = overflow,

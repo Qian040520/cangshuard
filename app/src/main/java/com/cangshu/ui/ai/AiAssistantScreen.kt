@@ -72,6 +72,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.cangshu.ai.ChatMessage
 import com.cangshu.ai.Role
+import com.cangshu.ui.components.CangshuSheet
 import com.cangshu.ui.components.CangshuSwitch
 import com.cangshu.ui.theme.cangshuTextFieldColors
 import com.cangshu.util.AiTts
@@ -405,8 +406,8 @@ private fun AiAssistantSettingsSheet(
     var voiceMenuExpanded by remember { mutableStateOf(false) }
     val voices = remember { AiTts.chineseVoices() }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
+    CangshuSheet(
+        onDismiss = onDismiss,
         sheetState = sheetState
     ) {
         Column(

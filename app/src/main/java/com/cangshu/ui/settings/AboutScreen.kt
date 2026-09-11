@@ -11,9 +11,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.cangshu.ui.components.GlassButton
 
 /**
  * 关于软件详情页：著作信息（别凶小怪兽）、标语、版本号、打赏作者（占位，不实现支付）
@@ -89,17 +91,17 @@ fun AboutScreen(onBack: () -> Unit) {
             Spacer(Modifier.weight(1f))
 
             // 打赏作者（占位，预留对接点位，不实现支付）
-            Button(
+            GlassButton(
                 onClick = {
                     Toast.makeText(context, "打赏功能即将上线，感谢你的支持", Toast.LENGTH_SHORT).show()
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
+                tinted = true,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
             ) {
-                Icon(Icons.Outlined.FavoriteBorder, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
-                Text("打赏作者（即将上线）")
+                Icon(Icons.Outlined.FavoriteBorder, contentDescription = null, modifier = Modifier.padding(end = 6.dp), tint = Color.White)
+                Text("打赏作者（即将上线）", color = Color.White)
             }
             Spacer(Modifier.height(32.dp))
             Text(

@@ -96,10 +96,10 @@ class AssetViewModel(
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    /** 总览统计（口径与趋势页共用 domain/AssetStats，避免两处各算各的） */
+    /** 总览统计：直接基于已搜索/筛选后的列表，汇总卡与列表永远同口径 */
     val overview: StateFlow<OverviewStats> =
-        combine(source, categoryFilter, statusFilter, statuses) { list, category, status, sts ->
-            val s = AssetStats.summarize(list, sts, category, status)
+        combine(assets, statuses) { list, sts ->
+            val s = AssetStats.summarize(list, sts)
             OverviewStats(
                 count = s.count,
                 totalAssetValue = s.totalValue,

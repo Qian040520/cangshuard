@@ -120,21 +120,9 @@ fun GlassBar(
     cornerRadius: Dp = 0.dp,
     content: @Composable () -> Unit
 ) {
-    val isDark = LocalIsDark.current
-    // 浅色：半透明白；深色：半透明深灰（模拟 iOS Tab Bar 毛玻璃）
-    val bgColor = if (isDark) {
-        DarkSystemBackground.copy(alpha = 0.92f)
-    } else {
-        SystemBackground.copy(alpha = 0.92f)
-    }
-    val borderColor = if (isDark) DarkBorderHairline else BorderHairline
-    val barShape = RoundedCornerShape(cornerRadius)
-
     Box(
         modifier = modifier
-            .clip(barShape)
-            .background(bgColor)
-            .border(0.5.dp, borderColor, barShape)
+            .liquidGlass(RoundedCornerShape(cornerRadius), GlassTier.Prominent)
     ) {
         content()
     }

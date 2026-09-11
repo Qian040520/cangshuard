@@ -21,14 +21,18 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.cangshu.domain.Asset
 import com.cangshu.ui.components.AssetImageView
 import com.cangshu.ui.components.CangshuFab
+import com.cangshu.ui.components.CangshuSheet
 import com.cangshu.ui.components.EmptyState
 import com.cangshu.ui.components.GlassCard
+import com.cangshu.ui.components.GlassButton
+import com.cangshu.ui.components.GlassIconButton
 import com.cangshu.ui.components.RollingAmount
 import com.cangshu.ui.components.formatCurrency
 import com.cangshu.ui.components.listEntrance
@@ -97,13 +101,12 @@ fun WishlistScreen(
                     )
                 },
                 actions = {
-                    IconButton(onClick = { sortByPrice = !sortByPrice }) {
-                        Icon(
-                            Icons.AutoMirrored.Outlined.Sort,
-                            contentDescription = "排序",
-                            tint = textL2()
-                        )
-                    }
+                    GlassIconButton(
+                        icon = Icons.AutoMirrored.Outlined.Sort,
+                        description = "排序",
+                        onClick = { sortByPrice = !sortByPrice },
+                        modifier = Modifier.padding(end = 8.dp)
+                    )
                     Text(
                         text = if (sortByPrice) "按价格" else "按时间",
                         style = MaterialTheme.typography.bodySmall,
@@ -368,7 +371,7 @@ private fun WishGroupDrawerSheet(
     onRequestDelete: () -> Unit,
     onChildClick: (Asset) -> Unit
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    CangshuSheet(onDismiss = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -454,13 +457,14 @@ private fun WishGroupDrawerSheet(
             Spacer(Modifier.height(16.dp))
 
             // 往抽屉里加小心愿
-            Button(
+            GlassButton(
                 onClick = onAddChild,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                tinted = true
             ) {
-                Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp), tint = Color.White)
                 Spacer(Modifier.width(6.dp))
-                Text("添加小心愿")
+                Text("添加小心愿", color = Color.White)
             }
         }
     }
@@ -525,7 +529,7 @@ private fun WishDetailSheet(
     onConvert: () -> Unit,
     onDelete: () -> Unit
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    CangshuSheet(onDismiss = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -562,14 +566,15 @@ private fun WishDetailSheet(
 
             Spacer(Modifier.height(20.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(
+                GlassButton(
                     onClick = onDelete,
                     modifier = Modifier.weight(1f)
-                ) { Text("删除") }
-                Button(
+                ) { Text("删除", color = MaterialTheme.colorScheme.error) }
+                GlassButton(
                     onClick = onConvert,
-                    modifier = Modifier.weight(1.4f)
-                ) { Text("转为资产") }
+                    modifier = Modifier.weight(1.4f),
+                    tinted = true
+                ) { Text("转为资产", color = Color.White) }
             }
         }
     }

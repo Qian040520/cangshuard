@@ -16,12 +16,132 @@
     -webkit-user-select: none;
   }
 
-  /* ============ 舞台：纯黑背景 + 1350px 透视相机 ============ */
+  /* ============ 舞台：随机背景 + 1350px 透视相机 ============ */
   .stage {
-    position: fixed; inset: 0; background: #000;
+    position: fixed; inset: 0;
+    background: #0a0a0d;
     overflow: hidden; opacity: 0; transition: opacity .8s ease;
   }
   .stage.on { opacity: 1; }
+
+  /* ---- 背景层（z-index 最低，不挡卡片交互）---- */
+  .bg-layer {
+    position: absolute; inset: 0; pointer-events: none;
+    opacity: 0; transition: opacity 1.1s ease;
+  }
+  .stage.on .bg-layer.show { opacity: 1; }
+
+  /* 1. Orbital：轨道环 + 构造线（贴参考视频调性） */
+  .bg-orbital {
+    background:
+      radial-gradient(ellipse 140% 90% at 50% 50%, transparent 42%, rgba(255,255,255,0.04) 52%, transparent 62%),
+      radial-gradient(ellipse 80% 45% at 50% 50%, transparent 45%, rgba(255,100,200,0.06) 55%, transparent 70%),
+      radial-gradient(ellipse 60% 70% at 50% 50%, transparent 40%, rgba(100,180,255,0.05) 55%, transparent 72%),
+      repeating-linear-gradient(90deg, transparent 0, transparent 120px, rgba(255,255,255,0.025) 120px, rgba(255,255,255,0.025) 121px),
+      repeating-linear-gradient(0deg,  transparent 0, transparent 120px, rgba(255,255,255,0.025) 120px, rgba(255,255,255,0.025) 121px),
+      radial-gradient(circle at 50% 50%, #12121a 0%, #07070b 70%, #030305 100%);
+  }
+  .bg-orbital::before, .bg-orbital::after {
+    content: ''; position: absolute; left: 50%; top: 50%;
+    border: 1px solid rgba(255,255,255,0.08); border-radius: 50%;
+    transform: translate(-50%, -50%) rotateX(72deg);
+  }
+  .bg-orbital::before { width: 78%; height: 38%; box-shadow: 0 0 40px rgba(120,180,255,0.08) inset; }
+  .bg-orbital::after  { width: 55%; height: 26%; border-color: rgba(255,100,200,0.1); transform: translate(-50%,-50%) rotateX(72deg) rotateZ(35deg); }
+
+  /* 2. Nebula：深色星云弥散光斑 */
+  .bg-nebula {
+    background:
+      radial-gradient(circle at 20% 30%, rgba(90, 60, 180, 0.35) 0%, transparent 45%),
+      radial-gradient(circle at 80% 70%, rgba(200, 60, 120, 0.28) 0%, transparent 40%),
+      radial-gradient(circle at 60% 20%, rgba(60, 140, 200, 0.22) 0%, transparent 38%),
+      radial-gradient(circle at 30% 85%, rgba(180, 140, 60, 0.15) 0%, transparent 35%),
+      linear-gradient(180deg, #0a0712 0%, #050308 100%);
+    filter: blur(8px);
+  }
+
+  /* 3. Grid：透视网格 + 晕影 */
+  .bg-grid {
+    background:
+      radial-gradient(ellipse at 50% 100%, rgba(100,150,255,0.15) 0%, transparent 55%),
+      linear-gradient(180deg, #08080e 0%, #05050a 60%, #020204 100%);
+  }
+  .bg-grid::before {
+    content: ''; position: absolute; left: 0; right: 0; bottom: -10%; height: 60%;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.08) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.08) 1px, transparent 1px);
+    background-size: 60px 60px;
+    transform: perspective(600px) rotateX(62deg);
+    transform-origin: center bottom;
+    mask-image: linear-gradient(180deg, transparent 0%, #000 30%, #000 100%);
+    -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 30%, #000 100%);
+  }
+
+  /* 4. Grain：胶片噪点 + 渐变 */
+  .bg-grain {
+    background:
+      radial-gradient(ellipse at 50% 40%, #1a1a22 0%, #0a0a0e 55%, #050507 100%);
+  }
+  .bg-grain::before {
+    content: ''; position: absolute; inset: -50%;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.08 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+    background-size: 160px 160px;
+    mix-blend-mode: overlay;
+    opacity: 0.6;
+  }
+
+  /* 5. Prism：色散虹边光斑（glitch 感） */
+  .bg-prism {
+    background:
+      radial-gradient(circle at 50% 50%, rgba(255, 60, 100, 0.18) 0%, transparent 35%),
+      radial-gradient(circle at 52% 50%, rgba(60, 180, 255, 0.18) 0%, transparent 35%),
+      radial-gradient(circle at 48% 50%, rgba(100, 255, 180, 0.12) 0%, transparent 35%),
+      linear-gradient(135deg, #0d0a14 0%, #050408 100%);
+    filter: blur(2px);
+  }
+  .bg-prism::after {
+    content: ''; position: absolute; inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      rgba(0,0,0,0.15) 0px,
+      rgba(0,0,0,0.15) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+    mix-blend-mode: multiply;
+    opacity: 0.5;
+  }
+
+  /* 视频背景层：全屏铺满 */
+  .bg-video {
+    position: absolute;
+    left: 0; top: 0;
+    width: 100%; height: 100%;
+    object-fit: cover;
+    object-position: center center;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 1.2s ease;
+  }
+  .bg-video.show { opacity: 1; }
+
+  /* 径向暗角：中心保留视频亮度，四周暗化让卡片浮起 */
+  .bg-vignette {
+    position: absolute; inset: 0; pointer-events: none;
+    background:
+      radial-gradient(ellipse 75% 60% at 50% 45%,
+        rgba(0, 0, 0, 0) 0%,
+        rgba(0, 0, 0, 0) 30%,
+        rgba(0, 0, 0, 0.30) 60%,
+        rgba(0, 0, 0, 0.60) 82%,
+        rgba(0, 0, 0, 0.80) 100%
+      );
+    opacity: 0;
+    transition: opacity 1.2s ease;
+  }
+  .bg-vignette.show { opacity: 1; }
+
   .persp {
     position: relative; width: 100%; height: 100%;
     display: flex; align-items: center; justify-content: center;
@@ -48,33 +168,194 @@
 
   .layer { position: absolute; inset: 0; border-radius: 16px; pointer-events: none; }
 
-  /* 中间结构切片：灰色卡体（体积厚度） */
-  .layer.mid { background: #808080; border: 1px solid #808080; }
+  /* 中间结构切片：玻璃侧棱（体积厚度，斜视角呈层叠玻璃质感；正面视角近全透） */
+  .layer.mid {
+    background: linear-gradient(180deg, rgba(238, 246, 255, 0.035) 0%, rgba(170, 202, 240, 0.012) 100%);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+  }
 
-  /* 正反面 */
+  /* 正反面：液态玻璃体（近全透 + 边缘聚光 + 接触阴影，无 backdrop-filter） */
   .layer.face {
-    background: #0f0f0f;
-    border: 1px solid rgba(255, 255, 255, 0.15);
+    background: linear-gradient(168deg,
+      rgba(255, 255, 255, 0.070) 0%,
+      rgba(255, 255, 255, 0.016) 38%,
+      rgba(255, 255, 255, 0.010) 62%,
+      rgba(255, 255, 255, 0.045) 100%);
     overflow: hidden;
     backface-visibility: hidden;
     -webkit-backface-visibility: hidden;
-    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.15);
+    box-shadow:
+      /* 边缘聚光（透镜感）：内圈柔光 + 贴边亮线 */
+      inset 0 0 22px rgba(255, 255, 255, 0.10),
+      inset 0 0 2px rgba(255, 255, 255, 0.30),
+      /* 顶/底受光差 */
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.42),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.14),
+      /* 接触阴影 + 悬浮投影 */
+      0 1px 2px rgba(0, 0, 0, 0.45),
+      0 18px 50px rgba(0, 0, 0, 0.40);
+    transition: box-shadow .35s ease;
+  }
+  /* 聚焦时玻璃「变清」：边缘聚光收敛、投影加深 */
+  .card.focused .layer.face {
+    box-shadow:
+      inset 0 0 16px rgba(255, 255, 255, 0.14),
+      inset 0 0 2px rgba(255, 255, 255, 0.42),
+      inset 0 1.5px 0 rgba(255, 255, 255, 0.55),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.18),
+      0 1px 2px rgba(0, 0, 0, 0.50),
+      0 26px 70px rgba(0, 0, 0, 0.50);
   }
 
-  /* 用户图片：正面全幅 / 背面低透明度垫底（不用 blur，性能优先） */
+  /* 光谱 rim：亮弧随卡片朝向旋转（--la 由 JS 按 rotX/rotY 写入） */
+  .rim {
+    position: absolute; inset: 0; border-radius: 16px;
+    padding: 1.4px;
+    background: conic-gradient(from var(--la, 210deg),
+      rgba(255, 255, 255, 0.95) 0deg,
+      rgba(190, 225, 255, 0.35) 40deg,
+      rgba(255, 255, 255, 0.10) 95deg,
+      rgba(255, 190, 235, 0.22) 150deg,
+      rgba(255, 255, 255, 0.08) 200deg,
+      rgba(170, 235, 255, 0.30) 265deg,
+      rgba(255, 255, 255, 0.85) 330deg,
+      rgba(255, 255, 255, 0.95) 360deg);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    pointer-events: none;
+    opacity: .8;
+    transition: opacity .35s ease;
+  }
+  .card.focused .rim, .card.pressing .rim { opacity: 1; }
+
+  /* 玻璃材质层：镜面反射 + 斜向高光带，中间全透（边光由 .layer.face 负责） */
+  .glass {
+    position: absolute; inset: 0; border-radius: 16px; overflow: hidden;
+    background: transparent;
+    pointer-events: none;
+  }
+  /* 朝向跟随层：--lx/--ly 由 JS 写入，仅 transform 变化（合成器完成，不重绘） */
+  .glass .sheen {
+    position: absolute; inset: 0;
+    transform: translate3d(calc(var(--lx, 0) * 14%), calc(var(--ly, 0) * 10%), 0);
+  }
+  /* 镜面高光斑：一大团柔光，位置随卡片朝向滑动（真实玻璃的受光面） */
+  .glass .spec {
+    position: absolute; inset: -35%;
+    background: radial-gradient(closest-side,
+      rgba(255, 255, 255, 0.18) 0%,
+      rgba(255, 255, 255, 0.06) 45%,
+      rgba(255, 255, 255, 0) 68%);
+    transform: translate3d(calc(var(--lx, 0) * 26%), calc(var(--ly, 0) * 20%), 0);
+    opacity: .8;
+    transition: opacity .3s ease;
+  }
+  .card.focused .glass .spec, .card.pressing .glass .spec { opacity: 1; }
+  .card.live .glass .spec, .card.live .glass .sheen { will-change: transform; }
+  /* 主高光带：玻璃棱折射出的一道亮光（细而亮） */
+  .glass .band {
+    position: absolute; inset: -40%;
+    background: linear-gradient(112deg,
+      transparent 32%,
+      rgba(255, 255, 255, 0.12) 42%,
+      rgba(255, 255, 255, 0.45) 49%,
+      rgba(255, 255, 255, 0.12) 56%,
+      transparent 68%);
+    transform: translateX(-42%);
+  }
+  /* 次高光带：玻璃背面反射（更淡更偏下，制造厚度空间感） */
+  .glass .band2 {
+    position: absolute; inset: -40%;
+    background: linear-gradient(112deg,
+      transparent 58%,
+      rgba(255, 255, 255, 0.06) 64%,
+      rgba(255, 255, 255, 0.14) 68%,
+      rgba(255, 255, 255, 0.06) 72%,
+      transparent 78%);
+    transform: translateX(-38%);
+  }
+  /* 聚焦时高光带流动（液态感，两条带不同速度错开） */
+  .card.focused .glass .band { animation: bandDrift 5.5s ease-in-out infinite alternate; }
+  .card.focused .glass .band2 { animation: bandDrift2 7s ease-in-out infinite alternate; }
+  @keyframes bandDrift {
+    from { transform: translateX(-42%); }
+    to   { transform: translateX(42%); }
+  }
+  @keyframes bandDrift2 {
+    from { transform: translateX(-38%); }
+    to   { transform: translateX(46%); }
+  }
+
+  /* 用户图片：screen 混合 + 低透明，黑色完全透过去露出背景动画 */
   .bg-img {
     position: absolute; inset: 0; width: 100%; height: 100%;
     object-fit: cover; opacity: 0; transition: opacity .5s;
   }
-  .bg-img.show { opacity: 1; }
+  .bg-img.show { opacity: 0.55; }
+  /* 正面图片：极低透明度 + 提亮，黑色封面也能透出背景
+     不用 mix-blend-mode（3D preserve-3d 场景下部分 WebView 合成异常） */
+  .bg-img.card-img-front {
+    filter: brightness(1.35) contrast(0.9);
+  }
+  .bg-img.card-img-front.show { opacity: 0.18; }
+  /* 背面垫图磨砂：blur 一次性栅格化成静态纹理 */
+  .bg-img.card-img-back {
+    filter: blur(12px) saturate(1.6) brightness(1.1);
+    transform: scale(1.18);
+  }
+  .bg-img.card-img-back.show { opacity: 0.20; }
   .bg-fallback { position: absolute; inset: 0; border-radius: 16px; }
 
-  /* ---------- 背面信息面 ---------- */
-  .back-tint { position: absolute; inset: 0; background: rgba(8, 8, 12, 0.72); }
+  /* 正面信息（名称 + 价格） */
+  .front-info {
+    position: absolute; inset: 0; z-index: 15;
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    text-align: center; padding: 10% 12%;
+    color: #fff;
+    text-shadow:
+      0 1px 0 rgba(0, 0, 0, 0.9),
+      0 0 10px rgba(0, 0, 0, 0.75),
+      0 2px 16px rgba(0, 0, 0, 0.55);
+    transition: opacity .4s;
+  }
+  /* 轮播态时非聚焦卡文字稍淡，突出中心卡，减少重叠干扰 */
+  .card:not(.focused) .front-info { opacity: 0.85; }
+  .card.focused .front-info { opacity: 1; }
+  .fi-name {
+    font-size: max(16px, calc(var(--cw) * 0.075));
+    font-weight: 700;
+    letter-spacing: .05em;
+    line-height: 1.25;
+    overflow: hidden; text-overflow: ellipsis;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    margin-bottom: 8px;
+  }
+  .fi-price {
+    font-size: max(14px, calc(var(--cw) * 0.058));
+    font-weight: 600;
+    letter-spacing: .04em;
+    opacity: 0.92;
+  }
+  .back-tint { position: absolute; inset: 0; background: linear-gradient(165deg, rgba(6, 10, 16, 0.14) 0%, rgba(2, 4, 8, 0.38) 100%); }
   .info {
     position: absolute; inset: 0; z-index: 20; padding: calc(var(--cw) * 0.055);
     display: flex; flex-direction: column; justify-content: space-between;
     text-align: left;
+    /* 无 backdrop-filter 下的可读性兜底：只压暗上下文字带，中部保持全透 */
+    background: linear-gradient(180deg,
+      rgba(0, 0, 0, 0.30) 0%,
+      rgba(0, 0, 0, 0.05) 34%,
+      rgba(0, 0, 0, 0.05) 66%,
+      rgba(0, 0, 0, 0.32) 100%);
+    border-radius: 16px;
+    color: #fff;
+    font-weight: 500;
+    text-shadow:
+      0 1px 0 rgba(0, 0, 0, 0.9),
+      0 0 6px rgba(0, 0, 0, 0.75),
+      0 2px 12px rgba(0, 0, 0, 0.55);
   }
   .info .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
   .info .nm {
@@ -85,7 +366,7 @@
   .info .cat {
     margin-top: .35em;
     font-size: max(9px, calc(var(--cw) * 0.028)); font-weight: 400;
-    color: rgba(255, 255, 255, 0.55); letter-spacing: .08em;
+    color: rgba(255, 255, 255, 0.72); letter-spacing: .08em;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .info .price {
@@ -97,13 +378,13 @@
   .info .row {
     font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: max(9px, calc(var(--cw) * 0.026)); font-weight: 500;
-    color: rgba(255, 255, 255, 0.75); letter-spacing: .05em; white-space: nowrap;
+    color: rgba(255, 255, 255, 0.88); letter-spacing: .05em; white-space: nowrap;
     overflow: hidden; text-overflow: ellipsis;
   }
-  .info .row .lbl { color: rgba(255, 255, 255, 0.4); }
+  .info .row .lbl { color: rgba(255, 255, 255, 0.55); }
   .info .note {
     font-size: max(9px, calc(var(--cw) * 0.026)); font-weight: 300;
-    color: rgba(255, 255, 255, 0.55); letter-spacing: .04em;
+    color: rgba(255, 255, 255, 0.75); letter-spacing: .04em;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
 
@@ -151,6 +432,13 @@
 <body>
 
 <div class="stage" id="stage">
+  <video class="bg-video" id="bgVideo" muted playsinline loop preload="none"></video>
+  <div class="bg-vignette" id="bgVignette"></div>
+  <div class="bg-layer bg-orbital" data-bg="orbital"></div>
+  <div class="bg-layer bg-nebula"  data-bg="nebula"></div>
+  <div class="bg-layer bg-grid"    data-bg="grid"></div>
+  <div class="bg-layer bg-grain"   data-bg="grain"></div>
+  <div class="bg-layer bg-prism"   data-bg="prism"></div>
   <div class="persp">
     <div class="viewport" id="viewport"></div>
   </div>
@@ -177,7 +465,7 @@
    觅回 —— 3D 垂直循环卡片轮播（纯 CSS 3D）
    · 轮播态：连续 progress 圆形滚动 + smoothstep + 磁性停顿
    · 聚焦态：点击卡片居中放大，点卡片翻面，拖动自由旋转
-   · 性能：无 blur / 无 backdrop-filter，静止时脏检查跳帧
+   · 性能：无 backdrop-filter（磨砂为一次栅格化的静态纹理），静止时脏检查跳帧
    ============================================================ */
 
 // ---------- 安全区 inset ----------
@@ -239,6 +527,17 @@ function el(cls) {
   return d;
 }
 
+// 液态玻璃材质层：sheen（朝向跟随的高光带）+ spec（朝向跟随的镜面光斑）
+function buildGlass() {
+  const g = el('glass');
+  const sheen = el('sheen');
+  sheen.appendChild(el('band'));
+  sheen.appendChild(el('band2'));
+  g.appendChild(sheen);
+  g.appendChild(el('spec'));
+  return g;
+}
+
 BOOKS.forEach(function (book, i) {
   const card = el('card');
 
@@ -255,41 +554,31 @@ BOOKS.forEach(function (book, i) {
 
     if (isFront) {
       // ---------- 正面：用户图片全幅 ----------
-      const front = el('layer face');
+      const front = el('layer face front');
       front.style.transform = 'translateZ(' + zOff + 'px)';
 
-      const fb = el('bg-fallback');
-      fb.style.background = fallbackGrad(i, '2e');
-      front.appendChild(fb);
+      // 正面信息（书名 + 价格，大字醒目）
+      const frontInfo = el('front-info');
+      frontInfo.innerHTML =
+        '<div class="fi-name">' + (book.name || '未命名') + '</div>' +
+        '<div class="fi-price">¥ ' + Number(book.price || 0).toFixed(2) + '</div>';
+      front.appendChild(frontInfo);
 
-      const img = document.createElement('img');
-      img.className = 'bg-img card-img-front';
-      img.alt = '';
-      img.onerror = function () { img.classList.remove('show'); };
-      front.appendChild(img);
+      // 正面光谱 rim + 液态玻璃材质层
+      front.appendChild(el('rim'));
+      front.appendChild(buildGlass());
 
       card.appendChild(front);
     } else {
-      // ---------- 背面：个人信息面 ----------
-      const back = el('layer face');
+      // ---------- 背面：个人信息面（液态玻璃） ----------
+      const back = el('layer face back');
       back.style.transform = 'translateZ(' + zOff + 'px) rotateX(180deg)';
 
-      const fb = el('bg-fallback');
-      fb.style.background = fallbackGrad(i, '1a');
-      back.appendChild(fb);
-
-      // 封面图低透明度垫底（替代 blur，性能友好）
-      const img = document.createElement('img');
-      img.className = 'bg-img card-img-back';
-      img.alt = '';
-      img.style.opacity = '0.25';
-      img.style.transition = 'opacity .5s';
-      img.classList.add('show');
-      img.onload = function () { img.style.opacity = '0.25'; };
-      img.onerror = function () { img.style.opacity = '0'; };
-      back.appendChild(img);
-
       back.appendChild(el('back-tint'));
+
+      // 背面光谱 rim + 液态玻璃材质层（含镜面高光）
+      back.appendChild(el('rim'));
+      back.appendChild(buildGlass());
 
       const info = el('info');
       const cat = book.author || '藏品';
@@ -353,12 +642,7 @@ function ensureCover(i) {
   coverRequested[b.id] = true;
   try { MihuiNative.requestCover(b.id); } catch (e) {}
 }
-function updateCoverRequests(centerIdx) {
-  if (cardCount === 0) return;
-  for (let k = -3; k <= 3; k++) {
-    ensureCover(((centerIdx + k) % cardCount + cardCount) % cardCount);
-  }
-}
+function updateCoverRequests() {}
 // 背面图延迟到聚焦时才解码：正反面同图，全量双解码会翻倍位图内存
 function applyBackCover(idx) {
   const b = BOOKS[idx];
@@ -443,9 +727,24 @@ function carouselTransform(i, virtualActiveIndex, h) {
   };
 }
 
+const RAD = Math.PI / 180;
+
+// 受光方向：用 sin 保证翻到背面（180°）时光照镜像正确；量化后才写 var，避免每帧样式失效
+function setLightVars(card, rotX, rotY) {
+  const rx = Math.round(Math.sin(rotX * RAD) * 50) / 50;
+  const ry = Math.round(Math.sin(rotY * RAD) * 50) / 50;
+  const la = Math.round(210 + ry * 70 - rx * 20);
+  if (card._lx === rx && card._ly === ry && card._la === la) return;
+  card._lx = rx; card._ly = ry; card._la = la;
+  card.style.setProperty('--lx', rx);
+  card.style.setProperty('--ly', ry);
+  card.style.setProperty('--la', la + 'deg');
+}
+
 function applyCarouselTransform(card, tr) {
   const z = Math.round(tr.z);
   if (card._zIdx !== z) { card._zIdx = z; card.style.zIndex = z; } // zIndex 变更才写，省样式重算
+  setLightVars(card, tr.rotX, tr.rotY);
   card.style.transform =
     'translateY(' + tr.y.toFixed(2) + 'px) ' +
     'translateZ(' + tr.z.toFixed(2) + 'px) ' +
@@ -459,10 +758,12 @@ function setFocusTransform(rotX, rotY, anim) {
   if (!card) return;
   card.classList.toggle('anim', !!anim);
   card.style.zIndex = 9999;
+  setLightVars(card, rotX, rotY);
   card.style.transform =
     'translateY(0px) translateZ(' + FOCUS_Z + 'px) ' +
     'rotateX(' + rotX.toFixed(2) + 'deg) ' +
-    'rotateY(' + rotY.toFixed(2) + 'deg)';
+    'rotateY(' + rotY.toFixed(2) + 'deg) ' +
+    'scale(var(--ps, 1))';
 }
 
 // ---------- 聚焦 / 取消聚焦 ----------
@@ -480,7 +781,12 @@ function focusCard(i) {
     }
   });
   const card = cardsRefs[i];
-  if (card && !card._live) { card._live = true; card.classList.add('live'); }
+  // 接管该卡的 transform 管理：轮播循环不再负责它的可见性/合成层
+  if (card) {
+    if (!card._vis) { card._vis = true; card.style.visibility = 'visible'; }
+    if (!card._live) { card._live = true; card.classList.add('live'); }
+    card.classList.add('focused'); // 液态玻璃：聚焦时高光带开始流动
+  }
   ensureCover(i);      // 聚焦卡封面优先补
   applyBackCover(i);   // 背面图此刻才解码
   setFocusTransform(0, 0, true);
@@ -490,6 +796,8 @@ function focusCard(i) {
 function unfocusCard() {
   if (mode !== 'focus') return;
   const card = cardsRefs[focusedIdx];
+  if (card) card.classList.remove('focused');
+  clearPress();   // 受压形变归零：回轮播的卡不能带着压缩比例
   mode = 'carousel';
   var wasFocused = focusedIdx;
   focusedIdx = -1;
@@ -527,6 +835,28 @@ function renderLoop(now) {
   // 惯性阻尼
   mouse.x += (mouse.targetX - mouse.x) * 0.08;
   mouse.y += (mouse.targetY - mouse.y) * 0.08;
+
+  // 受压形变弹簧：按下快压、松手回弹过冲，量化后才写 --ps
+  if (pressCard) {
+    const t = pressDown ? PRESS_SCALE : 1;
+    const k = pressDown ? 0.34 : 0.28;
+    const d = pressDown ? 0.55 : 0.72;
+    pressVel = (pressVel + (t - pressScale) * k) * d;
+    pressScale += pressVel;
+    if (!pressDown && Math.abs(pressScale - 1) < 0.0008 && Math.abs(pressVel) < 0.0008) {
+      pressScale = 1; pressVel = 0;
+      pressCard.style.setProperty('--ps', 1);
+      pressCard.classList.remove('pressing');
+      pressCard._ps = 1;
+      pressCard = null;
+    } else {
+      const q = Math.round(pressScale * 1000) / 1000;
+      if (pressCard._ps !== q) {
+        pressCard._ps = q;
+        pressCard.style.setProperty('--ps', q);
+      }
+    }
+  }
 
   const h = window.innerHeight;
 
@@ -629,6 +959,25 @@ let lastMoveT = 0;
 let momentumTarget = null;  // 轮播甩动缓动目标
 let inertiaActive = false;  // 聚焦卡旋转惯性
 let vFlip = 0, vTilt = 0;   // 惯性角速度 度/帧
+// 液态玻璃受压形变：按下压缩到 PRESS_SCALE，松手弹簧回弹（带轻微过冲）
+let pressCard = null;
+let pressDown = false;
+let pressScale = 1;
+let pressVel = 0;
+const PRESS_SCALE = 0.965;
+
+// 立即中止形变（退出聚焦 / 手势取消）：不走回弹，比例直接归一
+function clearPress() {
+  pressDown = false;
+  pressScale = 1;
+  pressVel = 0;
+  if (pressCard) {
+    pressCard.classList.remove('pressing');
+    pressCard.style.setProperty('--ps', 1);
+    pressCard._ps = 1;
+    pressCard = null;
+  }
+}
 
 function hitCard(x, y) {
   const elm = document.elementFromPoint(x, y);
@@ -657,7 +1006,13 @@ window.addEventListener('pointerdown', function (e) {
     downOnFocusedCard = hitCard(e.clientX, e.clientY) === focusedIdx;
     if (downOnFocusedCard) {
       draggingCard = true;
-      cardsRefs[focusedIdx].classList.add('dragging'); // 拖动中禁 transition
+      const fc = cardsRefs[focusedIdx];
+      fc.classList.add('dragging'); // 拖动中禁 transition
+      // 液态玻璃受压：按下即向内压缩，边缘聚光变亮
+      pressCard = fc;
+      pressDown = true;
+      pressVel = 0;
+      fc.classList.add('pressing');
     }
   }
 });
@@ -709,6 +1064,7 @@ let carouselDragStart = null;
 window.addEventListener('pointerup', function (e) {
   if (!ptrDown) return;
   ptrDown = false;
+  pressDown = false;   // 松手：受压形变弹簧回弹（pressCard 由 renderLoop 收稳定后清理）
   const wasCardDrag = draggingCard;
   draggingCard = false;
   const wasCarouselDrag = draggingCarousel;
@@ -781,6 +1137,7 @@ window.addEventListener('pointercancel', function () {
   draggingCard = false;
   draggingCarousel = false;
   carouselDragStart = null;
+  clearPress();   // 手势被系统打断：形变直接中止，不播放回弹
   if (mode === 'focus') {
     const card = cardsRefs[focusedIdx];
     if (card) card.classList.remove('dragging');
@@ -795,9 +1152,55 @@ document.addEventListener('mouseleave', function () {
    App 桥
    ============================================================ */
 let started = false;
+const BG_VIDEOS = [
+  'bg/bg_nebula_mountains.mp4',
+  'bg/bg_dot_flower.mp4',
+  'bg/bg_particle_wave.mp4',
+  'bg/bg_lotus.mp4',
+  'bg/bg_energy_ring.mp4'
+];
+const BG_CSS = ['orbital', 'nebula', 'grid', 'grain', 'prism'];
+
 window.__start = function () {
   if (started) return;
   started = true;
+  const seed = (performance.now() * 9301 + Date.now() * 49297) % 233280 / 233280;
+  const video = document.getElementById('bgVideo');
+
+  // 视频背景 100% 启用
+  const vIdx = Math.floor(seed * BG_VIDEOS.length) % BG_VIDEOS.length;
+  const vignette = document.getElementById('bgVignette');
+  // 先随机显示一套 CSS 背景作为首帧兜底，避免视频加载前黑屏
+  const cssPick = BG_CSS[Math.floor(Math.random() * BG_CSS.length)];
+  document.querySelectorAll('.bg-layer').forEach(function (el) {
+    el.classList.toggle('show', el.getAttribute('data-bg') === cssPick);
+  });
+  video.src = BG_VIDEOS[vIdx];
+  video.load();
+  var videoShown = false;
+  function showVideo() {
+    if (videoShown) return;
+    videoShown = true;
+    var p = video.play();
+    if (p && p.catch) p.catch(function () {});
+    video.classList.add('show');
+    vignette.classList.add('show');
+    // 隐藏 CSS 背景层（视频在前面，CSS 兜底已完成使命）
+    document.querySelectorAll('.bg-layer').forEach(function (el) {
+      el.classList.remove('show');
+    });
+  }
+  video.addEventListener('loadeddata', showVideo);
+  video.addEventListener('canplay', showVideo);
+  video.addEventListener('error', function () {
+    // 出错时保留 CSS 兜底，不显示视频
+    video.classList.remove('show');
+    vignette.classList.remove('show');
+  });
+  // 兜底：如果 1.8 秒还没触发 loadeddata/canplay，也尝试播放（某些设备事件顺序不一致）
+  setTimeout(function () {
+    if (!videoShown && video.readyState >= 2) showVideo();
+  }, 1800);
   document.getElementById('stage').classList.add('on');
 };
 
@@ -807,6 +1210,18 @@ window.__requestExit = function () {
   exiting = true;
   hintEl.style.opacity = '0';
   document.getElementById('stage').classList.remove('on');
+  // 释放视频资源
+  const video = document.getElementById('bgVideo');
+  const vignette = document.getElementById('bgVignette');
+  if (video) {
+    video.classList.remove('show');
+    try { video.pause(); } catch (e) {}
+    setTimeout(function () {
+      video.removeAttribute('src');
+      video.load();
+    }, 900);
+  }
+  if (vignette) vignette.classList.remove('show');
   setTimeout(function () {
     try { MihuiNative.close(); } catch (e) {}
   }, 850);

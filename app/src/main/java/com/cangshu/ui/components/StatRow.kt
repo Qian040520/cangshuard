@@ -94,7 +94,7 @@ fun StatRow(
                 } else {
                     Text(
                         text = entry.value,
-                        style = valueStyle,
+                        style = valueStyle.copy(fontSize = valueStyle.fontSize * amountFontScale(entry.value)),
                         color = valueColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis

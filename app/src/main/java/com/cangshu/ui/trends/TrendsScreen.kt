@@ -22,6 +22,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -446,10 +448,19 @@ private fun DonutChart(
     onSliceTap: (DonutSlice) -> Unit
 ) {
     val total = data.sumOf { it.value }.coerceAtLeast(0.01)
+    // 自绘 Canvas 对读屏不可见：把分布摘要挂到 semantics 上
+    val desc = buildString {
+        append("环形图，共${data.size}组：")
+        data.forEach { s ->
+            append(s.label)
+            append(" ${String.format(java.util.Locale.CHINA, "%.0f", s.value / total * 100)}%；")
+        }
+    }
     Canvas(
         modifier = Modifier
             .fillMaxWidth()
             .height(180.dp)
+            .semantics { contentDescription = desc }
             .pointerInput(data) {
                 detectTapGestures { offset ->
                     val w = size.width.toFloat()

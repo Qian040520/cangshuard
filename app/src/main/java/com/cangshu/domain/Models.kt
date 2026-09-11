@@ -92,13 +92,14 @@ val Asset.dailyCost: Double
 val Asset.shouldCountInTotal: Boolean
     get() = !excludeFromTotal && !isSold
 
-/** 计入日均：未排除且服役中 */
+/** 计入日均：未排除且服役中（status 可能是旧 raw 或配置 id，归一化后比较） */
 val Asset.shouldCountInDaily: Boolean
-    get() = !excludeFromDailyCost && status == AssetStatus.IN_SERVICE.raw
+    get() = !excludeFromDailyCost &&
+        AssetStats.normalizeStatusId(status) == AssetStats.STATUS_IN_SERVICE
 
-/** 是否已卖出（兼容 status=sold 与 isSold 标记） */
+/** 是否已卖出（兼容 status=sold / s2 与 isSold 标记） */
 val Asset.isActuallySold: Boolean
-    get() = isSold || status == AssetStatus.SOLD.raw
+    get() = isSold || AssetStats.normalizeStatusId(status) == AssetStats.STATUS_SOLD
 
 /** 引用的全部图片文件路径（删除记录 / 清理孤儿缓存时用） */
 val Asset.imagePaths: List<String>

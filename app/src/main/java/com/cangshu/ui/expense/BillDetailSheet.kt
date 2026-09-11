@@ -7,9 +7,12 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.cangshu.domain.Bill
 import com.cangshu.ui.components.AssetImageView
+import com.cangshu.ui.components.CangshuSheet
+import com.cangshu.ui.components.GlassButton
 import com.cangshu.ui.components.formatCurrency
 import com.cangshu.ui.theme.AmountXLStyle
 import com.cangshu.ui.theme.expenseColor
@@ -28,7 +31,7 @@ fun BillDetailSheet(
     onDismiss: () -> Unit,
     onEdit: (Bill) -> Unit
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    CangshuSheet(onDismiss = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -63,19 +66,24 @@ fun BillDetailSheet(
 
             Spacer(Modifier.height(20.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(
+                GlassButton(
                     onClick = { viewModel.delete(bill); onDismiss() },
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.padding(end = 4.dp))
-                    Text("删除")
+                    Icon(
+                        Icons.Outlined.Delete, contentDescription = null,
+                        modifier = Modifier.padding(end = 4.dp),
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                    Text("删除", color = MaterialTheme.colorScheme.error)
                 }
-                Button(
+                GlassButton(
                     onClick = { onEdit(bill) },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    tinted = true
                 ) {
-                    Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.padding(end = 4.dp))
-                    Text("编辑")
+                    Icon(Icons.Outlined.Edit, contentDescription = null, modifier = Modifier.padding(end = 4.dp), tint = Color.White)
+                    Text("编辑", color = Color.White)
                 }
             }
         }

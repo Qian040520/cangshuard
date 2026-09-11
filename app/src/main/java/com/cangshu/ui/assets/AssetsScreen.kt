@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.automirrored.outlined.Sort
@@ -38,12 +39,13 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import com.cangshu.domain.Asset
-import com.cangshu.domain.AssetStatus
+import com.cangshu.domain.AssetStats
 import com.cangshu.domain.copyWithTimestamp
 import com.cangshu.domain.SortDirection
 import com.cangshu.domain.SortRule
@@ -54,10 +56,17 @@ import com.cangshu.ui.components.AssetImageView
 import com.cangshu.ui.components.CangshuChip
 import com.cangshu.ui.components.CangshuFab
 import com.cangshu.ui.components.CangshuSegmentedControl
+import com.cangshu.ui.components.CangshuSheet
 import com.cangshu.ui.components.EmptyState
+import com.cangshu.ui.components.GlassButton
 import com.cangshu.ui.components.GlassCard
+import com.cangshu.ui.components.GlassIconButton
+import com.cangshu.ui.components.GlassTextButton
 import com.cangshu.ui.components.OverviewCard
+import com.cangshu.ui.components.amountFontScale
 import com.cangshu.ui.components.formatCurrency
+import com.cangshu.ui.components.formatDailyCost
+import com.cangshu.ui.components.liquidGlass
 import com.cangshu.ui.components.listEntrance
 import com.cangshu.ui.components.rememberListEntrance
 import com.cangshu.ui.theme.cangshuTextFieldColors
@@ -104,12 +113,20 @@ fun AssetsScreen(
                 TopAppBar(
                     title = { Text("已选 ${selectedIds.size} 项") },
                     navigationIcon = {
-                        IconButton(onClick = { viewModel.exitSelectionMode() }) {
-                            Icon(Icons.Outlined.Close, contentDescription = "关闭")
-                        }
+                        GlassIconButton(
+                            icon = Icons.Outlined.Close,
+                            description = "关闭",
+                            onClick = { viewModel.exitSelectionMode() },
+                            modifier = Modifier.padding(start = 8.dp)
+                        )
                     },
                     actions = {
-                        TextButton(onClick = { viewModel.selectAll() }) { Text("全选") }
+                        GlassTextButton(
+                            text = "全选",
+                            tinted = false,
+                            onClick = { viewModel.selectAll() },
+                            modifier = Modifier.padding(end = 8.dp)
+                        )
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.primary,
@@ -127,16 +144,32 @@ fun AssetsScreen(
                             onValueChange = { viewModel.setSearchQuery(it) },
                             placeholder = { Text("搜索名称或标签") },
                             singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .liquidGlass(RoundedCornerShape(14.dp)),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                                unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                                focusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
+                                unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
+                                cursorColor = MaterialTheme.colorScheme.primary,
+                                focusedTextColor = textL1(),
+                                unfocusedTextColor = textL1(),
+                                focusedPlaceholderColor = textL3(),
+                                unfocusedPlaceholderColor = textL3()
+                            )
                         )
                     },
                     navigationIcon = {
-                        IconButton(onClick = {
-                            viewModel.setSearchQuery("")
-                            isSearching = false
-                        }) {
-                            Icon(Icons.Outlined.Close, contentDescription = "关闭搜索")
-                        }
+                        GlassIconButton(
+                            icon = Icons.Outlined.Close,
+                            description = "关闭搜索",
+                            onClick = {
+                                viewModel.setSearchQuery("")
+                                isSearching = false
+                            },
+                            modifier = Modifier.padding(start = 8.dp)
+                        )
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = androidx.compose.ui.graphics.Color.Transparent
@@ -152,16 +185,18 @@ fun AssetsScreen(
                         )
                     },
                     actions = {
-                        IconButton(onClick = { isShelfView = !isShelfView }) {
-                            Icon(
-                                if (isShelfView) Icons.Outlined.GridView else Icons.Outlined.ViewHeadline,
-                                contentDescription = if (isShelfView) "切换网格视图" else "切换书架视图",
-                                tint = textL2()
-                            )
-                        }
-                        IconButton(onClick = { isSearching = true }) {
-                            Icon(Icons.Outlined.Search, contentDescription = "搜索")
-                        }
+                        GlassIconButton(
+                            icon = if (isShelfView) Icons.Outlined.GridView else Icons.Outlined.ViewHeadline,
+                            description = if (isShelfView) "切换网格视图" else "切换书架视图",
+                            onClick = { isShelfView = !isShelfView },
+                            modifier = Modifier.padding(end = 8.dp)
+                        )
+                        GlassIconButton(
+                            icon = Icons.Outlined.Search,
+                            description = "搜索",
+                            onClick = { isSearching = true },
+                            modifier = Modifier.padding(end = 4.dp)
+                        )
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = androidx.compose.ui.graphics.Color.Transparent
@@ -251,7 +286,8 @@ fun AssetsScreen(
                                 viewModel.upsert(
                                     a.copy(
                                         status = statusRaw,
-                                        isSold = statusRaw == AssetStatus.SOLD.raw
+                                        isSold = AssetStats.normalizeStatusId(statusRaw) ==
+                                            AssetStats.STATUS_SOLD
                                     ).copyWithTimestamp()
                                 )
                             },
@@ -459,18 +495,24 @@ private fun ShelfCard(
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
             Spacer(Modifier.height(4.dp))
+            val priceText = formatCurrency(asset.price)
             Text(
-                text = formatCurrency(asset.price),
-                style = AmountMStyle,
-                color = textL1()
+                text = priceText,
+                style = AmountMStyle.copy(
+                    fontSize = AmountMStyle.fontSize * amountFontScale(priceText)
+                ),
+                color = textL1(),
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
             // 服役中才显示日均
             if (asset.shouldCountInDaily) {
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "¥${String.format(java.util.Locale.CHINA, "%.1f", asset.dailyCost)}/天",
+                    text = formatDailyCost(asset.dailyCost),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1
                 )
             }
         }
@@ -508,23 +550,23 @@ private fun AssetsHeader(
                 .padding(top = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            OutlinedButton(onClick = onShowSort) {
-                Icon(Icons.AutoMirrored.Outlined.Sort, contentDescription = null, modifier = Modifier.padding(end = 4.dp))
-                Text("排序")
+            GlassButton(onClick = onShowSort, modifier = Modifier.weight(1f)) {
+                Icon(Icons.AutoMirrored.Outlined.Sort, contentDescription = null, modifier = Modifier.padding(end = 4.dp), tint = textL2())
+                Text("排序", color = textL1())
             }
-            OutlinedButton(onClick = onShowTags) {
+            GlassButton(onClick = onShowTags, modifier = Modifier.weight(1f)) {
                 Icon(
                     Icons.AutoMirrored.Outlined.Label,
                     contentDescription = null,
                     modifier = Modifier.padding(end = 4.dp),
                     tint = if (activeTag != null) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant
+                    else textL2()
                 )
-                Text(if (activeTag != null) "标签：#$activeTag" else "标签")
+                Text(if (activeTag != null) "标签：#$activeTag" else "标签", color = textL1())
             }
-            OutlinedButton(onClick = onEnterSelection) {
-                Icon(Icons.Outlined.Checklist, contentDescription = null, modifier = Modifier.padding(end = 4.dp))
-                Text("批量")
+            GlassButton(onClick = onEnterSelection, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Outlined.Checklist, contentDescription = null, modifier = Modifier.padding(end = 4.dp), tint = textL2())
+                Text("批量", color = textL1())
             }
         }
 
@@ -630,7 +672,7 @@ private fun BatchCategorySheet(
     onDismiss: () -> Unit
 ) {
     var newCategory by remember { mutableStateOf("") }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    CangshuSheet(onDismiss = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -700,7 +742,7 @@ private fun BatchTagSheet(
     onDismiss: () -> Unit
 ) {
     var tagInput by remember { mutableStateOf("") }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    CangshuSheet(onDismiss = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -721,12 +763,13 @@ private fun BatchTagSheet(
                 colors = cangshuTextFieldColors()
             )
             Spacer(Modifier.height(12.dp))
-            Button(
+            GlassButton(
                 onClick = { if (tagInput.isNotBlank()) onConfirm(tagInput.trim()) },
                 modifier = Modifier.fillMaxWidth(),
+                tinted = true,
                 enabled = tagInput.isNotBlank()
             ) {
-                Text("应用到所选项目")
+                Text("应用到所选项目", color = Color.White)
             }
         }
     }
@@ -746,7 +789,7 @@ private fun SortSheet(
 ) {
     var selectedRule by remember { mutableStateOf(currentRule) }
     var selectedDirection by remember { mutableStateOf(currentDirection) }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    CangshuSheet(onDismiss = onDismiss) {
         Column(modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
             Text(
                 text = "排序",
@@ -789,11 +832,12 @@ private fun SortSheet(
             }
 
             Spacer(Modifier.height(12.dp))
-            Button(
+            GlassButton(
                 onClick = { onSelect(selectedRule, selectedDirection) },
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                tinted = true
             ) {
-                Text("完成")
+                Text("完成", color = Color.White)
             }
         }
     }
@@ -810,7 +854,7 @@ private fun TagFilterSheet(
     onSelect: (String?) -> Unit,
     onDismiss: () -> Unit
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    CangshuSheet(onDismiss = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

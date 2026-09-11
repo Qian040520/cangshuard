@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SelectableChipColors
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -197,15 +199,19 @@ fun GradientBackground(
  * - 圆角：胶囊形
  */
 @Composable
-fun cangshuFilterChipColors() = FilterChipDefaults.filterChipColors(
-    containerColor = SecondarySystemBackground,
-    labelColor = LabelPrimary,
-    iconColor = LabelSecondary,
-    selectedContainerColor = Accent,
-    selectedLabelColor = Color.White,
-    selectedLeadingIconColor = Color.White,
-    selectedTrailingIconColor = Color.White
-)
+fun cangshuFilterChipColors(): SelectableChipColors {
+    val isDark = LocalIsDark.current
+    return FilterChipDefaults.filterChipColors(
+        // 暗色下用深灰轨底 + 白字，避免浅灰胶囊在黑底上糊成一片
+        containerColor = if (isDark) trackColor() else SecondarySystemBackground,
+        labelColor = textL1(),
+        iconColor = textL2(),
+        selectedContainerColor = Accent,
+        selectedLabelColor = Color.White,
+        selectedLeadingIconColor = Color.White,
+        selectedTrailingIconColor = Color.White
+    )
+}
 
 /**
  * 输入框样式 — 苹果极简风格
@@ -213,16 +219,19 @@ fun cangshuFilterChipColors() = FilterChipDefaults.filterChipColors(
  * - 聚焦时无硬边框，靠底部细线指示
  */
 @Composable
-fun cangshuTextFieldColors() = OutlinedTextFieldDefaults.colors(
-    focusedBorderColor = Accent,
-    unfocusedBorderColor = Color.Transparent,
-    focusedContainerColor = SecondarySystemBackground,
-    unfocusedContainerColor = SecondarySystemBackground,
-    cursorColor = Accent,
-    focusedLabelColor = LabelSecondary,
-    unfocusedLabelColor = LabelTertiary,
-    focusedTextColor = LabelPrimary,
-    unfocusedTextColor = LabelPrimary,
-    focusedPlaceholderColor = LabelTertiary,
-    unfocusedPlaceholderColor = LabelTertiary
-)
+fun cangshuTextFieldColors(): TextFieldColors {
+    val isDark = LocalIsDark.current
+    return OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = Accent,
+        unfocusedBorderColor = Color.Transparent,
+        focusedContainerColor = if (isDark) DarkSecondarySystemBackground else SecondarySystemBackground,
+        unfocusedContainerColor = if (isDark) DarkSecondarySystemBackground else SecondarySystemBackground,
+        cursorColor = Accent,
+        focusedLabelColor = textL2(),
+        unfocusedLabelColor = textL3(),
+        focusedTextColor = textL1(),
+        unfocusedTextColor = textL1(),
+        focusedPlaceholderColor = textL3(),
+        unfocusedPlaceholderColor = textL3()
+    )
+}
