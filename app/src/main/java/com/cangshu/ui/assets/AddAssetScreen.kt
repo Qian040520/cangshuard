@@ -378,7 +378,8 @@ private fun AddAssetForm(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+                            // 与输入框同一可见容器色：surfaceVariant 在浅色下与页面灰底同值会"隐形"
+                            .background(cardBg())
                             .clickable { showDatePicker = true }
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
@@ -457,6 +458,8 @@ private fun AddAssetForm(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
+                            // 悬浮条同样遵循全局圆角规范，避免直角块（缺陷5/8）
+                            .clip(RoundedCornerShape(16.dp))
                             .background(cardBg())
                             .padding(vertical = 6.dp)
                     ) {

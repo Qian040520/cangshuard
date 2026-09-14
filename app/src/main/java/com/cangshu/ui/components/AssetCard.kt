@@ -185,6 +185,8 @@ private fun AssetCardBody(
         onClick = onClick,
         onLongClick = onLongClick,
         elevation = 1.dp,
+        // 卡后垫滑动操作层：半透明玻璃会透出操作色，保持实底
+        solid = true,
         contentPadding = PaddingValues(12.dp)
     ) {
         Row(verticalAlignment = Alignment.Top) {

@@ -4,10 +4,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SelectableChipColors
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -16,6 +18,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 
 /**
  * 全局暗色状态：由 CangshuTheme(darkTheme) 提供
@@ -117,6 +120,16 @@ private val DarkColorScheme = darkColorScheme(
     scrim = Color.Black
 )
 
+// ===== 全局圆角阶（缺陷8：统一圆角规范，M3 组件不再回落 4dp 近直角默认值）=====
+// extraSmall = 输入框 / 小控件；extraLarge = Sheet / 弹窗
+private val CangshuShapes = Shapes(
+    extraSmall = RoundedCornerShape(12.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(28.dp)
+)
+
 @Composable
 fun CangshuTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -129,6 +142,7 @@ fun CangshuTheme(
         MaterialTheme(
             colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
             typography = Typography,
+            shapes = CangshuShapes,
             content = content
         )
     }
@@ -224,8 +238,9 @@ fun cangshuTextFieldColors(): TextFieldColors {
     return OutlinedTextFieldDefaults.colors(
         focusedBorderColor = Accent,
         unfocusedBorderColor = Color.Transparent,
-        focusedContainerColor = if (isDark) DarkSecondarySystemBackground else SecondarySystemBackground,
-        unfocusedContainerColor = if (isDark) DarkSecondarySystemBackground else SecondarySystemBackground,
+        // 浅色容器必须区别于页面灰底（SecondarySystemBackground 与 PageBackground 同值会导致输入框"隐形"）
+        focusedContainerColor = if (isDark) DarkSecondarySystemBackground else SystemBackground,
+        unfocusedContainerColor = if (isDark) DarkSecondarySystemBackground else SystemBackground,
         cursorColor = Accent,
         focusedLabelColor = textL2(),
         unfocusedLabelColor = textL3(),

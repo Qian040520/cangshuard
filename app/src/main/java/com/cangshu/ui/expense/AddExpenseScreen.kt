@@ -41,6 +41,7 @@ import com.cangshu.ui.components.LoadingOverlay
 import com.cangshu.ui.components.RequiredLabel
 import com.cangshu.ui.components.SectionTitle
 import com.cangshu.ui.components.rememberCangshuToast
+import com.cangshu.ui.theme.cardBg
 import com.cangshu.ui.theme.cangshuFilterChipColors
 import com.cangshu.ui.theme.cangshuTextFieldColors
 import com.cangshu.ui.theme.textL2
@@ -321,7 +322,8 @@ private fun AddExpenseForm(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+                            // 与输入框同一可见容器色：surfaceVariant 在浅色下与页面灰底同值会"隐形"
+                            .background(cardBg())
                             .clickable { showDateTimePicker = true }
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically

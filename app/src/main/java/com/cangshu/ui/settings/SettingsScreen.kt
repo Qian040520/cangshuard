@@ -438,10 +438,10 @@ fun SettingsScreen(
             title = { Text("v$versionName 更新内容") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ChangelogItem("液态玻璃", "全局界面升级为 Apple 风格液态玻璃：底栏、顶栏按钮、搜索框、胶囊筛选、弹窗材质统一")
-                    ChangelogItem("弹窗模糊", "排序、筛选、详情等底部弹窗在支持的机型上叠加真背景模糊，其余机型自动回退厚材质")
-                    ChangelogItem("视觉修复", "金额长数字自动缩放防截断，暗色模式输入框、筛选标签、弹窗文字对比度全面修复")
-                    ChangelogItem("实时同步", "搜索与筛选时顶部汇总卡同步统计；资产详情弹窗实时跟随数据变化")
+                    ChangelogItem("玻璃新规格", "液态玻璃光学对齐新规格：近透明底、上下对称 1.4px 亮边描边、内嵌顶部高光，去除旧式外阴影，质感更透更净")
+                    ChangelogItem("底栏升级", "底部 Tab 新增 iOS 风格滑动玻璃指示器；修复切换页面时圆角玻璃条露出白色直角边的问题")
+                    ChangelogItem("弹窗霜化", "底部弹窗叠加真实画面内容的磨砂霜化效果并统一顶部圆角，不支持的机型自动回退厚材质")
+                    ChangelogItem("细节修复", "统一全局圆角阶、修复浅色输入框隐形、觅回冷启动数据竞态")
                 }
             },
             confirmButton = {

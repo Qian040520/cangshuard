@@ -70,6 +70,7 @@ import com.cangshu.ui.components.liquidGlass
 import com.cangshu.ui.components.listEntrance
 import com.cangshu.ui.components.rememberListEntrance
 import com.cangshu.ui.theme.cangshuTextFieldColors
+import com.cangshu.ui.theme.cardBg
 import com.cangshu.ui.theme.textL1
 import com.cangshu.ui.theme.AmountMStyle
 import com.cangshu.ui.theme.textL2
@@ -631,7 +632,11 @@ private fun SelectionBottomBar(
     onCategory: () -> Unit,
     onTag: () -> Unit
 ) {
-    Surface(tonalElevation = 3.dp) {
+    Surface(
+        color = cardBg(),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        tonalElevation = 3.dp
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

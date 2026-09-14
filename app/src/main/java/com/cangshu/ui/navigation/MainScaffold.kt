@@ -1,11 +1,13 @@
 package com.cangshu.ui.navigation
 
+import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
@@ -18,8 +20,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,6 +33,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -47,6 +52,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.shape.CircleShape
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -67,6 +73,8 @@ import com.cangshu.ui.assets.AssetDetailSheet
 import com.cangshu.ui.assets.AssetsScreen
 import com.cangshu.ui.ai.AiAssistantScreen
 import com.cangshu.ui.components.GlassBar
+import com.cangshu.ui.components.GlassTier
+import com.cangshu.ui.components.liquidGlass
 import com.cangshu.ui.expense.AddExpenseScreen
 import com.cangshu.ui.expense.BillDetailSheet
 import com.cangshu.ui.expense.ExpenseScreen
@@ -205,7 +213,7 @@ fun MainScaffold() {
     // 识别完成 → 跳转记账表单（从 ExpenseScreen 上移，磁贴与按钮共用同一出口）
     LaunchedEffect(Unit) {
         expenseViewModel.snapshotProcessed.collect { path ->
-            navController.navigate("add_expense?snapshotPath=$path")
+            navController.navigate("add_expense?snapshotPath=${Uri.encode(path)}")
         }
     }
 
@@ -250,19 +258,41 @@ fun MainScaffold() {
                         modifier = Modifier.fillMaxWidth(),
                         cornerRadius = 28.dp
                     ) {
-                        Row(
+                        BoxWithConstraints(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(64.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                                .height(64.dp)
                         ) {
-                            tabs.forEach { tab ->
-                                BottomTabItem(
-                                    tab = tab,
-                                    selected = currentRoute == tab.route,
-                                    onClick = { onTabClick(tab) },
-                                    modifier = Modifier.weight(1f)
-                                )
+                            val tabWidth = maxWidth / tabs.size
+                            val selectedIndex =
+                                tabs.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
+                            // iOS 风格透明圆形指示器：弹性跟随选中 Tab，液态玻璃材质
+                            val indicatorX by animateDpAsState(
+                                targetValue = tabWidth * selectedIndex + (tabWidth - 40.dp) / 2f,
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                    stiffness = Spring.StiffnessLow
+                                ),
+                                label = "tabIndicatorX"
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .offset(x = indicatorX, y = 6.dp)
+                                    .size(40.dp)
+                                    .liquidGlass(CircleShape, GlassTier.Compact)
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                tabs.forEach { tab ->
+                                    BottomTabItem(
+                                        tab = tab,
+                                        selected = currentRoute == tab.route,
+                                        onClick = { onTabClick(tab) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
                             }
                         }
                     }
@@ -516,13 +546,20 @@ private fun BottomTabItem(
         ),
         label = "tabIconScale"
     )
+    val interactionSource = remember { MutableInteractionSource() }
     Column(
         modifier = modifier
             .fillMaxHeight()
-            .clickable(onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+            // Apple 无 ripple：默认按压态是直角矩形色块，切在圆角玻璃条上会露出白/灰直角边；
+            // 选中反馈已由滑动圆形指示器 + 图标弹性缩放承担
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick
+            ),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        Spacer(Modifier.height(14.dp))
         Icon(
             tab.icon,
             contentDescription = tab.label,
@@ -531,7 +568,7 @@ private fun BottomTabItem(
                 .size(24.dp)
                 .scale(iconScale)
         )
-        Spacer(Modifier.height(3.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             tab.label,
             style = MaterialTheme.typography.labelSmall.copy(

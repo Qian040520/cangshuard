@@ -42,6 +42,7 @@ import com.google.gson.Gson
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -102,15 +103,16 @@ fun MihuiOverlay(assetsFlow: StateFlow<List<Asset>>, onExit: () -> Unit) {
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
 
-    // StateFlow(WhileSubscribed) 冷启动时 value 是空表占位：订阅后等 Room 真实发射，
-    // 数据库确实为空则 1s 超时兜底（此时空状态即为正确结果）
+    // StateFlow(WhileSubscribed) 冷启动时 value 是空表占位：drop(1) 跳过重放的占位值，
+    // 等本次订阅 Room 的第一次真实发射（空或非空都算决议完成）；
+    // 超时仅兜底"库确实为空且无新发射"，避免慢冷启动被误判为空表并把空 JSON 冻进 JS 桥
     var loaded by remember { mutableStateOf(false) }
     LaunchedEffect(assetsFlow) {
         if (assetsFlow.value.isNotEmpty()) {
             loaded = true
         } else {
             try {
-                withTimeout(1000) { assetsFlow.first { it.isNotEmpty() } }
+                withTimeout(1500) { assetsFlow.drop(1).first() }
             } catch (_: TimeoutCancellationException) {
             }
             loaded = true
