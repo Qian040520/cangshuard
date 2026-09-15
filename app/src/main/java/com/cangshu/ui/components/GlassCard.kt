@@ -139,7 +139,8 @@ fun GlassBar(
 ) {
     Box(
         modifier = modifier
-            .liquidGlass(RoundedCornerShape(cornerRadius), GlassTier.Prominent)
+            // 底栏在 NavHost source 之外，需同时折射背景与页面滚动内容
+            .liquidGlass(RoundedCornerShape(cornerRadius), GlassTier.Prominent, refractContent = true)
     ) {
         content()
     }

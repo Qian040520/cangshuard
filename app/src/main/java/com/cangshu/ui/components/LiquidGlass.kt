@@ -75,6 +75,8 @@ import com.cangshu.ui.theme.textL1
 import com.cangshu.ui.theme.textL3
 import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazeSourceRetention
+import dev.chrisbanes.haze.HazeSourceSelection
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.glass.GlassStyle
 import dev.chrisbanes.haze.glass.SurfaceProfile
@@ -111,7 +113,8 @@ enum class GlassTier {
 fun Modifier.liquidGlass(
     shape: Shape,
     tier: GlassTier = GlassTier.Compact,
-    tinted: Boolean = false
+    tinted: Boolean = false,
+    refractContent: Boolean = false
 ): Modifier {
     val isDark = LocalIsDark.current
     val prominent = tier == GlassTier.Prominent
@@ -140,30 +143,44 @@ fun Modifier.liquidGlass(
                 }
             )
             optics(
-                refractionStrength = if (prominent) 0.56f else 0.42f,
+                refractionStrength = if (prominent) 0.60f else 0.44f,
                 refractionHeightFraction = if (prominent) 0.22f else 0.18f,
-                refractionDisplacement = if (prominent) 14.dp else 10.dp,
-                depth = if (prominent) 0.18f else 0.10f,
-                blurRadius = if (prominent) 14.dp else 8.dp,
+                refractionDisplacement = if (prominent) 16.dp else 12.dp,
+                depth = if (prominent) 0.24f else 0.14f,
+                blurRadius = if (prominent) 20.dp else 14.dp,
                 refractionFoldStrength = if (prominent) 0.22f else 0.16f
             )
-            specularIntensity(if (prominent) 0.42f else 0.32f)
+            specularIntensity(if (prominent) 0.48f else 0.36f)
             ambientResponse(if (prominent) 0.38f else 0.28f)
             edgeSoftness(2.dp)
             surfaceProfile(SurfaceProfile.Squircle)
             chromaticAberrationStrength(if (prominent) 0.04f else 0.02f)
             contrast(0.04f)
             whitePoint(0.02f)
-            chromaMultiplier(0.96f)
+            // 色度增益 > 1：玻璃后的色彩被透镜放大（Apple 液态玻璃签名属性）
+            chromaMultiplier(if (prominent) 1.14f else 1.08f)
             contentNormalBlend(0.12f)
             specularExponent(28f)
             fresnelExponent(3.2f)
         }
     }
 
+    val input = remember(hazeState, refractContent) {
+        HazeInput.Sources(
+            state = hazeState,
+            // 页内玻璃（默认）：只采样 zIndex 0 的背景 source。NavHost(z1) 包含
+            // 元素自身，采样它会把运动中的内容（如分段滑块）的旧帧折射进玻璃，
+            // 产生幽灵残影/拖影；底栏等 source 外铬件传 refractContent=true。
+            selection = if (refractContent) HazeSourceSelection.Behind
+            else HazeSourceSelection.Behind.where { it.zIndex < 1f },
+            // 不保留已失效的旧帧，避免过渡动画期间玻璃重放出上一帧内容
+            retention = HazeSourceRetention.ClearWhenUnavailable
+        )
+    }
+
     return this
         .hazeGlass(
-            input = HazeInput.Sources(hazeState),
+            input = input,
             style = style
         )
         .clip(roundedShape)
@@ -288,8 +305,9 @@ fun GlassTextButton(
 }
 
 /**
- * 实心图标圆 — 顶栏 / 工具条图标按钮（iOS 导航按钮形态）
- * 页内图标按钮用实心材质（systemFill / tintActive 主蓝），玻璃只留给铬件
+ * 玻璃图标圆 — 顶栏 / 工具条图标按钮（iOS 导航按钮形态）
+ * 液态玻璃材质：折射真实背景（含自定义壁纸），玻璃不可用时回退静态可读材质；
+ * tintActive = 主操作态，保持实心主蓝（彩色只给主操作）
  */
 @Composable
 fun GlassIconButton(
@@ -307,7 +325,13 @@ fun GlassIconButton(
         modifier = modifier
             .size(36.dp)
             .scale(scale)
-            .background(if (tintActive) Accent else systemFill(), CircleShape)
+            .then(
+                if (tintActive) {
+                    Modifier.background(Accent, CircleShape)
+                } else {
+                    Modifier.liquidGlass(CircleShape, GlassTier.Compact)
+                }
+            )
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -367,7 +391,9 @@ fun CangshuSheet(
                     .clip(sheetTopShape)
                     .background(sheetGlassTint(blurEnabled, frost != null), sheetTopShape)
                     .drawBehind {
-                        // 1. 霜化底：1/8 降采样捕获双线性放大 = Apple 软磨砂 wash
+                        // 1. 霜化底：1/8 降采样捕获双线性放大 = Apple 软磨砂 wash。
+                        //    必须半透明绘制——位图捕的是未压暗的原亮度内容且不含 tint，
+                        //    不透明会盖住 tint，自定义背景越艳 Sheet 越失真（比周围亮、深度反了）
                         frost?.let {
                             drawImage(
                                 image = it,
@@ -375,6 +401,7 @@ fun CangshuSheet(
                                 srcSize = IntSize(it.width, it.height),
                                 dstOffset = IntOffset.Zero,
                                 dstSize = IntSize(size.width.toInt(), size.height.toInt()),
+                                alpha = 0.42f,
                                 filterQuality = FilterQuality.Medium
                             )
                         }

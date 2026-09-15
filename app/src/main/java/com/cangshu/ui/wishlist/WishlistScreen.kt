@@ -91,6 +91,7 @@ fun WishlistScreen(
     val itemCount = allWishes.count { !it.isWishGroup }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
                 title = {

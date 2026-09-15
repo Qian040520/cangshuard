@@ -18,6 +18,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.cangshu.ui.components.LocalLiquidGlassState
@@ -232,10 +233,13 @@ fun GradientBackground(
                         model = wallpaper,
                         contentDescription = null,
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                        // 毛玻璃感（QQ 音乐式）：blur 需要 API 31+，低版本自动退化为原图不崩溃
+                        // 毛玻璃感（QQ 音乐式）：blur 需要 API 31+，低版本自动退化为原图不崩溃。
+                        // scale(1.15) overscan：blur 在图层边缘会向内采样透明区造成脏边/块状伪影，
+                        // 放大后把边缘衰减区推出可视范围（壁纸本就是 Crop 裁切，轻微放大无损观感）
                         modifier = Modifier
                             .matchParentSize()
                             .blur(background.blurDp.dp)
+                            .scale(1.15f)
                     )
                 }
                 BackgroundType.DEFAULT -> Unit

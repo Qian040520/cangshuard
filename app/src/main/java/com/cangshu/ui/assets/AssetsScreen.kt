@@ -111,6 +111,7 @@ fun AssetsScreen(
     var isShelfView by remember { mutableStateOf(false) }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             if (isSelectionMode) {
                 TopAppBar(

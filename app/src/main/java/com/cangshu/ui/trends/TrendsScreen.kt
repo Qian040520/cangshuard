@@ -78,6 +78,7 @@ fun TrendsScreen(
     var mode by remember { mutableStateOf(TrendMode.ASSETS) }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
                 title = {

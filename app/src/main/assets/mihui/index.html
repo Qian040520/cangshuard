@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>觅回 · 藏品卡轮播</title>
+<title>觅回 · 藏品环游</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
@@ -150,6 +150,47 @@
   }
   .viewport { position: absolute; left: 50%; top: 50%; transform-style: preserve-3d; }
 
+  /* ============ 中心主标题（圆环态）与长弧段标题（弧态）============ */
+  .hero {
+    position: fixed; left: 50%; top: 46%;
+    transform: translate(-50%, -50%);
+    text-align: center; z-index: 1; pointer-events: none;
+    opacity: 0;
+    transition: opacity .3s ease;
+  }
+  .hero .ht {
+    font-size: 34px; font-weight: 200;
+    letter-spacing: 14px; text-indent: 14px;
+    color: rgba(255, 255, 255, 0.92);
+    text-shadow: 0 0 24px rgba(160, 190, 255, 0.25);
+  }
+  .hero .hs {
+    margin-top: 12px;
+    font-size: 10px; font-weight: 300;
+    letter-spacing: 5px; text-indent: 5px;
+    color: rgba(255, 255, 255, 0.42);
+  }
+  .sec-head {
+    position: fixed; left: 50%; top: calc(var(--sat, 28px) + 64px);
+    transform: translate(-50%, 24px);
+    text-align: center; z-index: 1; pointer-events: none;
+    opacity: 0; max-width: 82%;
+    transition: opacity .3s ease;
+  }
+  .sec-head .st {
+    font-size: 19px; font-weight: 600;
+    letter-spacing: 7px; text-indent: 7px;
+    color: rgba(255, 255, 255, 0.9);
+    text-shadow: 0 1px 0 rgba(0,0,0,0.6), 0 0 14px rgba(0,0,0,0.45);
+  }
+  .sec-head .ss {
+    margin-top: 9px;
+    font-size: 11px; font-weight: 300;
+    letter-spacing: 2px;
+    color: rgba(255, 255, 255, 0.55);
+    text-shadow: 0 1px 0 rgba(0,0,0,0.6);
+  }
+
   /* ============ 卡片 ============ */
   .card {
     position: absolute; left: 0; top: 0;
@@ -165,6 +206,8 @@
   /* 聚焦/返回/翻面吸附的平滑过渡；拖动时禁用 */
   .card.anim { transition: transform .5s cubic-bezier(.22, .61, .36, 1), opacity .4s; }
   .card.dragging { transition: opacity .4s !important; }
+  /* 进场/退场逐帧直写透明度与位移，禁用过渡避免拖尾 */
+  .card.hard { transition: none !important; }
   /* 仅可视窗口内的卡保留合成层：全量 will-change 在大藏书量下会撑爆 GPU 层数 */
   .card.live { will-change: transform; }
   /* 聚焦时其余卡片淡出 */
@@ -292,7 +335,7 @@
     to   { transform: translateX(46%); }
   }
 
-  /* 用户图片：screen 混合 + 低透明，黑色完全透过去露出背景动画 */
+  /* 用户图片：低透明，黑色完全透过去露出背景动画 */
   .bg-img {
     position: absolute; inset: 0; width: 100%; height: 100%;
     object-fit: cover; opacity: 0; transition: opacity .5s;
@@ -324,7 +367,7 @@
       0 2px 16px rgba(0, 0, 0, 0.55);
     transition: opacity .4s;
   }
-  /* 轮播态时非聚焦卡文字稍淡，突出中心卡，减少重叠干扰 */
+  /* 环游态时非聚焦卡文字稍淡，突出被点卡，减少重叠干扰 */
   .card:not(.focused) .front-info { opacity: 0.85; }
   .card.focused .front-info { opacity: 1; }
   .fi-name {
@@ -396,12 +439,10 @@
   .topbar {
     position: fixed; top: 0; left: 0; right: 0;
     padding: calc(var(--sat, 28px) + 14px) 20px 16px;
-    display: flex; align-items: center; justify-content: space-between;
+    display: flex; align-items: center; justify-content: flex-end;
     z-index: 100; pointer-events: none;
   }
   .topbar > * { pointer-events: auto; }
-  .title { font-size: 15px; font-weight: 600; letter-spacing: 6px; color: rgba(255, 255, 255, 0.85); }
-  .title small { display: block; font-size: 9px; font-weight: 300; letter-spacing: 3px; color: rgba(255, 255, 255, 0.45); margin-top: 3px; }
   .back-btn {
     width: 38px; height: 38px; border-radius: 50%;
     border: 1px solid rgba(255, 255, 255, 0.25);
@@ -443,21 +484,26 @@
   <div class="bg-layer bg-grid"    data-bg="grid"></div>
   <div class="bg-layer bg-grain"   data-bg="grain"></div>
   <div class="bg-layer bg-prism"   data-bg="prism"></div>
+  <div class="hero" id="hero">
+    <div class="ht">觅回</div>
+    <div class="hs">MI HUI · 滑动探索</div>
+  </div>
+  <div class="sec-head" id="secHead">
+    <div class="st">藏品长廊</div>
+    <div class="ss" id="secSub"></div>
+  </div>
   <div class="persp">
     <div class="viewport" id="viewport"></div>
   </div>
 </div>
 
 <div class="topbar">
-  <div class="title">觅回<small>MI HUI · 藏品</small></div>
   <div class="back-btn" id="backBtn">
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>
   </div>
 </div>
 
-<div class="hint" id="hint">
-  滑动切换 <span class="dot"></span> 点卡片查看 <span class="dot"></span> 再点翻面 <span class="dot"></span> 点空白返回
-</div>
+<div class="hint" id="hint"></div>
 
 <div class="empty" id="empty" hidden>
   <div class="t">藏书阁还是空的</div>
@@ -466,11 +512,36 @@
 
 <script>
 /* ============================================================
-   觅回 —— 3D 垂直循环卡片轮播（纯 CSS 3D）
-   · 轮播态：连续 progress 圆形滚动 + smoothstep + 磁性停顿
-   · 聚焦态：点击卡片居中放大，点卡片翻面，拖动自由旋转
-   · 性能：无 backdrop-filter（磨砂为一次栅格化的静态纹理），静止时脏检查跳帧
+   觅回 —— Scroll Morph Hero 藏品卡环游
+   （复刻 21st.dev · prashantsom75/scroll-morph-hero 三段式 morph）
+   · 圆环态：卡片环绕中心主标题结阵，待机慢速自转，左右拖拽旋转（惯性+磁性吸附）
+   · 长弧态：下拉把圆环展开成彩虹长弧落到屏底，继续下拉沿弧循环浏览全部藏品；
+             上拉逆向收回圆环；弧态顶部浮现段标题
+   · 进场：卡片自散点宇宙螺旋收拢成环；退场：逆向散回宇宙深处
+   · 聚焦：点卡片居中放大、再点翻面、拖动自由旋转、点空白返回
+   · 性能：无 backdrop-filter（磨砂为一次栅格化的静态纹理），
+           transform 每帧直写保证跟手，出屏/透明卡隐藏并让出合成层
    ============================================================ */
+
+// ---------- 可调参数（组件 Props）----------
+const CONFIG = {
+  RING_MAX: 12,             // 圆环最多陈列几张（超出者只在长弧态出现，自中心长出）
+  CIRCLE_R: 0.40,           // 圆环半径 × min(视口宽, 视口高)
+  CIRCLE_SCALE_MIN: 0.42,   // 圆环态卡片缩放下限（按环上间距自适应）
+  CIRCLE_SCALE_MAX: 0.62,   // 圆环态卡片缩放上限
+  ARC_R: 1.5,               // 长弧半径 × 视口宽（越大弧越平缓）
+  ARC_TOP: 0.80,            // 弧顶（居中卡中心）y × 视口高
+  ARC_SPACING: 0.78,        // 弧上相邻卡片间距 × 卡宽
+  ARC_CULL: 1.6,            // 弧上超出视口边缘多少卡宽后隐藏
+  MORPH_DRAG: 0.36,         // 圆环→长弧全程拖动距离 × 视口高
+  IDLE_SPIN: 0.00012,       // 圆环待机自转（卡位/帧）
+  FLING_MAX: 2,             // 甩动最多跨卡数
+  ENTRY_MS: 950,            // 进场：单卡螺旋收拢时长
+  ENTRY_STAGGER: 26,        // 进场：逐卡错峰
+  EXIT_MS: 520,             // 退场：单卡散回时长
+  EXIT_STAGGER: 14,         // 退场：逐卡错峰
+  FOCUS_SCALE_MAX: 1.4      // 聚焦放大上限
+};
 
 // ---------- 安全区 inset ----------
 try {
@@ -497,16 +568,29 @@ if (BOOKS.length === 0 && !window.MihuiNative) {
     { id: '4', name: '蓝牙耳机', author: '数码', price: 1899.00, date: '2023-12-01', days: 285, note: '降噪神器' },
     { id: '5', name: '智能手表', author: '数码', price: 2999.00, date: '2024-02-14', days: 209, note: '健康监测' },
     { id: '6', name: '相机镜头', author: '摄影', price: 5699.00, date: '2023-09-08', days: 369, note: '人像利器' },
-    { id: '7', name: '游戏机', author: '游戏', price: 3899.00, date: '2024-04-01', days: 163, note: '次世代体验' }
+    { id: '7', name: '游戏机', author: '游戏', price: 3899.00, date: '2024-04-01', days: 163, note: '次世代体验' },
+    { id: '8', name: '黑胶唱片', author: '音乐', price: 259.00, date: '2023-11-11', days: 310, note: '首版压盘' },
+    { id: '9', name: '钢笔', author: '文具', price: 680.00, date: '2024-06-01', days: 108, note: 'F 尖' },
+    { id: '10', name: '手账本', author: '文具', price: 128.00, date: '2024-02-20', days: 209, note: '定页 · A5' },
+    { id: '11', name: '乐高套装', author: '积木', price: 1699.00, date: '2023-10-01', days: 351, note: '已绝版' },
+    { id: '12', name: '羽毛球拍', author: '运动', price: 1099.00, date: '2024-04-15', days: 154, note: '4U5' },
+    { id: '13', name: '咖啡豆', author: '饮食', price: 88.00, date: '2024-07-01', days: 77, note: '耶加雪菲' },
+    { id: '14', name: '机械表', author: '腕表', price: 4200.00, date: '2022-08-15', days: 763, note: '已保养一次' }
   ];
 }
 
 const emptyEl = document.getElementById('empty');
 const hintEl = document.getElementById('hint');
+const heroEl = document.getElementById('hero');
+const secHeadEl = document.getElementById('secHead');
+const secSubEl = document.getElementById('secSub');
 if (BOOKS.length === 0) {
   emptyEl.hidden = false;
   hintEl.style.display = 'none';
+  heroEl.style.display = 'none';
+  secHeadEl.style.display = 'none';
 }
+secSubEl.textContent = '共 ' + BOOKS.length + ' 件藏品 · 滑动回溯时光';
 
 // ---------- 无封面时的暗彩渐变 ----------
 const CARD_COLORS = [
@@ -561,6 +645,11 @@ BOOKS.forEach(function (book, i) {
       const front = el('layer face front');
       front.style.transform = 'translateZ(' + zOff + 'px)';
 
+      const img = el('bg-img card-img-front');
+      img.style.background = fallbackGrad(i, '55');
+      img.classList.add('bg-fallback');
+      front.appendChild(img);
+
       // 正面信息（书名 + 价格，大字醒目）
       const frontInfo = el('front-info');
       frontInfo.innerHTML =
@@ -579,6 +668,11 @@ BOOKS.forEach(function (book, i) {
       back.style.transform = 'translateZ(' + zOff + 'px) rotateX(180deg)';
 
       back.appendChild(el('back-tint'));
+
+      const backImg = el('bg-img card-img-back');
+      backImg.style.background = fallbackGrad(i, '35');
+      backImg.classList.add('bg-fallback');
+      back.appendChild(backImg);
 
       // 背面光谱 rim + 液态玻璃材质层（含镜面高光）
       back.appendChild(el('rim'));
@@ -610,8 +704,61 @@ BOOKS.forEach(function (book, i) {
   cardsRefs.push(card);
 });
 
-// ---------- 响应式尺寸 ----------
+// ---------- 封面按需加载：环游态全卡可见，进场即全量请求（桥侧串行解码） ----------
+const coverRequested = {};
+const coverData = {};
+function ensureAllCovers() {
+  for (let i = 0; i < cardCount; i++) {
+    const b = BOOKS[i];
+    if (!b || !b.hasCover || coverRequested[b.id]) continue;
+    coverRequested[b.id] = true;
+    try { MihuiNative.requestCover(b.id); } catch (e) {}
+  }
+}
+// 背面图延迟到聚焦时才解码：正反面同图，全量双解码会翻倍位图内存
+function applyBackCover(idx) {
+  const b = BOOKS[idx];
+  const card = cardsRefs[idx];
+  if (!b || !card) return;
+  const backImg = card.querySelector('.card-img-back');
+  if (backImg && !backImg.getAttribute('src') && coverData[b.id]) {
+    backImg.src = coverData[b.id];
+  }
+}
+
+/* ============================================================
+   状态机：ring（环游：圆环 ↔ 长弧 morph）/ focus（聚焦）
+   ============================================================ */
+let mode = 'ring';
+let ringFloat = 0;          // 圆环旋转量（卡位为单位，连续）
+let momentumSpinTarget = null;
+let morph = 0;              // 圆环(0) ↔ 长弧(1)
+let morphTarget = 0;
+let arcFloat = 0;           // 弧上滚动量（卡位为单位）
+let momentumArcTarget = null;
+let focusedIdx = -1;
+let flipAngle = 0;          // 聚焦卡累计翻转角（0=正面, 180=背面）
+let tiltAngle = 0;          // 聚焦卡侧倾角（松手回 0）
+let returnUntil = 0;        // unfocus 后该时间戳前循环跳过该卡（等过渡完成）
+let entryBegun = false;     // 进场（散点→圆环）是否已启动
+let entryStart = 0;
+let entryFast = false;      // 进场中被手势打断：剩余收拢加速完成
+let exiting = false;
+
+const TWO_PI = Math.PI * 2;
+
+function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+function smoothstep(t) { return t * t * (3 - 2 * t); }
+// 最短路径角差插值（morph 时卡片转正不走远路）
+function lerpAngle(a, b, t) {
+  return a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
+}
+
+// ---------- 响应式尺寸与几何 ----------
 let metrics = { cardW: 336, cardH: 211 };
+// 每卡的散点宇宙落点（进场起点/退场终点），resize 时重掷保持都在屏内
+const scatters = [];
+
 function handleResize() {
   const w = window.innerWidth;
   const h = window.innerHeight;
@@ -622,7 +769,37 @@ function handleResize() {
   cardW = Math.min(336, Math.max(150, cardW));
   const cardH = Math.round(cardW / 1.5925);
 
-  metrics = { cardW: cardW, cardH: cardH };
+  const ringCount = Math.min(Math.max(cardCount, 1), CONFIG.RING_MAX);
+  const R = Math.min(w, h) * CONFIG.CIRCLE_R;
+  const spacing = TWO_PI * R / ringCount;
+  const arcR = w * CONFIG.ARC_R;
+
+  metrics = {
+    vw: w, vh: h,
+    cardW: cardW, cardH: cardH,
+    cx: w / 2, cy: h * 0.46,
+    ringCount: ringCount,
+    R: R,
+    ringScale: clamp(spacing / cardW * 1.5, CONFIG.CIRCLE_SCALE_MIN, CONFIG.CIRCLE_SCALE_MAX),
+    ringPxPerCard: spacing,
+    arcR: arcR,
+    arcCy: h * CONFIG.ARC_TOP + arcR,
+    arcStep: clamp(cardW * CONFIG.ARC_SPACING / arcR, 0.12, 0.42),
+    morphPx: h * CONFIG.MORPH_DRAG,
+    focusScale: clamp(w * 0.66 / cardW, 1.0, CONFIG.FOCUS_SCALE_MAX),
+    cullX: w / 2 + cardW * CONFIG.ARC_CULL
+  };
+  metrics.arcPxPerCard = metrics.arcStep * arcR;
+
+  scatters.length = 0;
+  for (let i = 0; i < cardCount; i++) {
+    scatters.push({
+      x: metrics.cx + (Math.random() * 2 - 1) * (w * 0.46 - cardW * 0.15),
+      y: metrics.cy + (Math.random() * 2 - 1) * (h * 0.40),
+      rot: (Math.random() * 2 - 1) * 2.4,
+      scale: 0.8 + Math.random() * 0.35
+    });
+  }
 
   document.documentElement.style.setProperty('--cw', cardW + 'px');
   viewport.style.width = cardW + 'px';
@@ -637,103 +814,102 @@ function handleResize() {
 handleResize();
 window.addEventListener('resize', handleResize);
 
-// ---------- 封面按需加载：只请求可视窗口（±3）内的卡，转动到再补 ----------
-const coverRequested = {};
-const coverData = {};
-function ensureCover(i) {
-  const b = BOOKS[i];
-  if (!b || !b.hasCover || coverRequested[b.id]) return;
-  coverRequested[b.id] = true;
-  try { MihuiNative.requestCover(b.id); } catch (e) {}
-}
-function updateCoverRequests() {}
-// 背面图延迟到聚焦时才解码：正反面同图，全量双解码会翻倍位图内存
-function applyBackCover(idx) {
-  const b = BOOKS[idx];
-  const card = cardsRefs[idx];
-  if (!b || !card) return;
-  const backImg = card.querySelector('.card-img-back');
-  if (backImg && !backImg.getAttribute('src') && coverData[b.id]) {
-    backImg.src = coverData[b.id];
-  }
-}
+// ---------- 单卡布局：散点 ×(intro) → 圆环 ×(1-morph) → 长弧 ----------
+const _ring = { x: 0, y: 0, rot: 0, scale: 1, o: 1 };
+const _arc = { x: 0, y: 0, rot: 0, scale: 1, o: 1 };
 
-/* ============================================================
-   状态机：carousel（轮播） / focus（聚焦）
-   ============================================================ */
-let mode = 'carousel';
-let progress = 0;
-let focusedIdx = -1;
-let flipAngle = 0;     // 聚焦卡累计翻转角（0=正面, 180=背面）
-let tiltAngle = 0;     // 聚焦卡侧倾角（松手回 0）
-let returnUntil = 0;   // unfocus 后该时间戳前循环跳过该卡（等过渡完成）
-
-const mouse = { x: 0, y: 0, targetX: 0, targetY: 0 };
-
-// ---------- 轮播位置计算（1:1 参考算法）----------
-const GAP = 36;
-const PEEK = -55;
-const PERSP_D = 1350;
-const FOCUS_Z = 520;
-
-function carouselTransform(i, virtualActiveIndex, h) {
-  let offset = i - virtualActiveIndex;
-  const halfCount = cardCount / 2;
-  while (offset > halfCount) offset -= cardCount;
-  while (offset < -halfCount) offset += cardCount;
-
-  const absOffset = Math.abs(offset);
-  const sign = Math.sign(offset);
-  const cardH = metrics.cardH;
-
-  if (absOffset > 3.0) return null; // 出屏隐藏
-
-  let y = 0, z = 0, rot = 0;
-
-  if (absOffset <= 1) {
-    const t = absOffset;
-    const eT = t * t * (3 - 2 * t);
-    y = -sign * (eT * (cardH + GAP));
-    z = 400 + eT * (220 - 400);
-    rot = eT * 132;
-  } else if (absOffset <= 2) {
-    const t = absOffset - 1;
-    const eT = t * t * (3 - 2 * t);
-    const zStart = 220, rotStart = 132, zEnd = -60, rotEnd = 175;
-    const sEnd = PERSP_D / (PERSP_D - zEnd);
-    const yEnd = (h / 2 - PEEK) / sEnd - (cardH / 2);
-    y = -sign * ((cardH + GAP) + eT * (yEnd - (cardH + GAP)));
-    z = zStart + eT * (zEnd - zStart);
-    rot = rotStart + eT * (rotEnd - rotStart);
+function ringState(i, o) {
+  if (i < metrics.ringCount) {
+    const a = (i - ringFloat) * TWO_PI / metrics.ringCount;
+    o.x = metrics.cx + Math.sin(a) * metrics.R;
+    o.y = metrics.cy - Math.cos(a) * metrics.R;
+    o.rot = a;
+    o.scale = metrics.ringScale;
+    o.o = 1;
   } else {
-    const t = Math.min(absOffset - 2, 1);
-    const eT = t * t * (3 - 2 * t);
-    const zStart = -60, rotStart = 175, zEnd3 = -250, rotEnd3 = 195;
-    const sEnd2 = PERSP_D / (PERSP_D - zStart);
-    const yEnd2 = (h / 2 - PEEK) / sEnd2 - (cardH / 2);
-    const sEnd3 = PERSP_D / (PERSP_D - zEnd3);
-    const yEnd3 = (h / 2 + 100) / sEnd3 + (cardH / 2);
-    y = -sign * (yEnd2 + eT * (yEnd3 - yEnd2));
-    z = zStart + eT * (zEnd3 - zStart);
-    rot = rotStart + eT * (rotEnd3 - rotStart);
+    // 超出圆环容量的卡：环游态藏在中心（透明），morph 时自中心沿弧长出
+    const k = i - metrics.ringCount;
+    o.x = metrics.cx + Math.sin(k * 1.7) * metrics.R * 0.18;
+    o.y = metrics.cy - Math.cos(k * 1.3) * metrics.R * 0.18;
+    o.rot = 0;
+    o.scale = 0.3;
+    o.o = 0;
   }
+}
 
-  const localRot = -sign * rot;
-  const centerFactor = Math.max(0, 1 - absOffset);
-  const tiltX = -mouse.y * 12 * centerFactor;
-  const tiltY = mouse.x * 15 * centerFactor;
+function arcState(i, o) {
+  const phi = (i - arcFloat) * metrics.arcStep;
+  o.x = metrics.cx + Math.sin(phi) * metrics.arcR;
+  o.y = metrics.arcCy - Math.cos(phi) * metrics.arcR;
+  o.rot = phi;
+  o.scale = 1;
+  o.o = 1;
+}
 
+// 进场/退场进度：s=1 完全散点，s=0 归位（outBack 允许轻微过冲产生螺旋回弹）
+function introOf(card, now) {
+  if (card._out != null) {
+    const p = clamp((now - card._out) / CONFIG.EXIT_MS, 0, 1);
+    return p * p * p; // easeInCubic：加速散回宇宙
+  }
+  if (card._in == null) return 0;
+  if (now < card._in) return 1; // 尚未轮到：停在散点
+  // 进场中被手势打断：剩余收拢加速完成（借用退场时长）
+  const ms = entryFast ? CONFIG.EXIT_MS : CONFIG.ENTRY_MS;
+  const p = clamp((now - card._in) / ms, 0, 1);
+  if (p >= 1) {
+    card._in = null;
+    if (card._hard) { card._hard = false; card.classList.remove('hard'); }
+    return 0;
+  }
+  const t = p - 1;
+  return 1 - (1 + 2.70158 * t * t * t + 1.70158 * t * t); // easeOutBack（过冲）
+}
+
+function computeState(i, now) {
+  const card = cardsRefs[i];
+  ringState(i, _ring);
+  arcState(i, _arc);
+  const m = smoothstep(morph);
+  let x = _ring.x + (_arc.x - _ring.x) * m;
+  let y = _ring.y + (_arc.y - _ring.y) * m;
+  let rot = lerpAngle(_ring.rot, _arc.rot, m);
+  let scale = _ring.scale + (_arc.scale - _ring.scale) * m;
+  let op = _ring.o + (1 - _ring.o) * m;
+
+  if (card && !card._noIntro) {
+    const s = introOf(card, now);
+    if (s !== 0) {
+      const st = scatters[i] || _ring;
+      x = x + (st.x - x) * s;
+      y = y + (st.y - y) * s;
+      rot = lerpAngle(rot, st.rot, Math.min(s, 1));
+      scale = scale + (st.scale - scale) * s;
+      op = op + (0.32 - op) * Math.min(s, 1);
+    }
+  }
+  // 布局坐标按屏幕系计算；卡片 transform 的原点是 viewport 中心（屏幕中心），此处折回
   return {
-    y: y, z: z,
-    rotX: localRot + tiltX,
-    rotY: tiltY,
-    centerFactor: centerFactor
+    x: x - metrics.vw / 2,
+    y: y - metrics.vh / 2,
+    rot: rot,
+    scale: scale,
+    op: op,
+    zY: y
   };
 }
 
-const RAD = Math.PI / 180;
+// 变换串：所有写入路径（环游/聚焦/返回）保持同一函数序列，CSS transition 才能插值
+function txString(st) {
+  return 'translate3d(' + st.x.toFixed(1) + 'px,' + st.y.toFixed(1) + 'px,0) ' +
+         'rotateZ(' + st.rot.toFixed(3) + 'rad) ' +
+         'rotateX(0deg) rotateY(0deg) ' +
+         'scale(' + st.scale.toFixed(3) + ')';
+}
 
-// 受光方向：用 sin 保证翻到背面（180°）时光照镜像正确；量化后才写 var，避免每帧样式失效
+// 受光方向：圆环上用卡片方位角驱动 rim 亮弧环绕扫光；sin 保证翻面（180°）光照镜像正确。
+// 量化后才写 var，避免每帧样式失效
+const RAD = Math.PI / 180;
 function setLightVars(card, rotX, rotY) {
   const rx = Math.round(Math.sin(rotX * RAD) * 50) / 50;
   const ry = Math.round(Math.sin(rotY * RAD) * 50) / 50;
@@ -745,18 +921,36 @@ function setLightVars(card, rotX, rotY) {
   card.style.setProperty('--la', la + 'deg');
 }
 
-function applyCarouselTransform(card, tr) {
-  const z = Math.round(tr.z);
-  if (card._zIdx !== z) { card._zIdx = z; card.style.zIndex = z; } // zIndex 变更才写，省样式重算
-  setLightVars(card, tr.rotX, tr.rotY);
-  card.style.transform =
-    'translateY(' + tr.y.toFixed(2) + 'px) ' +
-    'translateZ(' + tr.z.toFixed(2) + 'px) ' +
-    'rotateX(' + tr.rotX.toFixed(2) + 'deg) ' +
-    'rotateY(' + tr.rotY.toFixed(2) + 'deg) ' +
-    'rotateZ(-3deg)';
+function applyState(card, st) {
+  const zi = 100 + Math.round(st.zY * 0.4);
+  if (card._zIdx !== zi) { card._zIdx = zi; card.style.zIndex = zi; }
+  setLightVars(card, st.rot / RAD, st.rot / RAD * 0.5);
+  card.style.opacity = st.op.toFixed(3);
+  card._op = st.op;
+  card.style.transform = txString(st);
 }
 
+// ---------- 进场 / 退场（散点宇宙 ⇄ 圆环） ----------
+function startEntry() {
+  if (entryBegun || cardCount === 0) return;
+  entryBegun = true;
+  entryStart = performance.now();
+  cardsRefs.forEach(function (c, i) {
+    if (i >= metrics.ringCount) { c._noIntro = true; return; } // 超编卡不参与进场
+    c._in = entryStart + 200 + i * CONFIG.ENTRY_STAGGER;
+    c._hard = true;
+    c.classList.add('hard');
+  });
+}
+function scatterOut() {
+  cardsRefs.forEach(function (c, i) {
+    c._out = performance.now() + i * CONFIG.EXIT_STAGGER;
+    c._hard = true;
+    c.classList.add('hard');
+  });
+}
+
+// ---------- 聚焦 / 取消聚焦 / 翻面 ----------
 function setFocusTransform(rotX, rotY, anim) {
   const card = cardsRefs[focusedIdx];
   if (!card) return;
@@ -764,13 +958,11 @@ function setFocusTransform(rotX, rotY, anim) {
   card.style.zIndex = 9999;
   setLightVars(card, rotX, rotY);
   card.style.transform =
-    'translateY(0px) translateZ(' + FOCUS_Z + 'px) ' +
-    'rotateX(' + rotX.toFixed(2) + 'deg) ' +
-    'rotateY(' + rotY.toFixed(2) + 'deg) ' +
-    'scale(var(--ps, 1))';
+    'translate3d(0px,0px,0) rotateZ(0rad) ' +
+    'rotateX(' + rotX.toFixed(2) + 'deg) rotateY(' + rotY.toFixed(2) + 'deg) ' +
+    'scale(calc(var(--fs, 1) * var(--ps, 1)))';
 }
 
-// ---------- 聚焦 / 取消聚焦 ----------
 function focusCard(i) {
   if (mode === 'focus' && focusedIdx === i) return;
   mode = 'focus';
@@ -785,14 +977,17 @@ function focusCard(i) {
     }
   });
   const card = cardsRefs[i];
-  // 接管该卡的 transform 管理：轮播循环不再负责它的可见性/合成层
   if (card) {
     if (!card._vis) { card._vis = true; card.style.visibility = 'visible'; }
     if (!card._live) { card._live = true; card.classList.add('live'); }
+    card.style.setProperty('--fs', metrics.focusScale.toFixed(3));
     card.classList.add('focused'); // 液态玻璃：聚焦时高光带开始流动
   }
   ensureCover(i);      // 聚焦卡封面优先补
   applyBackCover(i);   // 背面图此刻才解码
+  // 标题让位：聚焦玻璃卡是全透材质，主/段标题会透卡浮字，聚焦期隐藏
+  heroEl.style.opacity = '0';
+  secHeadEl.style.opacity = '0';
   setFocusTransform(0, 0, true);
   try { MihuiNative.haptic(); } catch (e) {}
 }
@@ -800,25 +995,31 @@ function focusCard(i) {
 function unfocusCard() {
   if (mode !== 'focus') return;
   const card = cardsRefs[focusedIdx];
-  if (card) card.classList.remove('focused');
-  clearPress();   // 受压形变归零：回轮播的卡不能带着压缩比例
-  mode = 'carousel';
-  var wasFocused = focusedIdx;
+  if (card) {
+    card.classList.remove('focused');
+    card.style.setProperty('--fs', 1);
+  }
+  clearPress();   // 受压形变归零：回环游的卡不能带着压缩比例
+  mode = 'ring';
+  const wasFocused = focusedIdx;
   focusedIdx = -1;
   flipAngle = 0;
   tiltAngle = 0;
   inertiaActive = false;
-  momentumTarget = null;
   cardsRefs.forEach(function (c) { c.classList.remove('dimmed'); });
+  // 重置标题缓存：让循环下一帧立即重写恢复标题
+  lastHeroO = -1;
+  lastSecO = -1;
   if (card) {
     if (!card._live) { card._live = true; card.classList.add('live'); } // 回位过渡期保留合成层
-    // 让它平滑过渡回轮播位置：先设目标，等过渡完成后再交还循环
-    const tr = carouselTransform(wasFocused, lastVirtualActive, window.innerHeight);
-    if (tr) {
-      card.classList.add('anim');
-      card.classList.remove('dragging');
-      applyCarouselTransform(card, tr);
-    }
+    // 让它平滑过渡回环游位置：先设目标，等过渡完成后再交还循环
+    const st = computeState(wasFocused, performance.now());
+    card.classList.add('anim');
+    card.classList.remove('dragging');
+    card.style.zIndex = 100 + Math.round(st.zY * 0.4);
+    card.style.opacity = st.op.toFixed(3);
+    card._op = st.op;
+    card.style.transform = txString(st);
     returnUntil = performance.now() + 520;
   }
   try { MihuiNative.haptic(); } catch (e) {}
@@ -832,14 +1033,9 @@ function flipFocused() {
 }
 
 // ---------- 渲染循环 ----------
-let lastVirtualActive = 0;
-let lastCenterIdx = -999;
+let lastHeroO = -1, lastSecO = -1, hintZone = '';
 
 function renderLoop(now) {
-  // 惯性阻尼
-  mouse.x += (mouse.targetX - mouse.x) * 0.08;
-  mouse.y += (mouse.targetY - mouse.y) * 0.08;
-
   // 受压形变弹簧：按下快压、松手回弹过冲，量化后才写 --ps
   if (pressCard) {
     const t = pressDown ? PRESS_SCALE : 1;
@@ -862,48 +1058,78 @@ function renderLoop(now) {
     }
   }
 
-  const h = window.innerHeight;
-
-  if (mode === 'carousel') {
-    if (momentumTarget !== null) {
-      // 甩动缓动到目标卡
-      progress += (momentumTarget - progress) * 0.16;
-      if (Math.abs(momentumTarget - progress) < 0.0025) {
-        progress = momentumTarget;
-        momentumTarget = null;
+  if (mode === 'ring') {
+    // ---- 旋转 / morph / 弧滚动的缓动与吸附 ----
+    if (momentumSpinTarget !== null) {
+      ringFloat += (momentumSpinTarget - ringFloat) * 0.16;
+      if (Math.abs(momentumSpinTarget - ringFloat) < 0.002) {
+        ringFloat = momentumSpinTarget;
+        momentumSpinTarget = null;
       }
-    } else if (!draggingCarousel) {
-      progress += 0.0016; // 待机慢速自转
+    } else if (!dragAxis && morphTarget === 0 && morph < 0.02 && !exiting) {
+      ringFloat += CONFIG.IDLE_SPIN; // 待机慢速自转
     }
 
-    // 中心卡变化时补齐可视窗口的封面请求
-    const centerIdx = Math.round(progress);
-    if (centerIdx !== lastCenterIdx) {
-      lastCenterIdx = centerIdx;
-      updateCoverRequests(centerIdx);
+    if (!dragAxis) {
+      if (morphTarget === 0) {
+        morph += (0 - morph) * 0.14;
+        if (morph < 0.001) morph = 0;
+        arcFloat += (0 - arcFloat) * 0.14; // 收回圆环时弧上滚动同步归零
+        if (arcFloat < 0.001) arcFloat = 0;
+      } else {
+        morph += (1 - morph) * 0.14;
+        if (morph > 0.999) morph = 1;
+        if (momentumArcTarget !== null) {
+          arcFloat += (momentumArcTarget - arcFloat) * 0.16;
+          if (Math.abs(momentumArcTarget - arcFloat) < 0.002) {
+            arcFloat = momentumArcTarget;
+            momentumArcTarget = null;
+          }
+        }
+      }
     }
-
-    const roundedIndex = Math.round(progress);
-    const diffFromRound = progress - roundedIndex;
-    const easedDiff = Math.sign(diffFromRound) * Math.pow(Math.abs(diffFromRound) * 2, 4.2) / 2;
-    const virtualActiveIndex = roundedIndex + easedDiff;
-    lastVirtualActive = virtualActiveIndex;
 
     for (let i = 0; i < cardCount; i++) {
       const card = cardsRefs[i];
       if (!card) continue;
       // 刚 unfocus 的卡在过渡期内跳过（避免打断 CSS transition）
       if (now < returnUntil && card._returning) continue;
-      const tr = carouselTransform(i, virtualActiveIndex, h);
-      if (!tr) {
-        // 出屏：释放合成层 + 隐藏，双保险省 GPU
+      const st = computeState(i, now);
+      const off = Math.abs(st.x) > metrics.cullX ||
+                  st.y < -metrics.cardH * 2 || st.y > metrics.vh + metrics.cardH * 2;
+      if (off || st.op < 0.02) {
+        // 出屏/全透明：释放合成层 + 隐藏，双保险省 GPU
         if (card._live) { card._live = false; card.classList.remove('live'); }
         if (card._vis) { card._vis = false; card.style.visibility = 'hidden'; }
         continue;
       }
       if (!card._live) { card._live = true; card.classList.add('live'); }
       if (!card._vis) { card._vis = true; card.style.visibility = 'visible'; }
-      applyCarouselTransform(card, tr);
+      applyState(card, st);
+    }
+
+    // ---- 中心主标题 / 段标题 / 提示文案随 morph 淡切 ----
+    const mE = smoothstep(morph);
+    const entryGate = entryBegun
+      ? clamp((now - entryStart - CONFIG.ENTRY_MS * 0.45) / 500, 0, 1)
+      : 0;
+    const heroO = entryGate * (1 - Math.min(1, mE * 1.45));
+    const secO = clamp((mE - 0.55) / 0.35, 0, 1);
+    if (Math.abs(heroO - lastHeroO) > 0.01) {
+      lastHeroO = heroO;
+      heroEl.style.opacity = heroO.toFixed(3);
+    }
+    if (Math.abs(secO - lastSecO) > 0.01) {
+      lastSecO = secO;
+      secHeadEl.style.opacity = secO.toFixed(3);
+      secHeadEl.style.transform = 'translate(-50%, ' + ((1 - secO) * 24).toFixed(1) + 'px)';
+    }
+    const zone = mE > 0.5 ? 'arc' : 'ring';
+    if (zone !== hintZone && !exiting) {
+      hintZone = zone;
+      hintEl.innerHTML = zone === 'arc'
+        ? '上下滑动浏览全部藏品'
+        : '左右滑动旋转 <span class="dot"></span> 点卡片查看 <span class="dot"></span> 再点翻面';
     }
   } else if (inertiaActive) {
     // 聚焦卡旋转惯性：角速度衰减，停后吸附整面
@@ -937,30 +1163,32 @@ unfocusCard = function () {
   setTimeout(function () {
     cardsRefs.forEach(function (c) {
       c._returning = false;
-      c.classList.remove('anim'); // 交还轮播循环直写，保证跟手
+      c.classList.remove('anim'); // 交还循环直写，保证跟手
     });
   }, 540);
 };
 
 /* ============================================================
    统一 Pointer 交互
-   · 轮播态：垂直滑动切换（甩动带惯性跨卡）；点卡片 → 聚焦
+   · 环游态：左右拖拽旋转圆环（甩动带惯性跨卡）；
+             上下拖拽驱动 morph：下拉展开成长弧、继续下拉沿弧循环，上拉收回
    · 聚焦态：点卡片 → 翻面；拖卡片 → 自由旋转（松手带惯性）；
-             快速竖向轻扫 → 甩回轮播；点空白 → 返回
+             快速竖向轻扫 → 甩回环游；点空白 → 返回
    ============================================================ */
 let ptrDown = false;
 let ptrStartX = 0, ptrStartY = 0;
 let ptrLastX = 0, ptrLastY = 0;
 let ptrMoved = false;
-let draggingCarousel = false;
-let draggingCard = false;
+let dragAxis = null;        // 'spin'（旋转圆环） | 'scroll'（morph/弧滚动）
 let downOnFocusedCard = false;
 const TAP_THRESHOLD = 10;
-const ROT_K = 0.45; // 度/像素
+const AXIS_THRESHOLD = 12;
+const ROT_K = 0.45; // 度/像素（聚焦卡旋转）
 let ptrDownTime = 0;        // 手势起始时间（轻扫判定用）
 let velX = 0, velY = 0;     // 平滑指针速度 px/ms
 let lastMoveT = 0;
-let momentumTarget = null;  // 轮播甩动缓动目标
+let spinStart = 0;          // 手势起始的 ringFloat
+let virtStart = 0;          // 手势起始的虚拟滚动量（px）：morph 段 + 弧段折算
 let inertiaActive = false;  // 聚焦卡旋转惯性
 let vFlip = 0, vTilt = 0;   // 惯性角速度 度/帧
 // 液态玻璃受压形变：按下压缩到 PRESS_SCALE，松手弹簧回弹（带轻微过冲）
@@ -1001,7 +1229,9 @@ window.addEventListener('pointerdown', function (e) {
   ptrMoved = false;
   ptrStartX = ptrLastX = e.clientX;
   ptrStartY = ptrLastY = e.clientY;
-  momentumTarget = null;   // 新手势打断进行中的动量/惯性
+  momentumSpinTarget = null;  // 新手势打断进行中的动量/惯性
+  momentumArcTarget = null;
+  momentumTarget = null;
   inertiaActive = false;
   velX = 0; velY = 0;
   lastMoveT = ptrDownTime = performance.now();
@@ -1009,7 +1239,7 @@ window.addEventListener('pointerdown', function (e) {
   if (mode === 'focus') {
     downOnFocusedCard = hitCard(e.clientX, e.clientY) === focusedIdx;
     if (downOnFocusedCard) {
-      draggingCard = true;
+      dragAxis = null;
       const fc = cardsRefs[focusedIdx];
       fc.classList.add('dragging'); // 拖动中禁 transition
       // 液态玻璃受压：按下即向内压缩，边缘聚光变亮
@@ -1018,20 +1248,23 @@ window.addEventListener('pointerdown', function (e) {
       pressVel = 0;
       fc.classList.add('pressing');
     }
+    return;
   }
+
+  // 环游态：进场未完成时手势把剩余收拢加速，随后照常可拖
+  if (entryBegun) {
+    const t = performance.now();
+    if (!entryFast && cardsRefs.some(function (c) { return c._in != null && t < c._in + CONFIG.ENTRY_MS; })) {
+      entryFast = true;
+    }
+  }
+  dragAxis = null;
+  spinStart = ringFloat;
+  virtStart = morph * metrics.morphPx + arcFloat * metrics.arcPxPerCard;
 });
 
 window.addEventListener('pointermove', function (e) {
-  if (!ptrDown) {
-    // 桌面鼠标悬停视差
-    if (mode === 'carousel') {
-      const rx = (e.clientX - window.innerWidth / 2) / (window.innerWidth / 2);
-      const ry = (e.clientY - window.innerHeight / 2) / (window.innerHeight / 2);
-      mouse.targetX = Math.max(-1, Math.min(1, rx));
-      mouse.targetY = Math.max(-1, Math.min(1, ry));
-    }
-    return;
-  }
+  if (!ptrDown) return;
 
   const dx = e.clientX - ptrLastX;
   const dy = e.clientY - ptrLastY;
@@ -1048,31 +1281,46 @@ window.addEventListener('pointermove', function (e) {
   velY = 0.6 * velY + 0.4 * (dy / dtMs);
   lastMoveT = nowT;
 
-  if (mode === 'focus' && draggingCard) {
-    // 聚焦卡自由旋转：水平→侧倾，垂直→翻转
-    tiltAngle += dx * ROT_K;
-    flipAngle -= dy * ROT_K;
-    setFocusTransform(flipAngle, tiltAngle, false);
+  if (mode === 'focus') {
+    if (downOnFocusedCard && ptrMoved) {
+      // 聚焦卡自由旋转：水平→侧倾，垂直→翻转
+      tiltAngle += dx * ROT_K;
+      flipAngle -= dy * ROT_K;
+      setFocusTransform(flipAngle, tiltAngle, false);
+    }
     return;
   }
 
-  if (mode === 'carousel' && ptrMoved) {
-    // 轮播滑动：下拉（clientY 增大）→ progress 增 → 上方卡流入中心
-    draggingCarousel = true;
-    if (!carouselDragStart) { carouselDragStart = { p: progress, y: ptrStartY }; }
-    progress = carouselDragStart.p + (e.clientY - ptrStartY) / (metrics.cardH + GAP);
+  if (mode !== 'ring') return;
+
+  // 首次越过阈值时锁定手势轴，避免旋转与 morph 互相误触
+  if (!dragAxis && ptrMoved && Math.hypot(totalDx, totalDy) > AXIS_THRESHOLD) {
+    dragAxis = Math.abs(totalDy) >= Math.abs(totalDx) ? 'scroll' : 'spin';
   }
+  if (!dragAxis) return;
+
+  if (dragAxis === 'spin') {
+    // 圆环旋转：跟随手指，松手由惯性吸附
+    ringFloat = spinStart - totalDx / metrics.ringPxPerCard;
+    return;
+  }
+
+  // 虚拟滚动：morph 段 + 弧段一条轴；深入弧后允许横向分量辅助滚动
+  let d = totalDy;
+  if (virtStart > metrics.morphPx) d -= totalDx * 0.6;
+  const virt = virtStart + d;
+  morph = clamp(virt / metrics.morphPx, 0, 1);
+  morphTarget = morph;
+  arcFloat = Math.max(0, virt - metrics.morphPx) / metrics.arcPxPerCard;
 });
-let carouselDragStart = null;
 
 window.addEventListener('pointerup', function (e) {
   if (!ptrDown) return;
   ptrDown = false;
   pressDown = false;   // 松手：受压形变弹簧回弹（pressCard 由 renderLoop 收稳定后清理）
-  const wasCardDrag = draggingCard;
-  draggingCard = false;
-  const wasCarouselDrag = draggingCarousel;
-  draggingCarousel = false;
+  const wasAxis = dragAxis;
+  const wasCardDrag = mode === 'focus' && downOnFocusedCard;
+  dragAxis = null;
 
   if (mode === 'focus') {
     const card = cardsRefs[focusedIdx];
@@ -1083,7 +1331,7 @@ window.addEventListener('pointerup', function (e) {
       const speed = Math.hypot(velX, velY);
       const totalDx = e.clientX - ptrStartX;
       const totalDy = e.clientY - ptrStartY;
-      // 快速竖向轻扫 = 甩回轮播（横向快甩保留给旋转惯性）
+      // 快速竖向轻扫 = 甩回环游（横向快甩保留给旋转惯性）
       if (speed > 1.3 && dtTotal < 350 &&
           Math.abs(totalDy) > Math.abs(totalDx) * 1.2 && Math.abs(totalDy) > 50) {
         unfocusCard();
@@ -1108,23 +1356,35 @@ window.addEventListener('pointerup', function (e) {
       if (hit === focusedIdx) {
         flipFocused();          // 点卡片 → 翻面
       } else {
-        unfocusCard();          // 点空白/别的卡 → 返回侧边
+        unfocusCard();          // 点空白/别的卡 → 返回环游
       }
     } else {
-      // 空白处划动：视为想退出
+      // 空白处划动：视为想退出聚焦
       unfocusCard();
     }
     return;
   }
 
-  if (mode === 'carousel') {
-    if (wasCarouselDrag) {
-      carouselDragStart = null;
-      // 甩动惯性：松手速度换算整卡推进量（最多跨 2 张），缓动到位
-      const perCard = metrics.cardH + GAP;
-      const advance = Math.max(-2, Math.min(2, velY * 240 / perCard));
-      momentumTarget = Math.round(progress + advance);
-      try { MihuiNative.haptic(); } catch (e) {}
+  if (mode === 'ring') {
+    if (wasAxis === 'spin' && ptrMoved) {
+      // 甩动惯性：松手速度换算整卡推进量（最多跨 CONFIG.FLING_MAX 张），缓动吸附
+      const advance = clamp(-velX * 240 / metrics.ringPxPerCard, -CONFIG.FLING_MAX, CONFIG.FLING_MAX);
+      momentumSpinTarget = Math.round(ringFloat + advance);
+      try { MihuiNative.haptic(); } catch (e2) {}
+      return;
+    }
+    if (wasAxis === 'scroll' && ptrMoved) {
+      // 投影松手速度决定去向：morph 段吸附圆环/长弧，弧段按卡位吸附
+      const virt = virtStart + (e.clientY - ptrStartY) -
+                   (virtStart > metrics.morphPx ? (e.clientX - ptrStartX) * 0.6 : 0);
+      const proj = virt + velY * 260;
+      if (proj <= metrics.morphPx) {
+        morphTarget = proj > metrics.morphPx * 0.5 ? 1 : 0;
+      } else {
+        morphTarget = 1;
+        momentumArcTarget = Math.round((proj - metrics.morphPx) / metrics.arcPxPerCard);
+      }
+      try { MihuiNative.haptic(); } catch (e2) {}
       return;
     }
     if (!ptrMoved) {
@@ -1138,18 +1398,17 @@ window.addEventListener('pointerup', function (e) {
 
 window.addEventListener('pointercancel', function () {
   ptrDown = false;
-  draggingCard = false;
-  draggingCarousel = false;
-  carouselDragStart = null;
+  // 手势被打断时 morph 停在半程：吸附到最近的稳定态，避免永久悬停
+  if (dragAxis === 'scroll') {
+    morphTarget = morph > 0.5 ? 1 : 0;
+    if (morphTarget === 1) momentumArcTarget = Math.round(arcFloat);
+  }
+  dragAxis = null;
   clearPress();   // 手势被系统打断：形变直接中止，不播放回弹
   if (mode === 'focus') {
     const card = cardsRefs[focusedIdx];
     if (card) card.classList.remove('dragging');
   }
-});
-
-document.addEventListener('mouseleave', function () {
-  mouse.targetX = 0; mouse.targetY = 0;
 });
 
 /* ============================================================
@@ -1176,8 +1435,8 @@ window.__start = function () {
   const vignette = document.getElementById('bgVignette');
   // 先随机显示一套 CSS 背景作为首帧兜底，避免视频加载前黑屏
   const cssPick = BG_CSS[Math.floor(Math.random() * BG_CSS.length)];
-  document.querySelectorAll('.bg-layer').forEach(function (el) {
-    el.classList.toggle('show', el.getAttribute('data-bg') === cssPick);
+  document.querySelectorAll('.bg-layer').forEach(function (elm) {
+    elm.classList.toggle('show', elm.getAttribute('data-bg') === cssPick);
   });
   video.src = BG_VIDEOS[vIdx];
   video.load();
@@ -1190,8 +1449,8 @@ window.__start = function () {
     video.classList.add('show');
     vignette.classList.add('show');
     // 隐藏 CSS 背景层（视频在前面，CSS 兜底已完成使命）
-    document.querySelectorAll('.bg-layer').forEach(function (el) {
-      el.classList.remove('show');
+    document.querySelectorAll('.bg-layer').forEach(function (elm) {
+      elm.classList.remove('show');
     });
   }
   video.addEventListener('loadeddata', showVideo);
@@ -1206,14 +1465,23 @@ window.__start = function () {
     if (!videoShown && video.readyState >= 2) showVideo();
   }, 1800);
   document.getElementById('stage').classList.add('on');
+  startEntry();
+  ensureAllCovers();
 };
 
-let exiting = false;
 window.__requestExit = function () {
   if (exiting) return;
   exiting = true;
   hintEl.style.opacity = '0';
-  document.getElementById('stage').classList.remove('on');
+  heroEl.style.transition = 'opacity .5s ease';
+  heroEl.style.opacity = '0';
+  secHeadEl.style.transition = 'opacity .5s ease';
+  secHeadEl.style.opacity = '0';
+  scatterOut(); // 卡片散回宇宙深处（模板散点态逆向复用）
+  // 舞台晚一拍再淡出：先让散场动画可见，随后整体隐去
+  setTimeout(function () {
+    document.getElementById('stage').classList.remove('on');
+  }, 280);
   // 释放视频资源
   const video = document.getElementById('bgVideo');
   const vignette = document.getElementById('bgVignette');
@@ -1248,11 +1516,17 @@ window.__applyCover = function (id, dataUrl) {
   if (mode === 'focus' && focusedIdx === idx) applyBackCover(idx);
 };
 
+// 封面按需加载的单卡补发（环游态全量已在 __start 请求，聚焦时兜底补一次）
+function ensureCover(i) {
+  const b = BOOKS[i];
+  if (!b || !b.hasCover || coverRequested[b.id]) return;
+  coverRequested[b.id] = true;
+  try { MihuiNative.requestCover(b.id); } catch (e) {}
+}
+
 if (!window.MihuiNative) {
   setTimeout(function () { window.__start(); }, 100);
   setTimeout(function () { hintEl.style.opacity = '0'; }, 8000);
-} else {
-  updateCoverRequests(Math.round(progress)); // 首屏只取可视窗口封面，转动到再按需补
 }
 </script>
 </body>

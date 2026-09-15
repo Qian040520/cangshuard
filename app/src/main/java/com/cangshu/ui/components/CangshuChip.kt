@@ -31,7 +31,6 @@ import androidx.compose.ui.unit.dp
 import com.cangshu.ui.theme.Accent
 import com.cangshu.ui.theme.cardBg
 import com.cangshu.ui.theme.systemFill
-import com.cangshu.ui.theme.trackColor
 import com.cangshu.ui.theme.textL2
 
 /**
@@ -84,7 +83,7 @@ fun CangshuChip(
 /**
  * iOS 风格分段控件 — 2~3 个互斥选项时替代 Chip 横滚
  *
- * 规格：高 36dp · rFull · track 底 · 滑块白底（卡片色）带位移动画
+ * 规格：高 36dp · rFull · 液态玻璃轨道 · 滑块白底（卡片色）带位移动画
  * 选中 = 白底主蓝字；未选中 = L2 灰字
  */
 @Composable
@@ -97,7 +96,8 @@ fun CangshuSegmentedControl(
     BoxWithConstraints(
         modifier = modifier
             .height(36.dp)
-            .background(trackColor(), RoundedCornerShape(50))
+            // 液态玻璃轨道：折射真实背景（含自定义壁纸），与底栏/图标圆同材质体系
+            .liquidGlass(RoundedCornerShape(50), GlassTier.Compact)
             .padding(3.dp)
     ) {
         val segmentWidth = maxWidth / options.size.coerceAtLeast(1)
