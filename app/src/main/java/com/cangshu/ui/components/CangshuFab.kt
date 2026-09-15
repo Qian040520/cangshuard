@@ -1,6 +1,7 @@
 package com.cangshu.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.size
@@ -16,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.unit.dp
+import com.cangshu.ui.theme.Accent
 
 /**
  * 统一右下角新增按钮
@@ -41,7 +43,7 @@ fun CangshuFab(
         modifier = modifier
             .size(56.dp)
             .scale(scale)
-            .liquidGlass(CircleShape, GlassTier.Prominent, tinted = true),
+            .background(Accent, CircleShape),
         shape = CircleShape,
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
         contentColor = androidx.compose.ui.graphics.Color.White,

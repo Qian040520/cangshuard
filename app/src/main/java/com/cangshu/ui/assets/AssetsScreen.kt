@@ -1,5 +1,6 @@
 package com.cangshu.ui.assets
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -71,6 +72,7 @@ import com.cangshu.ui.components.listEntrance
 import com.cangshu.ui.components.rememberListEntrance
 import com.cangshu.ui.theme.cangshuTextFieldColors
 import com.cangshu.ui.theme.cardBg
+import com.cangshu.ui.theme.systemFill
 import com.cangshu.ui.theme.textL1
 import com.cangshu.ui.theme.AmountMStyle
 import com.cangshu.ui.theme.textL2
@@ -147,7 +149,7 @@ fun AssetsScreen(
                             singleLine = true,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .liquidGlass(RoundedCornerShape(14.dp)),
+                                .background(systemFill(), RoundedCornerShape(14.dp)),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
                                 unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,

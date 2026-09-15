@@ -87,6 +87,10 @@ val IncomeGreenDark = Color(0xFF30D158)  // 收入（深色）
 val TrackLight = Color(0xFFE8E8ED)
 val TrackDark = Color(0xFF38383A)
 
+// ---- 控件实心填充（Apple systemFill：按钮 / 图标圆 / 搜索框 / Chip 未选中态）----
+val SystemFillLight = Color(0xFF787880).copy(alpha = 0.20f)
+val SystemFillDark = Color(0xFF787880).copy(alpha = 0.36f)
+
 // ---- 状态小圆点（沿用系统语义色）----
 val StatusInService = Accent              // 服役中：强调色
 val StatusRetired = LabelTertiary         // 已退役：三级灰

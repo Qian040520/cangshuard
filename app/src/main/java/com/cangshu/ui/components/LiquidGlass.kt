@@ -47,6 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
@@ -69,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindowProvider
 import com.cangshu.ui.theme.Accent
 import com.cangshu.ui.theme.LocalIsDark
+import com.cangshu.ui.theme.systemFill
 import com.cangshu.ui.theme.textL1
 import com.cangshu.ui.theme.textL3
 import dev.chrisbanes.haze.ExperimentalHazeApi
@@ -232,8 +234,9 @@ private fun pressScale(pressed: Boolean, target: Float = 0.96f): Float {
 }
 
 /**
- * 液态玻璃胶囊按钮 — 替代 OutlinedButton / 纯色 Button
- * tinted = true 为主蓝着色玻璃（主 CTA / 保存）
+ * 实心胶囊按钮 — 替代 OutlinedButton / 纯色 Button
+ * tinted = true 主蓝实底（主 CTA / 保存）；默认 systemFill 灰底
+ * 页内控件按 Apple 语义用实心材质，玻璃只留给底栏/Sheet 等铬件
  */
 @Composable
 fun GlassButton(
@@ -251,7 +254,8 @@ fun GlassButton(
     Row(
         modifier = modifier
             .scale(scale)
-            .liquidGlass(RoundedCornerShape(50), GlassTier.Compact, tinted)
+            .alpha(if (enabled) 1f else 0.4f)
+            .background(if (tinted) Accent else systemFill(), RoundedCornerShape(50))
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -283,7 +287,10 @@ fun GlassTextButton(
     }
 }
 
-/** 液态玻璃图标圆 — 顶栏 / 工具条图标按钮（iOS 26 导航按钮形态） */
+/**
+ * 实心图标圆 — 顶栏 / 工具条图标按钮（iOS 导航按钮形态）
+ * 页内图标按钮用实心材质（systemFill / tintActive 主蓝），玻璃只留给铬件
+ */
 @Composable
 fun GlassIconButton(
     icon: ImageVector,
@@ -300,7 +307,7 @@ fun GlassIconButton(
         modifier = modifier
             .size(36.dp)
             .scale(scale)
-            .liquidGlass(CircleShape, GlassTier.Compact, tinted = tintActive)
+            .background(if (tintActive) Accent else systemFill(), CircleShape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,

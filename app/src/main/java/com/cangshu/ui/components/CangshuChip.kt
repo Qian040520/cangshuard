@@ -28,7 +28,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.cangshu.ui.theme.Accent
 import com.cangshu.ui.theme.cardBg
+import com.cangshu.ui.theme.systemFill
 import com.cangshu.ui.theme.trackColor
 import com.cangshu.ui.theme.textL2
 
@@ -36,7 +38,7 @@ import com.cangshu.ui.theme.textL2
  * 统一筛选 Chip — 替代 Material3 FilterChip
  *
  * 规格：高 32dp · rFull 胶囊 · 内边距 H14 · 最小宽 64dp 内容居中
- * 选中 = 主蓝底白字；未选中 = track 底 L2 字
+ * 选中 = 主蓝实底白字；未选中 = systemFill 实心底 L2 字
  * 按压态 scale 0.96（Apple 全系统统一微交互）
  */
 @Composable
@@ -59,7 +61,7 @@ fun CangshuChip(
         color = Color.Transparent,
         modifier = modifier
             .scale(scale)
-            .liquidGlass(RoundedCornerShape(50), GlassTier.Compact, tinted = selected)
+            .background(if (selected) Accent else systemFill(), RoundedCornerShape(50))
             .height(32.dp)
     ) {
         // 不能用 fillMaxSize：不可横滚的 Row 里会让首个胶囊吃满整行，挤掉其余胶囊
@@ -95,7 +97,7 @@ fun CangshuSegmentedControl(
     BoxWithConstraints(
         modifier = modifier
             .height(36.dp)
-            .liquidGlass(RoundedCornerShape(50), GlassTier.Compact)
+            .background(trackColor(), RoundedCornerShape(50))
             .padding(3.dp)
     ) {
         val segmentWidth = maxWidth / options.size.coerceAtLeast(1)

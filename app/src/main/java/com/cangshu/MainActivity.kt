@@ -17,6 +17,8 @@ import androidx.compose.ui.Modifier
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import com.cangshu.ui.navigation.MainScaffold
 import com.cangshu.ui.splash.SplashScreen
+import com.cangshu.ui.theme.BackgroundPrefs
+import com.cangshu.ui.theme.BackgroundState
 import com.cangshu.ui.theme.CangshuTheme
 import com.cangshu.ui.theme.ThemeMode
 import com.cangshu.ui.theme.ThemePrefs
@@ -37,6 +39,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         // 初始化全局外观模式（跟随系统/白天/黑夜）
         ThemeState.mode = ThemePrefs(this).mode
+        // 恢复全局自定义背景（文件丢失时 load 内部回退默认背景）
+        BackgroundState.config = BackgroundPrefs(this).load()
         // 快捷记账磁贴触发：转发信号，消费逻辑在 Compose 组合内
         handleTileIntent(intent)
         setContent {

@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.cangshu.ui.components.LocalLiquidGlassState
@@ -190,9 +191,14 @@ fun cardBg(): Color = if (LocalIsDark.current) DarkSecondarySystemBackground els
 @Composable
 fun hairline(): Color = if (LocalIsDark.current) DarkBorderHairline else BorderHairline
 
+/** 控件实心填充 — systemFill，页内控件（按钮/图标圆/搜索框/Chip）统一实心材质 */
+@Composable
+fun systemFill(): Color = if (LocalIsDark.current) SystemFillDark else SystemFillLight
+
 /**
  * 页面背景容器
- * 浅色 iOS 分组灰 / 深色 iOS 纯黑灰，取代原渐变背景
+ * 三种背景（BackgroundPrefs 配置，全局生效）：默认主题底色 / 纯色预设 / 相册图片（模糊+压暗可调）。
+ * 背景始终是 Haze 的 zIndex 0 source——自定义背景后底栏/Sheet 的玻璃折射有了真实内容。
  */
 @OptIn(ExperimentalHazeApi::class)
 @Composable
@@ -203,6 +209,10 @@ fun GradientBackground(
     val isDark = LocalIsDark.current
     val bgColor = if (isDark) DarkSystemBackground else PageBackground
     val hazeState = rememberHazeState()
+    val background = BackgroundState.config
+    val wallpaper = background.effectiveImagePath()
+    val presetColor = BackgroundPrefs.PRESET_COLORS
+        .getOrElse(background.colorIndex) { BackgroundPrefs.PRESET_COLORS.first() }
 
     Box(modifier = modifier.fillMaxSize()) {
         // 背景必须作为 source 的兄弟层，而不是把 content 包进 source；
@@ -211,8 +221,34 @@ fun GradientBackground(
             modifier = Modifier
                 .matchParentSize()
                 .hazeSource(hazeState, zIndex = 0f)
-                .background(bgColor)
-        )
+        ) {
+            // 底色打底：图片异步加载完成前的兜底，也是默认背景本体
+            Box(Modifier.matchParentSize().background(bgColor))
+            when (background.type) {
+                BackgroundType.COLOR ->
+                    Box(Modifier.matchParentSize().background(presetColor))
+                BackgroundType.IMAGE -> if (wallpaper != null) {
+                    coil3.compose.AsyncImage(
+                        model = wallpaper,
+                        contentDescription = null,
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        // 毛玻璃感（QQ 音乐式）：blur 需要 API 31+，低版本自动退化为原图不崩溃
+                        modifier = Modifier
+                            .matchParentSize()
+                            .blur(background.blurDp.dp)
+                    )
+                }
+                BackgroundType.DEFAULT -> Unit
+            }
+            // 压暗纱罩：主题底色半透明覆盖，保证卡片与文字可读、深浅主题观感一致
+            if (background.type != BackgroundType.DEFAULT) {
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .background(bgColor.copy(alpha = background.dim))
+                )
+            }
+        }
         CompositionLocalProvider(LocalLiquidGlassState provides hazeState) {
             content()
         }
