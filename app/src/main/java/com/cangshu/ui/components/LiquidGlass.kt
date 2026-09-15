@@ -44,6 +44,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,29 +71,40 @@ import com.cangshu.ui.theme.Accent
 import com.cangshu.ui.theme.LocalIsDark
 import com.cangshu.ui.theme.textL1
 import com.cangshu.ui.theme.textL3
+import dev.chrisbanes.haze.ExperimentalHazeApi
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.glass.GlassStyle
+import dev.chrisbanes.haze.glass.SurfaceProfile
+import dev.chrisbanes.haze.glass.hazeGlass
 import java.util.function.Consumer
 import kotlinx.coroutines.delay
 
 /**
- * 液态玻璃（参照 Vitaforge 规格移植）在 Compose 端的统一实现。
+ * 全局 Haze Glass 状态。GradientBackground 提供背景 source，MainScaffold 再给
+ * NavHost 挂一个更高 zIndex 的内容 source；由此：
+ * - 底栏等 source 外浮动件可同时折射背景与页面内容；
+ * - 页面内浮动件按 Behind 策略只取低 zIndex 的背景 source，
+ *   不会把自身所在的 NavHost source 画进自身（避免反馈回路）。
+ */
+val LocalLiquidGlassState = compositionLocalOf<HazeState?> { null }
+
+/**
+ * Apple 风格液态玻璃的统一入口。
  *
- * 规格的光学签名（CSS）：
- * 1. 近透明填充：base rgba(255,255,255,0.01)+luminosity / selected 0.12
- * 2. backdrop-filter 真模糊（Compose 窗口内控件拿不到跨层模糊，按主题取最低可读填充近似）
- * 3. inset 0 1px 1px 顶部内高光（selected 0 1px 2px .2）
- * 4. 1.4px 对称亮边渐变描边：顶/底 0.45、20%/80% 0.15、中段全透（selected 0.6/0.25）
- * 规格没有外阴影 / 径向透镜 / 宽镜面高光，故一并去除。
- *
- * Sheet / 弹窗是独立窗口，仍用 API 31+ 的 Window.setBackgroundBlurRadius 拿真模糊。
+ * Haze Glass 负责真实背景采样、边缘折射、深度模糊、Fresnel/镜面高光与色散；
+ * 这里只保留中性材质参数：玻璃不染色，彩色只允许出现在主操作 / 选中态。
+ * 设备不支持 Glass runtime 时，Haze 会自动降级为可读的中性材质。
  */
 enum class GlassTier {
     /** 胶囊按钮 / 图标圆 / 搜索框 / Chip */
     Compact,
 
-    /** FAB / 底栏 / 大容器：填充与亮边更重一档 */
+    /** FAB / 底栏 / 大容器：折射与深度稍强一档 */
     Prominent
 }
 
+@OptIn(ExperimentalHazeApi::class)
 @Composable
 fun Modifier.liquidGlass(
     shape: Shape,
@@ -101,20 +113,77 @@ fun Modifier.liquidGlass(
 ): Modifier {
     val isDark = LocalIsDark.current
     val prominent = tier == GlassTier.Prominent
+    val hazeState = LocalLiquidGlassState.current
+    val roundedShape = shape as? RoundedCornerShape
 
-    // 1. 填充：规格近透明；浅色页底近白，需一点填充才成"面"
+    if (hazeState == null || roundedShape == null) {
+        return fallbackLiquidGlass(shape, isDark, prominent, tinted)
+    }
+
+    val style = remember(isDark, prominent, tinted, roundedShape) {
+        GlassStyle.regular.then {
+            shape(roundedShape)
+            backgroundColor(
+                when {
+                    tinted -> Accent.copy(alpha = 0.20f)
+                    isDark -> Color.Black.copy(alpha = 0.24f)
+                    else -> Color.White.copy(alpha = 0.20f)
+                }
+            )
+            tint(
+                when {
+                    tinted -> Accent.copy(alpha = 0.10f)
+                    isDark -> Color.White.copy(alpha = 0.04f)
+                    else -> Color.Black.copy(alpha = 0.03f)
+                }
+            )
+            optics(
+                refractionStrength = if (prominent) 0.56f else 0.42f,
+                refractionHeightFraction = if (prominent) 0.22f else 0.18f,
+                refractionDisplacement = if (prominent) 14.dp else 10.dp,
+                depth = if (prominent) 0.18f else 0.10f,
+                blurRadius = if (prominent) 14.dp else 8.dp,
+                refractionFoldStrength = if (prominent) 0.22f else 0.16f
+            )
+            specularIntensity(if (prominent) 0.42f else 0.32f)
+            ambientResponse(if (prominent) 0.38f else 0.28f)
+            edgeSoftness(2.dp)
+            surfaceProfile(SurfaceProfile.Squircle)
+            chromaticAberrationStrength(if (prominent) 0.04f else 0.02f)
+            contrast(0.04f)
+            whitePoint(0.02f)
+            chromaMultiplier(0.96f)
+            contentNormalBlend(0.12f)
+            specularExponent(28f)
+            fresnelExponent(3.2f)
+        }
+    }
+
+    return this
+        .hazeGlass(
+            input = HazeInput.Sources(hazeState),
+            style = style
+        )
+        .clip(roundedShape)
+}
+
+/** 无 Haze source / 非圆角矩形形状时的静态可读回退，保持既有 API 不破坏调用方。 */
+private fun Modifier.fallbackLiquidGlass(
+    shape: Shape,
+    isDark: Boolean,
+    prominent: Boolean,
+    tinted: Boolean
+): Modifier {
     val fill = when {
         tinted -> Accent.copy(alpha = if (isDark) 0.62f else 0.68f)
         isDark -> Color.White.copy(alpha = if (prominent) 0.12f else 0.06f)
         else -> Color.White.copy(alpha = if (prominent) 0.46f else 0.30f)
     }
-    // 3. inset 顶部高光（贴合顶边的窄反射带）
     val insetTop = when {
         tinted -> Color.White.copy(alpha = 0.28f)
         isDark -> Color.White.copy(alpha = if (prominent) 0.20f else 0.12f)
         else -> Color.White.copy(alpha = if (prominent) 0.60f else 0.45f)
     }
-    // 4. 对称上下亮边强度：规格 0.45 / selected 0.6
     val edge = when {
         tinted -> 0.75f
         isDark -> if (prominent) 0.60f else 0.45f

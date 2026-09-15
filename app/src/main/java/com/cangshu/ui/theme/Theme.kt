@@ -19,6 +19,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.cangshu.ui.components.LocalLiquidGlassState
+import dev.chrisbanes.haze.ExperimentalHazeApi
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 
 /**
  * 全局暗色状态：由 CangshuTheme(darkTheme) 提供
@@ -190,6 +194,7 @@ fun hairline(): Color = if (LocalIsDark.current) DarkBorderHairline else BorderH
  * 页面背景容器
  * 浅色 iOS 分组灰 / 深色 iOS 纯黑灰，取代原渐变背景
  */
+@OptIn(ExperimentalHazeApi::class)
 @Composable
 fun GradientBackground(
     modifier: Modifier = Modifier,
@@ -197,12 +202,20 @@ fun GradientBackground(
 ) {
     val isDark = LocalIsDark.current
     val bgColor = if (isDark) DarkSystemBackground else PageBackground
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(bgColor)
-    ) {
-        content()
+    val hazeState = rememberHazeState()
+
+    Box(modifier = modifier.fillMaxSize()) {
+        // 背景必须作为 source 的兄弟层，而不是把 content 包进 source；
+        // 否则页面内 Glass 会尝试绘制祖先 source，形成反馈回路。
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .hazeSource(hazeState, zIndex = 0f)
+                .background(bgColor)
+        )
+        CompositionLocalProvider(LocalLiquidGlassState provides hazeState) {
+            content()
+        }
     }
 }
 

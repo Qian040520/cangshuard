@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.items
-import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
+import androidx.paging.LoadState
+import androidx.paging.compose.collectAsLazyPagingItems
+import androidx.paging.compose.itemKey
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
@@ -58,7 +60,7 @@ fun ExpenseScreen(
     onOpenBill: (Bill) -> Unit,
     onQuickSnapshot: () -> Unit
 ) {
-    val bills by viewModel.bills.collectAsState()
+    val bills = viewModel.pagedBills.collectAsLazyPagingItems()
     val stats by viewModel.stats.collectAsState()
     val filterMode by viewModel.filterMode.collectAsState()
     val customRange by viewModel.customRange.collectAsState()
@@ -147,9 +149,10 @@ fun ExpenseScreen(
             // 期间切换 + 统计
             StatsHeader(viewModel = viewModel, stats = stats)
 
-            // 相册风格瀑布流（首屏卡片交错入场）
-            val entranceActive = rememberListEntrance(bills.size)
-            if (bills.isEmpty()) {
+            // 相册风格瀑布流（分页加载；首屏卡片交错入场）
+            val entranceActive = rememberListEntrance(bills.itemCount)
+            // 首屏加载完成且一条都没有才显示空态，避免刷新中途闪「暂无账单」
+            if (bills.itemCount == 0 && bills.loadState.refresh is LoadState.NotLoading) {
                 EmptyState(
                     message = "暂无账单",
                     icon = Icons.AutoMirrored.Outlined.ReceiptLong,
@@ -163,12 +166,17 @@ fun ExpenseScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalItemSpacing = 12.dp
                 ) {
-                    itemsIndexed(bills, key = { _, it -> it.id }) { index, bill ->
-                        BillCard(
-                            bill = bill,
-                            onClick = { onOpenBill(bill) },
-                            modifier = Modifier.listEntrance(index, entranceActive)
-                        )
+                    items(
+                        count = bills.itemCount,
+                        key = bills.itemKey { it.id }
+                    ) { index ->
+                        bills[index]?.let { bill ->
+                            BillCard(
+                                bill = bill,
+                                onClick = { onOpenBill(bill) },
+                                modifier = Modifier.listEntrance(index, entranceActive)
+                            )
+                        }
                     }
                 }
             }

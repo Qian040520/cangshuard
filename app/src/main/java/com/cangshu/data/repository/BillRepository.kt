@@ -1,9 +1,14 @@
 package com.cangshu.data.repository
 
+import androidx.paging.PagingSource
+import androidx.sqlite.db.SimpleSQLiteQuery
 import com.cangshu.data.local.BillDao
+import com.cangshu.data.local.BillEntity
+import com.cangshu.data.local.BillSums
 import com.cangshu.data.local.toDomain
 import com.cangshu.data.local.toEntity
 import com.cangshu.domain.Bill
+import com.cangshu.domain.BillSortRule
 import com.cangshu.domain.imagePaths
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -30,6 +35,43 @@ class BillRepository(
 
     fun observeRange(startMs: Long, endMs: Long): Flow<List<Bill>> =
         dao.observeRange(startMs, endMs).map { list -> list.map { it.toDomain() } }
+
+    // ---- SQL 聚合（统计面板 / 每日耗尽条，不再拉全量进内存求和） ----
+
+    fun observeMonthSums(y: Int, m: Int): Flow<BillSums> = dao.observeMonthSums(y, m)
+    fun observeYearSums(y: Int): Flow<BillSums> = dao.observeYearSums(y)
+    fun observeDaySums(y: Int, m: Int, d: Int): Flow<BillSums> = dao.observeDaySums(y, m, d)
+    fun observeRangeSums(startMs: Long, endMs: Long): Flow<BillSums> = dao.observeRangeSums(startMs, endMs)
+
+    /**
+     * 分页数据源：WHERE/ORDER BY 在这里拼，占位符传参防注入。
+     * [range] 非空时优先于年/月/日条件。
+     */
+    fun billPagingSource(
+        year: Int, month: Int, day: Int,
+        range: Pair<Long, Long>?,
+        sortRule: BillSortRule
+    ): PagingSource<Int, BillEntity> {
+        val where = StringBuilder()
+        val args = ArrayList<Any>()
+        if (range != null) {
+            where.append("date >= ? AND date < ?")
+            args.add(range.first); args.add(range.second)
+        } else {
+            where.append("year = ?"); args.add(year)
+            if (month > 0) { where.append(" AND month = ?"); args.add(month) }
+            if (month > 0 && day > 0) { where.append(" AND day = ?"); args.add(day) }
+        }
+        val orderBy = when (sortRule) {
+            BillSortRule.DATE_DESC -> "date DESC"
+            BillSortRule.DATE_ASC -> "date ASC"
+            BillSortRule.AMOUNT_DESC -> "amount DESC"
+            BillSortRule.AMOUNT_ASC -> "amount ASC"
+        }
+        return dao.pagingBills(
+            SimpleSQLiteQuery("SELECT * FROM bills WHERE $where ORDER BY $orderBy", args.toArray())
+        )
+    }
 
     suspend fun getAllOnce(): List<Bill> = dao.getAllOnce().map { it.toDomain() }
 

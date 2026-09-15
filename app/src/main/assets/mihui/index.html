@@ -156,6 +156,10 @@
     transform-style: preserve-3d;
     pointer-events: auto;
     cursor: pointer;
+    /* 初始离屏 + 隐藏：首帧若无 transform 全部卡片会叠在中心，
+       软件渲染器会把该叠层留成残影（中心卡鬼影）；渲染循环每帧接管 visibility/transform */
+    visibility: hidden;
+    transform: translateY(-4000px);
     transition: opacity .4s; /* 默认只过渡 opacity，transform 由 JS 每帧直写保证跟手 */
   }
   /* 聚焦/返回/翻面吸附的平滑过渡；拖动时禁用 */

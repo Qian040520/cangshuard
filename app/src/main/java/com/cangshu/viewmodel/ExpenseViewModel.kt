@@ -2,9 +2,15 @@ package com.cangshu.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.paging.Pager
+import androidx.paging.PagingConfig
+import androidx.paging.PagingData
+import androidx.paging.cachedIn
+import androidx.paging.map
 import android.content.Context
 import android.net.Uri
 import com.cangshu.data.config.DailyBudgetConfigStore
+import com.cangshu.data.local.toDomain
 import com.cangshu.data.repository.BillRepository
 import com.cangshu.domain.Bill
 import com.cangshu.domain.BillFilterMode
@@ -42,14 +48,14 @@ class ExpenseViewModel(
 
     fun setDailyBudget(value: Double) = budgetStore.setDailyBudget(value)
 
-    /** 今日支出（每日耗尽进度条专用，不受筛选模式影响） */
+    /** 今日支出（每日耗尽进度条专用，不受筛选模式影响，SQL 聚合直出） */
     val todayExpense: StateFlow<Double> = run {
         val today = Calendar.getInstance()
-        repo.observeDay(
+        repo.observeDaySums(
             today.get(Calendar.YEAR),
             today.get(Calendar.MONTH) + 1,
             today.get(Calendar.DAY_OF_MONTH)
-        ).map { list -> list.filter { it.isExpense }.sumOf { it.amount } }
+        ).map { it.expense }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0.0)
     }
 
@@ -68,14 +74,15 @@ class ExpenseViewModel(
     /** 自定义时间段标题（如「08.01 - 08.17」） */
     val customRangeTitle = MutableStateFlow<String?>(null)
 
-    private val source = combine(filterMode, currentDate, customRange) { mode, cal, range ->
+    /** 当前筛选条件对应的聚合流（统计面板：SQL SUM 直出，不拉全表） */
+    private val sumsSource = combine(filterMode, currentDate, customRange) { mode, cal, range ->
         if (range != null) {
-            repo.observeRange(range.first, range.second)
+            repo.observeRangeSums(range.first, range.second)
         } else {
             when (mode) {
-                BillFilterMode.YEAR -> repo.observeYear(cal.get(Calendar.YEAR))
-                BillFilterMode.MONTH -> repo.observeMonth(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1)
-                BillFilterMode.DAY -> repo.observeDay(
+                BillFilterMode.YEAR -> repo.observeYearSums(cal.get(Calendar.YEAR))
+                BillFilterMode.MONTH -> repo.observeMonthSums(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1)
+                BillFilterMode.DAY -> repo.observeDaySums(
                     cal.get(Calendar.YEAR),
                     cal.get(Calendar.MONTH) + 1,
                     cal.get(Calendar.DAY_OF_MONTH)
@@ -84,16 +91,23 @@ class ExpenseViewModel(
         }
     }.flatMapLatest { it }
 
-    /** 账单列表（已排序） */
-    val bills: StateFlow<List<Bill>> =
-        combine(source, sortRule) { list, rule ->
-            when (rule) {
-                BillSortRule.DATE_DESC -> list.sortedByDescending { it.date }
-                BillSortRule.DATE_ASC -> list.sortedBy { it.date }
-                BillSortRule.AMOUNT_DESC -> list.sortedByDescending { it.amount }
-                BillSortRule.AMOUNT_ASC -> list.sortedBy { it.amount }
-            }
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    /**
+     * 账单列表：Paging 3 分页加载（排序下推 SQL），
+     * 筛选/排序变化时 flatMapLatest 重建 Pager，cachedIn 保证配置更改后状态不丢。
+     */
+    val pagedBills = combine(filterMode, currentDate, customRange, sortRule) { mode, cal, range, rule ->
+        PagingQuery(
+            year = cal.get(Calendar.YEAR),
+            month = if (mode == BillFilterMode.YEAR) 0 else cal.get(Calendar.MONTH) + 1,
+            day = if (mode == BillFilterMode.DAY) cal.get(Calendar.DAY_OF_MONTH) else 0,
+            range = range,
+            sortRule = rule
+        )
+    }.flatMapLatest { q ->
+        Pager(PagingConfig(pageSize = 30, initialLoadSize = 60, enablePlaceholders = false)) {
+            repo.billPagingSource(q.year, q.month, q.day, q.range, q.sortRule)
+        }.flow.map { data -> data.map { it.toDomain() } }
+    }.cachedIn(viewModelScope)
 
     /** 全量账单（趋势模块使用，不受筛选影响，与藏书表隔离） */
     val allBills: StateFlow<List<Bill>> =
@@ -148,15 +162,13 @@ class ExpenseViewModel(
         }
     }
 
-    /** 收支统计 */
+    /** 收支统计（SQL 聚合，订阅时才查询） */
     val stats: StateFlow<ExpenseStats> =
-        source.map { list ->
-            val expense = list.filter { it.isExpense }.sumOf { it.amount }
-            val income = list.filter { !it.isExpense }.sumOf { it.amount }
+        sumsSource.map { sums ->
             ExpenseStats(
-                totalExpense = expense,
-                totalIncome = income,
-                net = expense - income
+                totalExpense = sums.expense,
+                totalIncome = sums.income,
+                net = sums.expense - sums.income
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), ExpenseStats())
 
@@ -231,6 +243,15 @@ class ExpenseViewModel(
 
     fun delete(bill: Bill) = launchWrite { repo.delete(bill) }
 }
+
+/** 账单分页查询条件（月=0 表示整年，日=0 表示整月，range 优先） */
+private data class PagingQuery(
+    val year: Int,
+    val month: Int,
+    val day: Int,
+    val range: Pair<Long, Long>?,
+    val sortRule: BillSortRule
+)
 
 data class ExpenseStats(
     val totalExpense: Double = 0.0,

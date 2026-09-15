@@ -2,6 +2,7 @@ package com.cangshu.data.config
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.cangshu.util.KeyStoreCrypto
 
 /**
  * AI 助手配置（SharedPreferences 本地持久化，重启不丢失）。
@@ -42,10 +43,23 @@ class AiConfigStore(context: Context) {
         get() = prefs.getString(KEY_API_BASE_URL, null)?.takeIf { it.isNotBlank() } ?: DEFAULT_API_BASE_URL
         set(value) = prefs.edit().putString(KEY_API_BASE_URL, value.trim()).apply()
 
-    /** 云端大模型 API Key（用户自己去官网申请，在设置里填） */
+    /**
+     * 云端大模型 API Key（用户自己去官网申请，在设置里填）。
+     *
+     * 落盘前经 Keystore AES/GCM 加密（见 KeyStoreCrypto），prefs 里只存密文。
+     * 历史版本存的明文 Key 在首次读取时自动迁移为密文。
+     */
     var apiKey: String
-        get() = prefs.getString(KEY_API_KEY, null) ?: ""
-        set(value) = prefs.edit().putString(KEY_API_KEY, value.trim()).apply()
+        get() {
+            val stored = prefs.getString(KEY_API_KEY, null) ?: return ""
+            val plain = KeyStoreCrypto.decrypt(stored)
+            // 惰性迁移：读出来和存进去不一样，说明是历史明文，回写密文
+            if (plain != stored) {
+                prefs.edit().putString(KEY_API_KEY, KeyStoreCrypto.encrypt(plain)).apply()
+            }
+            return plain
+        }
+        set(value) = prefs.edit().putString(KEY_API_KEY, KeyStoreCrypto.encrypt(value.trim())).apply()
 
     /** 模型名（默认 deepseek-chat） */
     var apiModel: String

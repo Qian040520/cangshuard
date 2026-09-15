@@ -62,6 +62,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import dev.chrisbanes.haze.hazeSource
 import com.cangshu.AutoAccountHolder
 import com.cangshu.CangshuApp
 import com.cangshu.QuickAccountCoordinator
@@ -73,6 +74,7 @@ import com.cangshu.ui.assets.AssetDetailSheet
 import com.cangshu.ui.assets.AssetsScreen
 import com.cangshu.ui.ai.AiAssistantScreen
 import com.cangshu.ui.components.GlassBar
+import com.cangshu.ui.components.LocalLiquidGlassState
 import com.cangshu.ui.components.GlassTier
 import com.cangshu.ui.components.liquidGlass
 import com.cangshu.ui.expense.AddExpenseScreen
@@ -242,6 +244,7 @@ fun MainScaffold() {
     }
 
     GradientBackground {
+    val liquidGlassState = LocalLiquidGlassState.current
     Scaffold(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -305,6 +308,16 @@ fun MainScaffold() {
             startDestination = "tab_expense",
             modifier = Modifier
                 .fillMaxSize()
+                // NavHost 是更高 zIndex 的内容 source：底栏在其外部，
+                // 可同时折射页面背景与滚动内容；页面内 Glass 按 Behind 策略
+                // 只取低 zIndex 的背景 source，避免绘制自身所在 source。
+                .then(
+                    if (liquidGlassState != null) {
+                        Modifier.hazeSource(liquidGlassState, zIndex = 1f)
+                    } else {
+                        Modifier
+                    }
+                )
                 .background(MaterialTheme.colorScheme.background)
                 .padding(innerPadding)
                 // 官方要求：Scaffold 内容用 padding 后必须 consume，否则子页面的

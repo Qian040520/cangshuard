@@ -1,5 +1,6 @@
 pluginManagement {
     repositories {
+        maven { url = uri("https://repo1.maven.org/maven2") }
         maven { url = uri("https://mirrors.aliyun.com/maven-public/") }
         mavenCentral()
         google()

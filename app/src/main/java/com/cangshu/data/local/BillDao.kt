@@ -1,11 +1,20 @@
 package com.cangshu.data.local
 
+import androidx.paging.PagingSource
 import androidx.room.Dao
 import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.RawQuery
+import androidx.sqlite.db.SupportSQLiteQuery
 import kotlinx.coroutines.flow.Flow
+
+/** 收支聚合结果（SQL SUM 投影，替代拉全量在内存里算） */
+data class BillSums(
+    val expense: Double,
+    val income: Double
+)
 
 /**
  * 记账 DAO
@@ -28,6 +37,41 @@ interface BillDao {
     /** 自定义时间段查询（date 毫秒区间） */
     @Query("SELECT * FROM bills WHERE date >= :startMs AND date < :endMs ORDER BY date DESC")
     fun observeRange(startMs: Long, endMs: Long): Flow<List<BillEntity>>
+
+    // ---- SQL 聚合：统计场景只取两列和，不把整表拉进内存 ----
+
+    @Query(
+        "SELECT COALESCE(SUM(CASE WHEN isExpense THEN amount ELSE 0 END), 0) AS expense, " +
+            "COALESCE(SUM(CASE WHEN isExpense THEN 0 ELSE amount END), 0) AS income " +
+            "FROM bills WHERE year = :y AND month = :m"
+    )
+    fun observeMonthSums(y: Int, m: Int): Flow<BillSums>
+
+    @Query(
+        "SELECT COALESCE(SUM(CASE WHEN isExpense THEN amount ELSE 0 END), 0) AS expense, " +
+            "COALESCE(SUM(CASE WHEN isExpense THEN 0 ELSE amount END), 0) AS income " +
+            "FROM bills WHERE year = :y"
+    )
+    fun observeYearSums(y: Int): Flow<BillSums>
+
+    @Query(
+        "SELECT COALESCE(SUM(CASE WHEN isExpense THEN amount ELSE 0 END), 0) AS expense, " +
+            "COALESCE(SUM(CASE WHEN isExpense THEN 0 ELSE amount END), 0) AS income " +
+            "FROM bills WHERE year = :y AND month = :m AND day = :d"
+    )
+    fun observeDaySums(y: Int, m: Int, d: Int): Flow<BillSums>
+
+    @Query(
+        "SELECT COALESCE(SUM(CASE WHEN isExpense THEN amount ELSE 0 END), 0) AS expense, " +
+            "COALESCE(SUM(CASE WHEN isExpense THEN 0 ELSE amount END), 0) AS income " +
+            "FROM bills WHERE date >= :startMs AND date < :endMs"
+    )
+    fun observeRangeSums(startMs: Long, endMs: Long): Flow<BillSums>
+
+    // ---- 分页：筛选/排序条件由调用方拼 SQL，Room 负责监听表变化自动刷新 ----
+
+    @RawQuery(observedEntities = [BillEntity::class])
+    fun pagingBills(query: SupportSQLiteQuery): PagingSource<Int, BillEntity>
 
     @Query("SELECT * FROM bills")
     suspend fun getAllOnce(): List<BillEntity>

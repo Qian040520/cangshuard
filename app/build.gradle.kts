@@ -23,8 +23,8 @@ android {
         applicationId = "com.cangshu"
         minSdk = 26
         targetSdk = 37
-        versionCode = 4
-        versionName = "1.0.3"
+        versionCode = 5
+        versionName = "1.0.4"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -77,13 +77,22 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
 
+    // Apple-style Liquid Glass：真实背景折射 / 深度模糊 / 边缘高光
+    implementation(libs.haze)
+    implementation(libs.haze.glass)
+
     // Room
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
+    implementation(libs.room.paging)
     ksp(libs.room.compiler)
 
     // Navigation
     implementation(libs.navigation.compose)
+
+    // Paging（账单列表分页加载，避免全量拉表）
+    implementation(libs.paging.runtime)
+    implementation(libs.paging.compose)
 
     // Charts (Vico) - 趋势图改为 Canvas 自绘，降低 API 版本风险
     // implementation(libs.vico.compose.m3)
