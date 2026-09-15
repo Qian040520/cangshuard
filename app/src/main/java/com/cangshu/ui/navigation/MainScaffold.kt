@@ -318,7 +318,9 @@ fun MainScaffold() {
                         Modifier
                     }
                 )
-                .background(MaterialTheme.colorScheme.background)
+                // 不画底色：底色由底层 GradientBackground 提供（默认灰 / 自定义纯色图片）。
+                // 此处若再画不透明 colorScheme.background 会盖住自定义背景，
+                // 默认模式下两者色值相同所以从未暴露。
                 .padding(innerPadding)
                 // 官方要求：Scaffold 内容用 padding 后必须 consume，否则子页面的
                 // Scaffold/TopAppBar/imePadding 会重复叠加系统栏 inset
