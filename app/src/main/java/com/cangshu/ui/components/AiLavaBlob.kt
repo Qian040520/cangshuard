@@ -18,7 +18,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -26,7 +25,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -109,17 +107,17 @@ fun AiLavaBlob(modifier: Modifier = Modifier, size: Dp = 48.dp) {
                     floatArrayOf(1f, 0f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 0f, 22f, -9f)
                 )
             )
-            val blur = AndroidRenderEffect.createBlurEffect(5f * u, 5f * u, Shader.TileMode.CLAMP)
+            val blur = AndroidRenderEffect.createBlurEffect(6f * u, 6f * u, Shader.TileMode.CLAMP)
             AndroidRenderEffect.createChainEffect(threshold, blur).asComposeRenderEffect()
         } else null
     }
 
     // 色相流转层留 1.4× 空间：blur 外扩 + 旋转熔岩不触碰图层 bounds（图层按 bounds 栅格化，
     // 超界绘制会被矩形裁掉——上一版"方块熔岩"的根源）
-    Box(modifier.size(size * 1.4f), contentAlignment = Alignment.Center) {
+    Box(modifier.size(size * 1.6f), contentAlignment = Alignment.Center) {
         Box(
             Modifier
-                .size(size * 1.4f)
+                .size(size * 1.6f)
                 .graphicsLayer {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && hueDeg != 0f) {
                         renderEffect = AndroidRenderEffect.createColorFilterEffect(
@@ -136,25 +134,22 @@ fun AiLavaBlob(modifier: Modifier = Modifier, size: Dp = 48.dp) {
                     }
             ) {
                 Canvas(Modifier.fillMaxSize()) {
-                    // 运动范围收缩 0.85：熔岩团始终围绕中心，不散出图标区域
-                    withTransform({ scale(0.85f, 0.85f, pivot = center) }) {
-                        LAVA_BLOBS.forEach { b ->
-                            rotate(
-                                degrees = spin * 360f * b.dir + b.phase,
-                                pivot = Offset(b.pivotX * u, b.pivotY * u)
-                            ) {
-                                translate(b.left * u, b.top * u) {
-                                    drawRoundRect(
-                                        brush = Brush.verticalGradient(
-                                            listOf(LavaC1, LavaC2),
-                                            startY = 0f,
-                                            endY = b.h * u
-                                        ),
-                                        topLeft = Offset.Zero,
-                                        size = Size(b.w * u, b.h * u),
-                                        cornerRadius = CornerRadius(b.w * u * 0.42f, b.h * u * 0.42f)
-                                    )
-                                }
+                    LAVA_BLOBS.forEach { b ->
+                        rotate(
+                            degrees = spin * 360f * b.dir + b.phase,
+                            pivot = Offset(b.pivotX * u, b.pivotY * u)
+                        ) {
+                            translate(b.left * u, b.top * u) {
+                                // 椭圆熔岩体（彻底消除矩形感），blur+阈值融合成液态
+                                drawOval(
+                                    brush = Brush.verticalGradient(
+                                        listOf(LavaC1, LavaC2),
+                                        startY = 0f,
+                                        endY = b.h * u
+                                    ),
+                                    topLeft = Offset.Zero,
+                                    size = Size(b.w * u, b.h * u)
+                                )
                             }
                         }
                     }
