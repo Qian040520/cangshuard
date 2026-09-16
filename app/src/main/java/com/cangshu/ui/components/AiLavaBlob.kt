@@ -44,24 +44,26 @@ import androidx.compose.ui.unit.dp
  * - 6 个金橙渐变椭圆各自绕不同轴心正/反向匀速旋转
  * - blur + alpha 阈值（feGaussianBlur + feColorMatrix 22/-9）实现熔融融合（API 31+ RenderEffect）
  * - 整层 hue-rotate 色相流转（6s 循环）；外围上金下红双光晕
- * - 设计空间 100×100 等比缩放到目标尺寸；API < 31 自动退化为无融合的纯旋转
+ * - 所有绘制都在 1.6× 外层空间内完成：graphicsLayer 会按图层边界栅格化，
+ *   任何超出图层 bounds 的绘制都会被矩形裁掉（表现为熔岩灯糊成贴边的方块）
+ * - API < 31 无 RenderEffect：退化为 BlurMaskFilter 软边熔岩（无融合/色相）
  */
 private val LavaC1 = Color(0xFFFFBF48)
 private val LavaC2 = Color(0xFFBE4A1D)
 
-/** 设计空间 100u：w/h、left/top、旋转轴心、方向（-1 反向）、相位（负 delay 折算） */
+/** 设计空间 160×160（熔岩圆居中占 100×100）：w/h、left/top、旋转轴心、方向、相位 */
 private class LavaBlob(
     val w: Float, val h: Float, val left: Float, val top: Float,
     val pivotX: Float, val pivotY: Float, val dir: Float, val phase: Float
 )
 
 private val LAVA_BLOBS = listOf(
-    LavaBlob(44f, 44f, 28f, 12f, 50f, 69.2f, -1f, 0f),
-    LavaBlob(40f, 40f, 30f, 18f, 50f, 6f, 1f, 120f),
-    LavaBlob(30f, 30f, 35f, 28f, 26f, 25f, -1f, 0f),
-    LavaBlob(28f, 28f, 36f, 30f, 27.6f, 27.2f, -1f, 180f),
-    LavaBlob(30f, 30f, 35f, 28f, 74f, 25f, 1f, 0f),
-    LavaBlob(28f, 28f, 36f, 30f, 72.4f, 27.2f, 1f, 240f)
+    LavaBlob(44f, 44f, 58f, 42f, 80f, 99.2f, -1f, 0f),
+    LavaBlob(40f, 40f, 60f, 48f, 80f, 36f, 1f, 120f),
+    LavaBlob(30f, 30f, 65f, 58f, 56f, 55f, -1f, 0f),
+    LavaBlob(28f, 28f, 66f, 60f, 57.6f, 57.2f, -1f, 180f),
+    LavaBlob(30f, 30f, 65f, 58f, 104f, 55f, 1f, 0f),
+    LavaBlob(28f, 28f, 66f, 60f, 102.4f, 57.2f, 1f, 240f)
 )
 
 /** W3C feColorMatrix hueRotate 标准矩阵 */
@@ -79,7 +81,9 @@ private fun hueRotateMatrix(deg: Float): FloatArray {
 
 @Composable
 fun AiLavaBlob(modifier: Modifier = Modifier, size: Dp = 40.dp) {
-    val u = with(LocalDensity.current) { size.toPx() } / 100f
+    // 熔岩圆占 100u，外层留 30u 边距给光晕 → 设计空间 160u
+    val u = with(LocalDensity.current) { size.toPx() } * 1.6f / 160f
+    val outerPx = with(LocalDensity.current) { (size * 1.6f).toPx() }.toInt()
 
     // 主体旋转（2s/圈，线性无限）
     val spin by rememberInfiniteTransition(label = "lavaSpin").animateFloat(
@@ -108,7 +112,7 @@ fun AiLavaBlob(modifier: Modifier = Modifier, size: Dp = 40.dp) {
 
     // 熔融滤镜：blur(5u) → alpha 阈值（22a - 9），只建一次
     // 注：新 SDK 移除了 createColorMatrixEffect，用 createColorFilterEffect(ColorMatrixColorFilter) 等价替代
-    val gooey = remember(size) {
+    val gooey = remember(u) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val thresholdFilter = android.graphics.ColorMatrixColorFilter(
                 floatArrayOf(1f, 0f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 0f, 0f, 22f, -9f)
@@ -119,12 +123,11 @@ fun AiLavaBlob(modifier: Modifier = Modifier, size: Dp = 40.dp) {
         } else null
     }
 
-    // 外圈留 30% 空间画溢出的光晕
     Box(modifier.size(size * 1.6f), contentAlignment = Alignment.Center) {
-        // 色相流转层：光晕 + 玻壳 + 熔岩全部参与 colorize
+        // 色相流转层：光晕 + 玻壳 + 熔岩全部参与 colorize；图层 bounds 覆盖全部绘制
         Box(
             Modifier
-                .size(size)
+                .size(size * 1.6f)
                 .graphicsLayer {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && hueDeg != 0f) {
                         renderEffect = AndroidRenderEffect.createColorFilterEffect(
@@ -133,76 +136,80 @@ fun AiLavaBlob(modifier: Modifier = Modifier, size: Dp = 40.dp) {
                     }
                 }
         ) {
-            // 玻壳：光晕 + 主体渐变 + 上金下红描边
             Canvas(Modifier.fillMaxSize()) {
-                val s = this.size.width
                 val c = center
+                val r = 50f * u
+                // 光晕：紧贴圆缘的环形柔光（半径 ≤1.08r，完全在底栏 bounds 内衰减完，不产生裁切硬边）
                 drawCircle(
                     brush = Brush.radialGradient(
-                        listOf(LavaC1.copy(alpha = 0.5f), Color.Transparent),
+                        listOf(Color.Transparent, Color.Transparent, LavaC1.copy(alpha = 0.45f), Color.Transparent),
                         center = c,
-                        radius = s * 0.85f
+                        radius = r * 1.08f
                     ),
-                    radius = s * 0.85f,
+                    radius = r * 1.08f,
                     center = c
                 )
                 drawCircle(
                     brush = Brush.radialGradient(
-                        listOf(LavaC2.copy(alpha = 0.5f), Color.Transparent),
-                        center = c + Offset(0f, s * 0.25f),
-                        radius = s * 0.75f
+                        listOf(Color.Transparent, LavaC2.copy(alpha = 0.34f), Color.Transparent),
+                        center = c + Offset(0f, r * 0.2f),
+                        radius = r * 1.05f
                     ),
-                    radius = s * 0.75f,
-                    center = c + Offset(0f, s * 0.25f)
+                    radius = r * 1.05f,
+                    center = c + Offset(0f, r * 0.2f)
                 )
+                // 玻壳主体
                 drawCircle(
                     brush = Brush.verticalGradient(
                         listOf(LavaC1.copy(alpha = 0.25f), LavaC2.copy(alpha = 0.5f)),
-                        startY = c.y - s / 2,
-                        endY = c.y + s / 2
+                        startY = c.y - r,
+                        endY = c.y + r
                     ),
-                    radius = s / 2,
+                    radius = r,
                     center = c
                 )
+                // 上金下红描边
                 drawArc(
                     color = LavaC1, startAngle = 180f, sweepAngle = 180f, useCenter = false,
-                    topLeft = c - Offset(s / 2, s / 2), size = Size(s, s),
+                    topLeft = c - Offset(r, r), size = Size(r * 2, r * 2),
                     style = Stroke(width = 2f * u, cap = StrokeCap.Round)
                 )
                 drawArc(
                     color = LavaC2, startAngle = 0f, sweepAngle = 180f, useCenter = false,
-                    topLeft = c - Offset(s / 2, s / 2), size = Size(s, s),
+                    topLeft = c - Offset(r, r), size = Size(r * 2, r * 2),
                     style = Stroke(width = 2f * u, cap = StrokeCap.Round)
                 )
             }
-            // 熔岩层：熔融滤镜 + 圆形裁切（对应 overflow:hidden）
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) renderEffect = gooey
-                    }
-                    .clip(CircleShape)
-            ) {
-                Canvas(Modifier.fillMaxSize()) {
-                    val s = this.size.width
-                    val circle = Path().apply {
-                        addOval(Rect(0f, 0f, s, s))
-                    }
-                    clipPath(circle) {
-                        LAVA_BLOBS.forEach { b ->
-                            rotate(degrees = spin * 360f * b.dir + b.phase, pivot = Offset(b.pivotX * u, b.pivotY * u)) {
-                                translate(b.left * u, b.top * u) {
-                                    drawRoundRect(
-                                        brush = Brush.verticalGradient(
-                                            listOf(LavaC1, LavaC2),
-                                            startY = 0f,
-                                            endY = b.h * u
-                                        ),
-                                        topLeft = Offset.Zero,
-                                        size = Size(b.w * u, b.h * u),
-                                        cornerRadius = CornerRadius(b.w * u * 0.42f, b.h * u * 0.42f)
-                                    )
+
+            // 熔岩层：熔融滤镜 + 圆形裁切（对应 overflow:hidden）；仅 API 31+ 走此路径
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer { renderEffect = gooey }
+                        .clip(CircleShape)
+                ) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val s = this.size.width
+                        val circle = Path().apply { addOval(Rect(0f, 0f, s, s)) }
+                        clipPath(circle) {
+                            LAVA_BLOBS.forEach { b ->
+                                rotate(
+                                    degrees = spin * 360f * b.dir + b.phase,
+                                    pivot = Offset(b.pivotX * u, b.pivotY * u)
+                                ) {
+                                    translate(b.left * u, b.top * u) {
+                                        drawRoundRect(
+                                            brush = Brush.verticalGradient(
+                                                listOf(LavaC1, LavaC2),
+                                                startY = 0f,
+                                                endY = b.h * u
+                                            ),
+                                            topLeft = Offset.Zero,
+                                            size = Size(b.w * u, b.h * u),
+                                            cornerRadius = CornerRadius(b.w * u * 0.42f, b.h * u * 0.42f)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -210,5 +217,7 @@ fun AiLavaBlob(modifier: Modifier = Modifier, size: Dp = 40.dp) {
                 }
             }
         }
+
+
     }
 }
