@@ -53,6 +53,9 @@ import androidx.compose.ui.unit.dp
 private val LavaC1 = Color(0xFFFFBF48)
 private val LavaC2 = Color(0xFFBE4A1D)
 
+/** 熔融体统一纯色（c1/c2 的中间调）：同色 premultiplied 混合不产生暗斑 */
+private val LavaMass = Color(0xFFF59A2A)
+
 /** CSS px：w/h、left/top、旋转轴心、方向（-1 reverse）、相位（负 delay 折算成度数） */
 private class LavaBlob(
     val w: Float, val h: Float, val left: Float, val top: Float,
@@ -146,18 +149,18 @@ fun AiLavaBlob(modifier: Modifier = Modifier, size: Dp = 48.dp) {
                     brush = Brush.radialGradient(
                         listOf(LavaC1.copy(alpha = 0.45f), LavaC1.copy(alpha = 0.45f), Color.Transparent),
                         center = loaderC,
-                        radius = r * 1.3f
+                        radius = r * 1.15f
                     ),
-                    radius = r * 1.3f,
+                    radius = r * 1.15f,
                     center = loaderC
                 )
                 drawCircle(
                     brush = Brush.radialGradient(
                         listOf(LavaC2.copy(alpha = 0.45f), LavaC2.copy(alpha = 0.45f), Color.Transparent),
-                        center = loaderC + Offset(0f, 8f * u),
-                        radius = r * 1.35f
+                        center = loaderC,
+                        radius = r * 1.15f
                     ),
-                    radius = r * 1.35f,
+                    radius = r * 1.15f,
                     center = loaderC + Offset(0f, 8f * u)
                 )
                 // 2. 玻壳圆盘（::before：半透明渐变体）
@@ -195,7 +198,9 @@ fun AiLavaBlob(modifier: Modifier = Modifier, size: Dp = 48.dp) {
                 )
             }
 
-            // 熔岩层（.loader-inner）：熔融滤镜 + overflow:hidden 圆形裁切
+            // 熔岩层（.loader-inner）：熔融滤镜 + overflow:hidden 圆形裁切。
+            // 熔融层内熔岩必须用同一纯色：premultiplied 合成下 blur 的半透明边缘会变暗，
+            // 异色熔岩交界处会显出暗斑；同色则融合完全干净。
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 Box(
                     Modifier
@@ -208,15 +213,80 @@ fun AiLavaBlob(modifier: Modifier = Modifier, size: Dp = 48.dp) {
                             addOval(Rect(loaderC.x - r, loaderC.y - r, loaderC.x + r, loaderC.y + r))
                         }
                         clipPath(circle) {
-                            // 熔岩运动范围收缩 0.8：大部分时间保持在球体内（扫出球缘的部分
-                            // 由 overflow:hidden 裁切，与 CSS 行为一致）
-                            withTransform({ scale(0.8f, 0.8f, pivot = loaderC) }) {
+                            withTransform({ scale(0.85f, 0.85f, pivot = loaderC) }) {
                                 LAVA_BLOBS.forEach { b ->
                                     rotate(
                                         degrees = spin * 360f * b.dir + b.phase,
-                                        pivot = Offset(b.pivotX * u, b.pivotY * u)
+                                        pivot = Offset((b.pivotX + 50f) * u, (b.pivotY + 50f) * u)
                                     ) {
-                                        translate(b.left * u, b.top * u) {
+                                        translate((b.left + 50f) * u, (b.top + 50f) * u) {
+                                            drawRoundRect(
+                                                color = LavaMass,
+                                                topLeft = Offset.Zero,
+                                                size = Size(b.w * u, b.h * u),
+                                                cornerRadius = CornerRadius(b.w * u * 0.42f, b.h * u * 0.42f)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                // 清晰渐变熔岩层：盖在融合体上提供每颗熔岩的金→红渐变质感
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape)
+                ) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val circle = Path().apply {
+                            addOval(Rect(loaderC.x - r, loaderC.y - r, loaderC.x + r, loaderC.y + r))
+                        }
+                        clipPath(circle) {
+                            withTransform({ scale(0.85f, 0.85f, pivot = loaderC) }) {
+                                LAVA_BLOBS.forEach { b ->
+                                    rotate(
+                                        degrees = spin * 360f * b.dir + b.phase,
+                                        pivot = Offset((b.pivotX + 50f) * u, (b.pivotY + 50f) * u)
+                                    ) {
+                                        translate((b.left + 50f) * u, (b.top + 50f) * u) {
+                                            drawRoundRect(
+                                                brush = Brush.verticalGradient(
+                                                    colorStops = arrayOf(0.3f to LavaC1, 0.7f to LavaC2),
+                                                    startY = 0f,
+                                                    endY = b.h * u
+                                                ),
+                                                topLeft = Offset.Zero,
+                                                size = Size(b.w * u, b.h * u),
+                                                cornerRadius = CornerRadius(b.w * u * 0.42f, b.h * u * 0.42f)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                // API < 31 退化：无滤镜，直接画渐变熔岩
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .clip(CircleShape)
+                ) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val circle = Path().apply {
+                            addOval(Rect(loaderC.x - r, loaderC.y - r, loaderC.x + r, loaderC.y + r))
+                        }
+                        clipPath(circle) {
+                            withTransform({ scale(0.85f, 0.85f, pivot = loaderC) }) {
+                                LAVA_BLOBS.forEach { b ->
+                                    rotate(
+                                        degrees = spin * 360f * b.dir + b.phase,
+                                        pivot = Offset((b.pivotX + 50f) * u, (b.pivotY + 50f) * u)
+                                    ) {
+                                        translate((b.left + 50f) * u, (b.top + 50f) * u) {
                                             drawRoundRect(
                                                 brush = Brush.verticalGradient(
                                                     colorStops = arrayOf(0.3f to LavaC1, 0.7f to LavaC2),
