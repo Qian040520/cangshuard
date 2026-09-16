@@ -49,6 +49,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -272,7 +273,7 @@ fun MainScaffold() {
                                 .fillMaxWidth()
                                 .height(64.dp)
                         ) {
-                            // 主 Tab 5 个均分；AI 独立槽位（发丝线分隔）置于最右
+                            // 主 Tab 5 个均分；AI 熔岩灯完全隔离（不参与指示器与玻璃选中效果）
                             val sepW = 10.dp
                             val aiSlotW = 52.dp
                             val mainW = maxWidth - sepW - aiSlotW
@@ -280,23 +281,26 @@ fun MainScaffold() {
                             val isAiSelected = currentRoute == aiTab.route
                             val selectedIndex =
                                 tabs.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
-                            // iOS 风格透明圆形指示器：弹性跟随选中 Tab（含 AI 独立槽位），液态玻璃材质
+                            // iOS 风格透明圆形指示器：只在 5 个主 Tab 间弹性滑动；
+                            // AI 选中时整圆淡出（熔岩灯自身即选中标识，不参与玻璃效果）
                             val indicatorX by animateDpAsState(
-                                targetValue = if (isAiSelected) {
-                                    mainW + sepW + (aiSlotW - 40.dp) / 2
-                                } else {
-                                    tabWidth * selectedIndex + (tabWidth - 40.dp) / 2f
-                                },
+                                targetValue = tabWidth * selectedIndex + (tabWidth - 40.dp) / 2f,
                                 animationSpec = spring(
                                     dampingRatio = Spring.DampingRatioMediumBouncy,
                                     stiffness = Spring.StiffnessLow
                                 ),
                                 label = "tabIndicatorX"
                             )
+                            val indicatorAlpha by animateFloatAsState(
+                                targetValue = if (isAiSelected) 0f else 1f,
+                                animationSpec = tween(150),
+                                label = "tabIndicatorAlpha"
+                            )
                             Box(
                                 modifier = Modifier
                                     .offset(x = indicatorX, y = 6.dp)
                                     .size(40.dp)
+                                    .alpha(indicatorAlpha)
                                     .liquidGlass(CircleShape, GlassTier.Compact)
                             )
                             Row(
@@ -328,7 +332,7 @@ fun MainScaffold() {
                                             )
                                     )
                                 }
-                                // AI 熔岩灯（无文字标签，独立最右）
+                                // AI 熔岩灯（无文字标签、无玻璃选中效果，只保留原生动画，1.2×）
                                 val aiInteraction = remember { MutableInteractionSource() }
                                 Box(
                                     modifier = Modifier
@@ -342,7 +346,7 @@ fun MainScaffold() {
                                         ),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    AiLavaBlob(size = 40.dp)
+                                    AiLavaBlob(size = 48.dp)
                                 }
                             }
                         }
