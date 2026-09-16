@@ -264,91 +264,76 @@ fun MainScaffold() {
                         .navigationBarsPadding()
                         .padding(horizontal = 16.dp, vertical = 12.dp)
                 ) {
-                    GlassBar(
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = 28.dp
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        BoxWithConstraints(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(64.dp)
+                        // ① 主导航玻璃胶囊：5 个主 Tab + 滑动玻璃指示器（AI 不在其中）
+                        GlassBar(
+                            modifier = Modifier.weight(1f),
+                            cornerRadius = 28.dp
                         ) {
-                            // 主 Tab 5 个均分；AI 熔岩灯完全隔离（不参与指示器与玻璃选中效果）
-                            val sepW = 10.dp
-                            val aiSlotW = 52.dp
-                            val mainW = maxWidth - sepW - aiSlotW
-                            val tabWidth = mainW / tabs.size
-                            val isAiSelected = currentRoute == aiTab.route
-                            val selectedIndex =
-                                tabs.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
-                            // iOS 风格透明圆形指示器：只在 5 个主 Tab 间弹性滑动；
-                            // AI 选中时整圆淡出（熔岩灯自身即选中标识，不参与玻璃效果）
-                            val indicatorX by animateDpAsState(
-                                targetValue = tabWidth * selectedIndex + (tabWidth - 40.dp) / 2f,
-                                animationSpec = spring(
-                                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                                    stiffness = Spring.StiffnessLow
-                                ),
-                                label = "tabIndicatorX"
-                            )
-                            val indicatorAlpha by animateFloatAsState(
-                                targetValue = if (isAiSelected) 0f else 1f,
-                                animationSpec = tween(150),
-                                label = "tabIndicatorAlpha"
-                            )
-                            Box(
+                            BoxWithConstraints(
                                 modifier = Modifier
-                                    .offset(x = indicatorX, y = 6.dp)
-                                    .size(40.dp)
-                                    .alpha(indicatorAlpha)
-                                    .liquidGlass(CircleShape, GlassTier.Compact)
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxSize(),
-                                verticalAlignment = Alignment.CenterVertically
+                                    .fillMaxWidth()
+                                    .height(64.dp)
                             ) {
-                                tabs.forEach { tab ->
-                                    BottomTabItem(
-                                        tab = tab,
-                                        selected = currentRoute == tab.route,
-                                        onClick = { onTabClick(tab) },
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                                // 分离：竖向发丝线
+                                val tabWidth = maxWidth / tabs.size
+                                val isAiSelected = currentRoute == aiTab.route
+                                val selectedIndex =
+                                    tabs.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
+                                // iOS 风格透明圆形指示器：只在 5 个主 Tab 间弹性滑动；
+                                // AI 选中时整圆淡出（AI 已独立于主导航玻璃胶囊之外）
+                                val indicatorX by animateDpAsState(
+                                    targetValue = tabWidth * selectedIndex + (tabWidth - 40.dp) / 2f,
+                                    animationSpec = spring(
+                                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                                        stiffness = Spring.StiffnessLow
+                                    ),
+                                    label = "tabIndicatorX"
+                                )
+                                val indicatorAlpha by animateFloatAsState(
+                                    targetValue = if (isAiSelected) 0f else 1f,
+                                    animationSpec = tween(150),
+                                    label = "tabIndicatorAlpha"
+                                )
                                 Box(
                                     modifier = Modifier
-                                        .width(sepW)
-                                        .fillMaxHeight()
+                                        .offset(x = indicatorX, y = 6.dp)
+                                        .size(40.dp)
+                                        .alpha(indicatorAlpha)
+                                        .liquidGlass(CircleShape, GlassTier.Compact)
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxSize(),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.Center)
-                                            .width(1.dp)
-                                            .height(26.dp)
-                                            .background(
-                                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                                                RoundedCornerShape(1.dp)
-                                            )
-                                    )
-                                }
-                                // AI 熔岩灯（无文字标签、无玻璃选中效果，只保留原生动画，1.2×）
-                                val aiInteraction = remember { MutableInteractionSource() }
-                                Box(
-                                    modifier = Modifier
-                                        .width(aiSlotW)
-                                        .fillMaxHeight()
-                                        .clickable(
-                                            interactionSource = aiInteraction,
-                                            indication = null,
-                                            onClickLabel = aiTab.label,
-                                            onClick = { onTabClick(aiTab) }
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    AiLavaBlob(size = 48.dp)
+                                    tabs.forEach { tab ->
+                                        BottomTabItem(
+                                            tab = tab,
+                                            selected = currentRoute == tab.route,
+                                            onClick = { onTabClick(tab) },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
                                 }
                             }
+                        }
+                        // ② AI 熔岩灯：完全独立于主导航玻璃胶囊之外（无玻璃容器、无文字标签）
+                        Spacer(Modifier.width(14.dp))
+                        val aiInteraction = remember { MutableInteractionSource() }
+                        Box(
+                            modifier = Modifier
+                                .size(64.dp)
+                                .clickable(
+                                    interactionSource = aiInteraction,
+                                    indication = null,
+                                    onClickLabel = aiTab.label,
+                                    onClick = { onTabClick(aiTab) }
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            AiLavaBlob(size = 48.dp)
                         }
                     }
                 }
