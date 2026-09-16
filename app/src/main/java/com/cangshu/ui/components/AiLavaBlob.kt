@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -145,19 +146,19 @@ fun AiLavaBlob(modifier: Modifier = Modifier, size: Dp = 48.dp) {
                     brush = Brush.radialGradient(
                         listOf(LavaC1.copy(alpha = 0.45f), LavaC1.copy(alpha = 0.45f), Color.Transparent),
                         center = loaderC,
-                        radius = r * 1.5f
+                        radius = r * 1.3f
                     ),
-                    radius = r * 1.5f,
+                    radius = r * 1.3f,
                     center = loaderC
                 )
                 drawCircle(
                     brush = Brush.radialGradient(
                         listOf(LavaC2.copy(alpha = 0.45f), LavaC2.copy(alpha = 0.45f), Color.Transparent),
-                        center = loaderC + Offset(0f, 20f * u),
-                        radius = r * 2f
+                        center = loaderC + Offset(0f, 8f * u),
+                        radius = r * 1.35f
                     ),
-                    radius = r * 2f,
-                    center = loaderC + Offset(0f, 20f * u)
+                    radius = r * 1.35f,
+                    center = loaderC + Offset(0f, 8f * u)
                 )
                 // 2. 玻壳圆盘（::before：半透明渐变体）
                 drawCircle(
@@ -207,22 +208,26 @@ fun AiLavaBlob(modifier: Modifier = Modifier, size: Dp = 48.dp) {
                             addOval(Rect(loaderC.x - r, loaderC.y - r, loaderC.x + r, loaderC.y + r))
                         }
                         clipPath(circle) {
-                            LAVA_BLOBS.forEach { b ->
-                                rotate(
-                                    degrees = spin * 360f * b.dir + b.phase,
-                                    pivot = Offset(b.pivotX * u, b.pivotY * u)
-                                ) {
-                                    translate(b.left * u, b.top * u) {
-                                        drawRoundRect(
-                                            brush = Brush.verticalGradient(
-                                                colorStops = arrayOf(0.3f to LavaC1, 0.7f to LavaC2),
-                                                startY = 0f,
-                                                endY = b.h * u
-                                            ),
-                                            topLeft = Offset.Zero,
-                                            size = Size(b.w * u, b.h * u),
-                                            cornerRadius = CornerRadius(b.w * u * 0.42f, b.h * u * 0.42f)
-                                        )
+                            // 熔岩运动范围收缩 0.8：大部分时间保持在球体内（扫出球缘的部分
+                            // 由 overflow:hidden 裁切，与 CSS 行为一致）
+                            withTransform({ scale(0.8f, 0.8f, pivot = loaderC) }) {
+                                LAVA_BLOBS.forEach { b ->
+                                    rotate(
+                                        degrees = spin * 360f * b.dir + b.phase,
+                                        pivot = Offset(b.pivotX * u, b.pivotY * u)
+                                    ) {
+                                        translate(b.left * u, b.top * u) {
+                                            drawRoundRect(
+                                                brush = Brush.verticalGradient(
+                                                    colorStops = arrayOf(0.3f to LavaC1, 0.7f to LavaC2),
+                                                    startY = 0f,
+                                                    endY = b.h * u
+                                                ),
+                                                topLeft = Offset.Zero,
+                                                size = Size(b.w * u, b.h * u),
+                                                cornerRadius = CornerRadius(b.w * u * 0.42f, b.h * u * 0.42f)
+                                            )
+                                        }
                                     }
                                 }
                             }
