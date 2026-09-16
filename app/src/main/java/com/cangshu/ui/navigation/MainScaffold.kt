@@ -36,6 +36,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.AutoAwesome
@@ -73,6 +75,7 @@ import com.cangshu.ui.assets.AddAssetScreen
 import com.cangshu.ui.assets.AssetDetailSheet
 import com.cangshu.ui.assets.AssetsScreen
 import com.cangshu.ui.ai.AiAssistantScreen
+import com.cangshu.ui.components.AiLavaBlob
 import com.cangshu.ui.components.GlassBar
 import com.cangshu.ui.components.LocalLiquidGlassState
 import com.cangshu.ui.components.GlassTier
@@ -121,10 +124,12 @@ private val tabs = listOf(
     TabDestination("tab_expense", "记账", Icons.AutoMirrored.Outlined.ReceiptLong),
     TabDestination("tab_assets", "藏书", Icons.Outlined.Book),
     TabDestination("tab_wishlist", "心愿", Icons.Outlined.FavoriteBorder),
-    TabDestination("tab_ai", "AI", Icons.Outlined.AutoAwesome),
     TabDestination("tab_trends", "趋势", Icons.Outlined.BarChart),
     TabDestination("tab_settings", "设置", Icons.Outlined.Settings)
 )
+
+/** AI 独立出列：熔岩灯图标置于底栏最右，无文字标签（与主 Tab 视觉分离） */
+private val aiTab = TabDestination("tab_ai", "AI", Icons.Outlined.AutoAwesome)
 
 /**
  * 主界面脚手架：ViewModel + 导航 + 底部 Tab + 详情 Sheet。
@@ -267,12 +272,21 @@ fun MainScaffold() {
                                 .fillMaxWidth()
                                 .height(64.dp)
                         ) {
-                            val tabWidth = maxWidth / tabs.size
+                            // 主 Tab 5 个均分；AI 独立槽位（发丝线分隔）置于最右
+                            val sepW = 10.dp
+                            val aiSlotW = 52.dp
+                            val mainW = maxWidth - sepW - aiSlotW
+                            val tabWidth = mainW / tabs.size
+                            val isAiSelected = currentRoute == aiTab.route
                             val selectedIndex =
                                 tabs.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
-                            // iOS 风格透明圆形指示器：弹性跟随选中 Tab，液态玻璃材质
+                            // iOS 风格透明圆形指示器：弹性跟随选中 Tab（含 AI 独立槽位），液态玻璃材质
                             val indicatorX by animateDpAsState(
-                                targetValue = tabWidth * selectedIndex + (tabWidth - 40.dp) / 2f,
+                                targetValue = if (isAiSelected) {
+                                    mainW + sepW + (aiSlotW - 40.dp) / 2
+                                } else {
+                                    tabWidth * selectedIndex + (tabWidth - 40.dp) / 2f
+                                },
                                 animationSpec = spring(
                                     dampingRatio = Spring.DampingRatioMediumBouncy,
                                     stiffness = Spring.StiffnessLow
@@ -296,6 +310,39 @@ fun MainScaffold() {
                                         onClick = { onTabClick(tab) },
                                         modifier = Modifier.weight(1f)
                                     )
+                                }
+                                // 分离：竖向发丝线
+                                Box(
+                                    modifier = Modifier
+                                        .width(sepW)
+                                        .fillMaxHeight()
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.Center)
+                                            .width(1.dp)
+                                            .height(26.dp)
+                                            .background(
+                                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                                                RoundedCornerShape(1.dp)
+                                            )
+                                    )
+                                }
+                                // AI 熔岩灯（无文字标签，独立最右）
+                                val aiInteraction = remember { MutableInteractionSource() }
+                                Box(
+                                    modifier = Modifier
+                                        .width(aiSlotW)
+                                        .fillMaxHeight()
+                                        .clickable(
+                                            interactionSource = aiInteraction,
+                                            indication = null,
+                                            onClickLabel = aiTab.label,
+                                            onClick = { onTabClick(aiTab) }
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    AiLavaBlob(size = 40.dp)
                                 }
                             }
                         }
