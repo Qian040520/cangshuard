@@ -83,6 +83,7 @@ import com.cangshu.ui.expense.ExpenseScreen
 import com.cangshu.ui.mihui.MihuiOverlay
 import com.cangshu.ui.settings.AboutScreen
 import com.cangshu.ui.settings.CategorySettingsScreen
+import com.cangshu.ui.settings.InterfaceThemeScreen
 import com.cangshu.ui.settings.SettingsScreen
 import com.cangshu.ui.settings.StatusSettingsScreen
 import com.cangshu.ui.theme.GradientBackground
@@ -424,6 +425,16 @@ fun MainScaffold() {
                     onOpenStatus = { navController.navigate("settings_status") },
                     onOpenCategory = { navController.navigate("settings_category") },
                     onOpenAbout = { navController.navigate("settings_about") },
+                    onOpenInterfaceTheme = { navController.navigate("settings_interface_theme") },
+                    themeMode = ThemeState.mode,
+                    onThemeModeChange = { mode -> ThemePrefs(ctx).mode = mode }
+                )
+            }
+            // 界面与主题（浅色深色切换 + 主题背景 / 颜色调节）
+            composable("settings_interface_theme") {
+                val ctx = LocalContext.current
+                InterfaceThemeScreen(
+                    onBack = { navController.popBackStack() },
                     themeMode = ThemeState.mode,
                     onThemeModeChange = { mode -> ThemePrefs(ctx).mode = mode }
                 )
