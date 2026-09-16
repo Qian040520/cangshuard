@@ -53,8 +53,8 @@ import androidx.compose.ui.unit.dp
 private val LavaC1 = Color(0xFFFFBF48)
 private val LavaC2 = Color(0xFFBE4A1D)
 
-/** 熔融体统一纯色（c1/c2 的中间调）：同色 premultiplied 混合不产生暗斑 */
-private val LavaMass = Color(0xFFF59A2A)
+/** 熔融体统一纯色（深红褐，比玻壳暗形成对比）：同色 premultiplied 混合不产生暗斑 */
+private val LavaMass = Color(0xFFC05214)
 
 /** CSS px：w/h、left/top、旋转轴心、方向（-1 reverse）、相位（负 delay 折算成度数） */
 private class LavaBlob(
