@@ -443,10 +443,10 @@ fun SettingsScreen(
             title = { Text("v$versionName 更新内容") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ChangelogItem("玻璃新规格", "液态玻璃光学对齐新规格：近透明底、上下对称 1.4px 亮边描边、内嵌顶部高光，去除旧式外阴影，质感更透更净")
-                    ChangelogItem("底栏升级", "底部 Tab 新增 iOS 风格滑动玻璃指示器；修复切换页面时圆角玻璃条露出白色直角边的问题")
-                    ChangelogItem("弹窗霜化", "底部弹窗叠加真实画面内容的磨砂霜化效果并统一顶部圆角，不支持的机型自动回退厚材质")
-                    ChangelogItem("细节修复", "统一全局圆角阶、修复浅色输入框隐形、觅回冷启动数据竞态")
+                    ChangelogItem("底栏分离", "主导航玻璃胶囊（记账/藏书/心愿/趋势/设置）与右侧 AI 入口彻底拆成两个独立元素，互不牵动选中态与指示器")
+                    ChangelogItem("AI 熔岩灯", "按开源模版逐层重绘：金色玻壳、上下内阴影月牙、外圈光晕、五颗熔岩绕偏心公转并熔融融合；修复光晕被底栏裁切、熔岩团膨胀变形")
+                    ChangelogItem("新增按钮", "右下角 + 号改为白底圆形新样式，阴影按 CSS box-shadow 的高斯分布解析绘制，按下缩放 0.9 并同步收放阴影")
+                    ChangelogItem("渲染修正", "修正 Android 颜色矩阵偏移量纲与模糊半径换算，熔融边缘恢复模版原始锐度；抽出阴影与缓动原语供各组件共用")
                 }
             },
             confirmButton = {
