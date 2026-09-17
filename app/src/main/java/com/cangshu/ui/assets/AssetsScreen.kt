@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import com.cangshu.domain.Asset
 import com.cangshu.domain.AssetStats
@@ -56,6 +57,7 @@ import com.cangshu.ui.components.AssetCard
 import com.cangshu.ui.components.AssetImageView
 import com.cangshu.ui.components.CangshuChip
 import com.cangshu.ui.components.CangshuFab
+import com.cangshu.ui.components.LabelSearchField
 import com.cangshu.ui.components.CangshuSegmentedControl
 import com.cangshu.ui.components.CangshuSheet
 import com.cangshu.ui.components.EmptyState
@@ -140,28 +142,20 @@ fun AssetsScreen(
                     )
                 )
             } else if (isSearching) {
-                // 搜索模式：输入框
+                // 搜索模式：浮动标签搜索框（Uiverse Li-Deheng/stupid-jellyfish-61 的 1:1 移植）
+                val keyboard = LocalSoftwareKeyboardController.current
+                // 模版的搜索键要骑到胶囊上沿外 14dp，顶栏 Surface 会裁掉超出的部分。
+                // 给搜索框留 14dp 顶部空间后，顶栏行高按 defaultMinSize 自动长到 68dp：
+                // 胶囊落在下半部，上面 14dp 正好容纳搜索键和浮动标签药丸。
                 TopAppBar(
                     title = {
-                        OutlinedTextField(
+                        LabelSearchField(
+                            modifier = Modifier.padding(top = 14.dp),
                             value = searchQuery,
                             onValueChange = { viewModel.setSearchQuery(it) },
-                            placeholder = { Text("搜索名称或标签") },
-                            singleLine = true,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(systemFill(), RoundedCornerShape(14.dp)),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
-                                unfocusedContainerColor = androidx.compose.ui.graphics.Color.Transparent,
-                                focusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
-                                unfocusedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
-                                cursorColor = MaterialTheme.colorScheme.primary,
-                                focusedTextColor = textL1(),
-                                unfocusedTextColor = textL1(),
-                                focusedPlaceholderColor = textL3(),
-                                unfocusedPlaceholderColor = textL3()
-                            )
+                            label = "搜索名称或标签",
+                            onSearchClick = { keyboard?.hide() },
+                            onClearClick = { viewModel.setSearchQuery("") }
                         )
                     },
                     navigationIcon = {

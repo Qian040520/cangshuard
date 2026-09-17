@@ -1,8 +1,10 @@
 package com.cangshu.viewmodel
 
+import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cangshu.ai.AiInsights
+import com.cangshu.ai.Answer
 import com.cangshu.ai.AssistantBrain
 import com.cangshu.ai.ChatMessage
 import com.cangshu.ai.HealthReport
@@ -12,6 +14,7 @@ import com.cangshu.data.config.AiConfigStore
 import com.cangshu.data.repository.AssetRepository
 import com.cangshu.data.repository.BillRepository
 import com.cangshu.util.AiTts
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -126,17 +129,22 @@ class AiAssistantViewModel(
     private fun answer(question: String) {
         viewModelScope.launch {
             _thinking.value = true
-            try {
+            val startedAt = SystemClock.elapsedRealtime()
+            val reply = try {
                 val report = buildReport()
-                val answer = brain.answer(question, report, persona, _name.value)
-                _messages.value = _messages.value + ChatMessage(Role.ASSISTANT, answer.text, answer.assetId)
-                // 语音朗读（开关开启时）
-                if (_ttsEnabled.value) AiTts.speak(answer.text)
+                brain.answer(question, report, persona, _name.value)
             } catch (e: Exception) {
                 android.util.Log.e("AiAssistant", "回答失败", e)
-                _messages.value = _messages.value + ChatMessage(
-                    Role.ASSISTANT, "抱歉，我这边出错了，稍后再试试。"
-                )
+                Answer("抱歉，我这边出错了，稍后再试试。")
+            }
+            try {
+                // 本地规则命中时几乎零耗时；不兜一个最短可见时长，思考动画会一闪而过，
+                // 反而像"没加载"。700ms 是能看清一轮worm起步的最低值。
+                val held = SystemClock.elapsedRealtime() - startedAt
+                if (held < MIN_THINKING_MS) delay(MIN_THINKING_MS - held)
+                _messages.value = _messages.value + ChatMessage(Role.ASSISTANT, reply.text, reply.assetId)
+                // 语音朗读（开关开启时）
+                if (_ttsEnabled.value) AiTts.speak(reply.text)
             } finally {
                 _thinking.value = false
             }
@@ -151,3 +159,6 @@ class AiAssistantViewModel(
         return AiInsights.buildReport(assets, wishes, bills)
     }
 }
+
+/** 思考动画的最短可见时长，见 answer() */
+private const val MIN_THINKING_MS = 700L

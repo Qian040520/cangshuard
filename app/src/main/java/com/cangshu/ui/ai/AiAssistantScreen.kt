@@ -72,6 +72,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.cangshu.ai.ChatMessage
 import com.cangshu.ai.Role
+import com.cangshu.ui.components.AiChatInputBar
+import com.cangshu.ui.components.AiThinkingLoader
 import com.cangshu.ui.components.CangshuSheet
 import com.cangshu.ui.components.CangshuSwitch
 import com.cangshu.ui.theme.cangshuTextFieldColors
@@ -182,7 +184,8 @@ fun AiAssistantScreen(
             InputBar(
                 input = input,
                 onInput = { viewModel.input.value = it },
-                onSend = { viewModel.send(input) }
+                onSend = { viewModel.send(input) },
+                thinking = thinking
             )
         }
     }
@@ -242,8 +245,11 @@ private fun ChatBubble(message: ChatMessage) {
 }
 
 /**
- * AI 思考中指示器 — iMessage 式三点脉冲气泡
- * 参考 Uiverse.io 点加载器（staggered pulse）：7dp 圆点 · 400ms alpha 往返 · 150ms 逐点错峰
+ * AI 思考中指示器 —— 占在左侧回答位上，回答到达后由 ChatBubble 顶替
+ *
+ * 内容是 Uiverse fanishah/terrible-snake-34 的 1:1 移植 [AiThinkingLoader]（40dp，
+ * 小于这个尺寸 16/128 的线宽会把"虫"糊成色块）；外层保留气泡底，
+ * 让思考态和回答态在同一个视觉位置上衔接。
  */
 @Composable
 private fun TypingIndicator() {
@@ -252,32 +258,9 @@ private fun TypingIndicator() {
             modifier = Modifier
                 .clip(RoundedCornerShape(18.dp, 18.dp, 18.dp, 4.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                .padding(horizontal = 16.dp, vertical = 14.dp)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                repeat(3) { index ->
-                    val transition = rememberInfiniteTransition(label = "typingDot$index")
-                    val dotAlpha by transition.animateFloat(
-                        initialValue = 0.3f,
-                        targetValue = 1f,
-                        animationSpec = infiniteRepeatable(
-                            animation = tween(400),
-                            repeatMode = RepeatMode.Reverse,
-                            initialStartOffset = StartOffset(index * 150)
-                        ),
-                        label = "typingDotAlpha$index"
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(7.dp)
-                            .alpha(dotAlpha)
-                            .background(MaterialTheme.colorScheme.onSurfaceVariant, CircleShape)
-                    )
-                }
-            }
+            AiThinkingLoader(size = 40.dp)
         }
     }
 }
@@ -353,32 +336,17 @@ private fun FirstRunGuide(
 private fun InputBar(
     input: String,
     onInput: (String) -> Unit,
-    onSend: () -> Unit
+    onSend: () -> Unit,
+    thinking: Boolean
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        OutlinedTextField(
-            value = input,
-            onValueChange = onInput,
-            modifier = Modifier.weight(1f),
-            placeholder = { Text("问问你的藏书和账单…") },
-            shape = RoundedCornerShape(24.dp),
-            colors = cangshuTextFieldColors(),
-            maxLines = 4
-        )
-        Spacer(Modifier.width(8.dp))
-        FilledIconButton(
-            onClick = onSend,
-            enabled = input.isNotBlank(),
-            modifier = Modifier.size(48.dp)
-        ) {
-            Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = "发送")
-        }
-    }
+    AiChatInputBar(
+        input = input,
+        onInput = onInput,
+        onSend = onSend,
+        thinking = thinking,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        placeholder = "问问你的藏书和账单…"
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

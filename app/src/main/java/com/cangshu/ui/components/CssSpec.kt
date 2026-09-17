@@ -85,6 +85,9 @@ internal val CssEase: Easing = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
 /** CSS `ease-in-out` = cubic-bezier(0.42, 0, 0.58, 1) */
 internal val CssEaseInOut: Easing = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)
 
+/** CSS / Material `standard` = cubic-bezier(0.4, 0, 0.2, 1)，Uiverse 模版里最常见的 --transition */
+internal val CssStandard: Easing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
+
 /** 供 CSS `filter: brightness(k)` 的语义：sRGB 通道直乘并饱和到 1（白 ×0.5 = #808080） */
 internal fun Color.brightness(k: Float): Color = Color(
     min(max(red * k, 0f), 1f),
