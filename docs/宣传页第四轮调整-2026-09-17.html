@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>藏书宣传页 · 第四轮：滑动、入场、场景图</title>
+<style>
+  :root{
+    --bg:#0a0a0c;--panel:#131316;--panel2:#191920;--line:rgba(255,255,255,.09);
+    --tx:#f5f5f7;--tx2:#a1a1a6;--tx3:#6e6e73;
+    --ok:#30d158;--todo:#ff9f0a;--accent:#5ac8fa;
+    --mono:"SF Mono",ui-monospace,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;
+    -webkit-font-smoothing:antialiased;line-height:1.65;padding:64px 24px 120px}
+  .wrap{max-width:1120px;margin:0 auto}
+  .kicker{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);font-weight:600}
+  h1{font-size:40px;line-height:1.15;letter-spacing:-.03em;font-weight:600;margin:14px 0 16px}
+  .lede{font-size:17px;color:var(--tx2);max-width:820px}
+  h2{font-size:23px;letter-spacing:-.02em;font-weight:600;margin:0 0 6px}
+  .sec{margin-top:64px}
+  .sec-note{font-size:14.5px;color:var(--tx3);margin-bottom:20px}
+  .fix{background:var(--panel);border:1px solid var(--line);border-left:2px solid var(--ok);border-radius:14px;padding:18px 22px;margin-bottom:12px}
+  .fix h3{font-size:16.5px;font-weight:600;margin-bottom:6px}
+  .fix p{font-size:14.5px;color:var(--tx2)}
+  .ev{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:11px 14px;font-family:var(--mono);
+    font-size:12.5px;color:#c9c9cf;overflow-x:auto;white-space:pre;margin-top:10px}
+  .ev b{color:var(--ok);font-weight:600}
+  .ev i{color:#ff8b80;font-style:normal}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+  figure{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  figure img{display:block;width:100%;height:auto}
+  figcaption{padding:10px 13px 12px;font-size:13px;color:var(--tx2)}
+  figcaption b{color:var(--tx);font-weight:600;display:block;font-size:13.5px;margin-bottom:2px}
+  code{font-family:var(--mono);font-size:12.5px;background:rgba(255,255,255,.07);border:1px solid var(--line);
+    border-radius:5px;padding:1.5px 6px;color:#d8d8dd}
+  .tbl-wrap{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:12px 15px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--tx3);font-weight:600}
+  td{color:var(--tx2)} tr:last-child td{border-bottom:none} td b{color:var(--tx);font-weight:600}
+  .issue{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px 22px;margin-bottom:12px}
+  .issue-head{display:flex;align-items:flex-start;gap:12px}
+  .issue input[type=checkbox]{appearance:none;width:19px;height:19px;flex:0 0 19px;margin-top:3px;border:1.5px solid #4a4a52;border-radius:6px;cursor:pointer}
+  .issue input[type=checkbox]:checked{background:var(--ok);border-color:var(--ok);
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M3.5 8.4l3 3 6-6.4' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+    background-size:13px;background-position:center;background-repeat:no-repeat}
+  .issue.done{opacity:.45}
+  .ttl{font-size:16px;font-weight:600;flex:1}
+  .tag{font-family:var(--mono);font-size:11px;font-weight:700;border-radius:6px;padding:3px 7px;margin-top:2px}
+  .tag.todo{color:#ffb340;background:rgba(255,159,10,.13);border:1px solid rgba(255,159,10,.3)}
+  .body{margin:8px 0 0 31px;font-size:14.5px;color:var(--tx2)}
+  .foot{margin-top:64px;padding-top:24px;border-top:1px solid var(--line);font-size:13px;color:var(--tx3)}
+  @media(max-width:640px){body{padding:40px 16px 80px}h1{font-size:29px}.body{margin-left:0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="kicker">第四轮 · 2026-09-17</div>
+  <h1>滑动顺手了，图片全换成真实场景</h1>
+  <p class="lede">
+    四条都做了：滑动卡顿、第四页文字太突兀、原则区的引号和小英文、场景图。
+  </p>
+
+  <!-- ============ 1. 滑动 ============ -->
+  <div class="sec">
+    <h2>一、滑动不流畅 —— 根因找到了</h2>
+    <p class="sec-note">不是手感问题，是代码里真的锁了两秒。</p>
+
+    <div class="fix">
+      <h3>旧逻辑：翻完一页要「完全静默 900ms」才允许下一次</h3>
+      <p><code>App.tsx</code> 原来是这么写的：翻页后 <code>armed=false</code>，
+        必须等最后一次滚轮事件之后<b>完全静默 900ms</b> 才重新武装；同时动画锁还有 1250ms。
+        两者叠加，<b>滚一下要等将近两秒才有反应</b> —— 这就是你感觉"滑不动"的原因。</p>
+      <p>这么写是为了防触控板惯性（不然一次滑动会连翻好几页），但代价太大：鼠标滚轮用户被一起卡住了。</p>
+      <div class="ev">旧：动画 1250ms + 静默 900ms ≈ <i>每页 2 秒</i>
+新：动画 700ms + 冷却 780ms ≈ <i>每页 0.78 秒</i></div>
+    </div>
+
+    <div class="fix">
+      <h3>新逻辑：累积位移过阈值就翻，冷却期内的事件直接丢掉</h3>
+      <p>把"静默检测"换成"冷却窗口"：翻完一页给一个跟动画等长的冷却（780ms），
+        窗口内的滚轮事件<b>直接丢弃、也不累积</b>—— 触控板的惯性尾流正好被这层吃掉，
+        冷却一过立刻能用。同时把翻页动画从 1.15s 调到 0.7s，跟手很多。</p>
+      <div class="ev">实测：每 180ms 滚一次，持续 3.6 秒
+翻页轨迹 → <b>[0 → 1 → 2 → 3 → 4]</b>   一路翻到底
+（旧逻辑同样条件最多翻 1 页）</div>
+    </div>
+  </div>
+
+  <!-- ============ 2. 第四页 ============ -->
+  <div class="sec">
+    <h2>二、第四页文字太突然</h2>
+    <div class="fix">
+      <h3>补了入场动画</h3>
+      <p>原来这一页的文字是"切过去就在那儿"。现在巨字三个词依次淡入上浮（带起始模糊），
+        段落和三个统计跟在后面，总共 7 个元素错开出现。</p>
+      <div class="ev">带动画元素：<b>7 个</b>
+前三项延迟：<b>140ms / 300ms / 460ms</b>
+动画：secureReveal  时长 1s  缓动 cubic-bezier(0.16,1,0.3,1)</div>
+    </div>
+  </div>
+
+  <!-- ============ 3. 原则区 ============ -->
+  <div class="sec">
+    <h2>三、原则区的引号和小英文</h2>
+    <div class="fix">
+      <h3>都拿掉了</h3>
+      <p>删掉了那个巨大的引号装饰和上面的 <code>PRINCIPLES</code> 小英文，文字直接居中。
+        现在这一屏只剩一行话和底下的圆点，干净。</p>
+      <div class="ev">校验：含 "Principles" → <b>false</b>   含引号 → <b>false</b>
+当前内容 → 「不做签到，不做积分，不做让你每天必须打开一次的理由。」</div>
+    </div>
+  </div>
+
+  <!-- ============ 4. 场景图 ============ -->
+  <div class="sec">
+    <h2>四、图片全部换成真实场景</h2>
+    <p class="sec-note">App 界面截图从卡片里撤了，换成"人 + 手机"的真实场景。这次一共生成 6 张（含觅回概念图）。</p>
+
+    <div class="fix" style="border-left-color:var(--accent)">
+      <h3>觅回：按你说的做了概念图</h3>
+      <p>不用 App 里那个真实 3D 界面了。现在是<b>一个人拿着手机，卡片从屏幕里飘出来、在半空展开成一片</b>——
+        暗调、电影感，卡的边缘在发光。这是概念图，不是界面截图。</p>
+    </div>
+
+    <div class="grid" style="margin-top:16px">
+      <figure><img src="宣传页改造-2026-09-16-shots/scenes/scene-mihui.jpg" alt="觅回概念图">
+        <figcaption><b>觅回</b>人 + 手机 + 飘出的卡片</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/scenes/scene-cafe.jpg" alt="咖啡厅">
+        <figcaption><b>按一下就记好</b>咖啡馆，手边是咖啡和小票</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/scenes/scene-things.jpg" alt="桌上的东西">
+        <figcaption><b>什么都能往里记</b>电脑、相机、键盘、书</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/scenes/scene-floor.jpg" alt="地上规划">
+        <figcaption><b>心愿抽屉</b>坐在地板上写清单</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/scenes/scene-desk.jpg" alt="书桌">
+        <figcaption><b>日均成本</b>傍晚书桌，一手电脑一手手机</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/scenes/scene-sofa.jpg" alt="沙发">
+        <figcaption><b>消费趋势</b>晚上窝在沙发里翻</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/scenes/scene-kitchen.jpg" alt="厨房">
+        <figcaption><b>AI 助手</b>早上在厨房台面前</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/scenes/scene-quickentry.jpg" alt="三步流程">
+        <figcaption><b>（挪去细节区）</b>付款 → 点磁贴 → 自动填好</figcaption></figure>
+    </div>
+
+    <p style="margin-top:16px;font-size:14.5px;color:var(--tx2)">
+      那张三步流程图没丢 —— 从卡片区挪到了下一屏「细节」的第一组。
+      那一节本来就是讲机制的（预算条、加密设置也都在那儿），流程图放那儿比放卡片里合适：
+      <b>卡片给人看"什么时候用"，细节给人看"它怎么做到的"。</b>
+    </p>
+  </div>
+
+  <!-- ============ 5. 回滑动画 ============ -->
+  <div class="sec">
+    <h2>五、从后往前滑，第四页动画失效 —— 修好了</h2>
+    <div class="fix">
+      <h3>根因：动画被写成「只播一次」</h3>
+      <p>我给第四页加入场动画时加了个条件 <code>if (active && !entered)</code> —— 意思是"这一页这辈子只播一次入场"。
+        结果从第五页往回滑到第四页时，<code>entered</code> 已经是 true，动画就不再播了。</p>
+      <p class="fix"><b>改法：</b>每次滑到本页都把 <code>entered</code> 置回 false，隔两帧再置 true ——
+        强制浏览器重新计算样式，动画就会重头播一遍。</p>
+      <div class="ev">从第五页滑回第四页，动画刚开始时的不透明度：
+  [<b>0.977 → 0.923 → 0.764</b>]   ← 正在渐入，说明重播了
+1.6 秒后： [1, 1, 1, 1, 1, 1, 1]  ← 全部到位</div>
+    </div>
+  </div>
+
+  <!-- ============ 6. 图片重做 ============ -->
+  <div class="sec">
+    <h2>六、图片重做了一遍</h2>
+    <p class="sec-note">按你说的两条：手机要最新的，觅回太假。</p>
+
+    <div class="fix" style="border-left-color:var(--accent)">
+      <h3>觅回：不用「卡片从屏幕飘出来」了</h3>
+      <p>那个效果确实是特效感，假。改成<b>手机扣在木桌上，周围散着一圈实物照片卡</b> ——
+        卡上是手表、耳机、相机、键盘、手柄、手办这些东西。
+        这是真实拍得出来的画面，隐喻反而更准：<b>把东西一件件摊开来看</b>。</p>
+    </div>
+
+    <div class="fix">
+      <h3>手机统一换成最新旗舰造型</h3>
+      <p>五张场景图里的手机全部重做，提示词里明确要求「大尺寸全面屏、直角边、金属中框」的特征。
+        生成出来的都是窄边框直角边的最新机型样子。</p>
+    </div>
+
+    <div class="grid" style="margin-top:16px">
+      <figure><img src="宣传页改造-2026-09-16-shots/scenes/scene-mihui.jpg" alt="觅回">
+        <figcaption><b>觅回</b>手机 + 一圈实物照片卡</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/scenes/scene-cafe.jpg" alt="咖啡厅">
+        <figcaption><b>按一下就记好</b>咖啡馆</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/scenes/scene-desk.jpg" alt="书桌">
+        <figcaption><b>日均成本</b>傍晚书桌</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/scenes/scene-sofa.jpg" alt="沙发">
+        <figcaption><b>消费趋势</b>窝在沙发里</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/scenes/scene-kitchen.jpg" alt="厨房">
+        <figcaption><b>AI 助手</b>早上厨房台面</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/scenes/scene-floor.jpg" alt="地板">
+        <figcaption><b>心愿抽屉</b>坐在地板写清单</figcaption></figure>
+    </div>
+  </div>
+
+  <!-- ============ 待办 ============ -->
+  <div class="sec">
+    <h2>七、还没做 / 要你确认</h2>
+    <div class="issue">
+      <div class="issue-head"><input type="checkbox" id="t1"><label class="ttl" for="t1">5 张界面图现在空出来了</label><span class="tag todo">待办</span></div>
+      <div class="body"><p>换成场景照片后，<code>ui-ai</code> / <code>ui-detail</code> / <code>ui-trends</code> / <code>ui-wishlist</code>
+        和 <code>scene-desk-tea</code> 这 5 张不再被引用。它们不进产物、不占体积。要留还是删，你说一声。</p></div>
+    </div>
+    <div class="issue">
+      <div class="issue-head"><input type="checkbox" id="t2"><label class="ttl" for="t2">第四页的措辞还没按文档改</label><span class="tag todo">待办</span></div>
+      <div class="body"><p>文档写的是「默认本地存储 + <b>可选 iCloud 同步</b>」，
+        现在页面上是「100% 数据存在本机」。如果 iCloud 是可选项，这句话要加个限定，否则以后开同步会自相矛盾。</p></div>
+    </div>
+    <div class="issue">
+      <div class="issue-head"><input type="checkbox" id="t3"><label class="ttl" for="t3">Suisse Intl 已换成 Inter</label><span class="tag todo">待办</span></div>
+      <div class="body"><p>已完成：删掉了 <code>@font-face</code> 和字体文件，第三页正文改用 Inter。产物里已经没有 <code>suisse-intl</code>。</p></div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <p><b>改源码</b>：<code>landing/lithos-app/src/</code>，改完跑 <code>npm run build</code>，产物 <code>landing/lithos/index.html</code>。</p>
+    <p style="margin-top:10px">本轮新增 6 张场景图，全部归档在 <code>docs/宣传页改造-2026-09-16-shots/scenes/</code>，可以逐张挑。</p>
+  </div>
+
+</div>
+<script>
+(function(){
+  var key='cangshu-landing-round4-2026-09-17', saved={};
+  try{ saved=JSON.parse(localStorage.getItem(key)||'{}'); }catch(e){}
+  document.querySelectorAll('.issue input[type=checkbox]').forEach(function(cb){
+    if(saved[cb.id]){ cb.checked=true; cb.closest('.issue').classList.add('done'); }
+    cb.addEventListener('change',function(){
+      cb.closest('.issue').classList.toggle('done',cb.checked); saved[cb.id]=cb.checked;
+      try{ localStorage.setItem(key,JSON.stringify(saved)); }catch(e){}
+    });
+  });
+})();
+</script>
+</body>
+</html>

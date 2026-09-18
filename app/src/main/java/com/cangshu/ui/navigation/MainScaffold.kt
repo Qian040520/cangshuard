@@ -39,13 +39,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.CreditCard
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.ShowChart
+import androidx.compose.material.icons.outlined.CreditCard
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.ShowChart
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -53,9 +54,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.CircleShape
@@ -81,7 +88,12 @@ import com.cangshu.ui.assets.AssetsScreen
 import com.cangshu.ui.ai.AiAssistantScreen
 import com.cangshu.ui.components.AiLavaBlob
 import com.cangshu.ui.components.CssEase
+import com.cangshu.ui.components.GlassTier
 import com.cangshu.ui.components.LocalLiquidGlassState
+import com.cangshu.ui.components.PercentShape50
+import com.cangshu.ui.components.liquidGlass
+import com.cangshu.ui.components.pressEffect
+import com.cangshu.ui.components.rippleClickable
 import com.cangshu.ui.expense.AddExpenseScreen
 import com.cangshu.ui.expense.BillDetailSheet
 import com.cangshu.ui.expense.ExpenseScreen
@@ -92,6 +104,13 @@ import com.cangshu.ui.settings.InterfaceThemeScreen
 import com.cangshu.ui.settings.SettingsScreen
 import com.cangshu.ui.settings.StatusSettingsScreen
 import com.cangshu.ui.theme.LocalIsDark
+import com.cangshu.ui.theme.CangshuTokens
+import com.cangshu.ui.theme.CardShadowColor
+import com.cangshu.ui.theme.PRESS_ALPHA
+import com.cangshu.ui.theme.SystemOrange
+import com.cangshu.ui.theme.barGlassFill
+import com.cangshu.ui.theme.tabPillSpring
+import com.cangshu.ui.theme.tabSelectedFill
 import com.cangshu.ui.theme.BorderHairline
 import com.cangshu.ui.theme.DarkBorderHairline
 import com.cangshu.ui.theme.DarkLabelSecondary
@@ -129,11 +148,11 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabToTab(): Bool
 }
 
 private val tabs = listOf(
-    TabDestination("tab_assets", "藏书", Icons.Filled.Home),
-    TabDestination("tab_expense", "记账", Icons.Filled.CreditCard),
-    TabDestination("tab_wishlist", "心愿", Icons.Filled.Favorite),
-    TabDestination("tab_trends", "趋势", Icons.Filled.ShowChart),
-    TabDestination("tab_settings", "设置", Icons.Filled.Settings)
+    TabDestination("tab_assets", "藏书", Icons.Outlined.Home),
+    TabDestination("tab_expense", "记账", Icons.Outlined.CreditCard),
+    TabDestination("tab_wishlist", "心愿", Icons.Outlined.FavoriteBorder),
+    TabDestination("tab_trends", "趋势", Icons.Outlined.ShowChart),
+    TabDestination("tab_settings", "设置", Icons.Outlined.Settings)
 )
 
 /** AI 独立出列：熔岩灯图标置于底栏最右，无文字标签（与主 Tab 视觉分离） */
@@ -264,51 +283,13 @@ fun MainScaffold() {
         snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             if (currentRoute?.startsWith("tab_") == true) {
-                // 模版是页面里居中的一条实色胶囊（section { width: fit-content }），
-                // 整组再和 AI 熔岩灯一起水平居中。
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        // 自定义 bottomBar 不带系统导航栏避让，需手动处理手势条区域
-                        .navigationBarsPadding()
-                        .padding(top = 8.dp, bottom = 10.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // ① 主导航胶囊：形状照模版（实色完整胶囊、无磨砂），底色改随主题
-                    //    （浅色纯白 / 深色 #2C2C2E，与全 App 卡片同一层），配发丝描边避免糊进页面背景
-                    Row(
-                        modifier = Modifier
-                            .height(TAB_BAR_HEIGHT)
-                            .clip(CircleShape)
-                            .background(tabSurface())
-                            .border(1.dp, tabBorder(), CircleShape)
-                    ) {
-                        tabs.forEach { tab ->
-                            BottomTabItem(
-                                tab = tab,
-                                selected = currentRoute == tab.route,
-                                onClick = { onTabClick(tab) }
-                            )
-                        }
-                    }
-                    // ② AI 熔岩灯：完全独立于主导航胶囊之外（不属于本模版）
-                    Spacer(Modifier.width(14.dp))
-                    val aiInteraction = remember { MutableInteractionSource() }
-                    Box(
-                        modifier = Modifier
-                            .size(64.dp)
-                            .clickable(
-                                interactionSource = aiInteraction,
-                                indication = null,
-                                onClickLabel = aiTab.label,
-                                onClick = { onTabClick(aiTab) }
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        AiLavaBlob(size = 48.dp)
-                    }
-                }
+                IosTabBar(
+                    tabs = tabs,
+                    currentRoute = currentRoute,
+                    onTabClick = onTabClick,
+                    onAiClick = { onTabClick(aiTab) },
+                    aiLabel = aiTab.label
+                )
             }
         }
     ) { innerPadding ->
@@ -564,39 +545,117 @@ fun MainScaffold() {
 }
 
 /**
- * 底部 Tab 栏 —— 以 Uiverse「3bdel3ziz-T/lucky-bullfrog-15」（MIT）为原型的移植 + 两处按需求改造。
+ * 底部 Tab 栏 —— iOS 通栏磨砂导航（2026-09-18 全 App iOS 化重做）。
  *
- * 原版参照件：galaxy/loaders/3bdel3ziz-T_lucky-bullfrog-15.html（本地，不入库）
- * 浏览器基准：docs/底部Tab栏-2026-09-18-shots/css-bullfrog.png（本地，逐像素量过）
+ * 被推翻的是 v1.0.8 那条 Uiverse「3bdel3ziz-T/lucky-bullfrog-15」移植：居中实色胶囊 +
+ * 图标下划线指示。逐像素基准留在 docs/底部Tab栏-2026-09-18-shots/（本地不入库）。
  *
- * 模版实测（基准图为 DPR 2 截图：2 图像像素 = 1dp）：
- *   section   85px = 42.5dp 高 · border-radius 30px 在这个高度的盒子上被 CSS 等比缩到 21.3
- *             = 半高，所以实际是**完整胶囊**；底色 #0C0F14 纯实色（模版没有磨砂）
- *   .label    padding 8 18 → 每项 100px = 50dp 宽（内容 14dp）；4 项 = 200dp，5 项 = 250dp
- *   svg       未选中 27px ≈ 14dp 宽、填充 #52555A；图标中心实测在栏中心上方 1.25dp
- *             （CSS 行内基线布局的副产物，不是居中）
- *   选中      填充变主色 + scale 1.2（32px = 16dp）+ margin-top -5px；实测图标中心在栏中心上方 3.75dp
- *   ::before  下划线 28×4px = 14×2dp、圆角 5dp、主色；未选中宽 0 且 left:50%（从中心长出），
- *             选中 width:100% left:0；实测下划线底边距栏底 10px = 5dp
- *   过渡      svg 300ms、下划线/label 200ms，都是 CSS 缺省 ease
+ * 形态（按用户三轮反馈收敛）：
+ * - 栏底：liquidGlass(Prominent) = 真实背景折射 + 30dp 模糊，填充 barGlassFill
+ *   （深白 8% / 浅白 68%）。规范明写「不要纯黑实心背景」。
+ * - 5 项等分，**只有图标、无文字标签**（装机反馈：小字去掉、图标太小 → 26dp）。
+ * - 选中：与栏同一圆角档位的**扁圆胶囊**（上下内收 6dp），白色磨砂 + 极淡阴影。
+ *   浅色档胶囊是纯白、栏底是 68% 白，不加阴影会糊成一片。
+ * - 位移与宽度都走 tabPillSpring（dampingRatio 0.8 / stiffness 400），欠阻尼所以到位带过冲；
+ *   选中槽位的图标同弹簧轻微放大回弹。
+ * - 未选中 #8E8E93；图标取 Icons.Outlined.*（Material 线性族，最接近 SF Symbols 线性；
+ *   笔画宽度由字形设计固定，改不到规范写的 1.5）。
+ * - AI 入口：独立橙色磨砂圆盘浮在栏右端，不与主栏同容器；熔岩灯动画保留。
  *
- * 相对模版的改动（都是明确要求的，不是走样）：
- * - 整体放大 1.4×：模版 42.5dp 高的胶囊在手机上太小。栏 60dp、槽位 56dp、图标 22dp、
- *   下划线 20×3dp、上下偏移与底边距同步放大。
- * - 配色改随主题：模版是固定深色胶囊（#0C0F14 底 + #52555A 灰），换成 App 卡片同一层
- *   （浅纯白 / 深 #2C2C2E）+ 发丝描边 + 各自的次要文字灰，见 tabSurface/tabBorder/tabIdle。
- *
- * 移植时必须换算的一处：FA 实心字形几乎填满 14dp 盒子，Material 字形只占 24dp 视口的
- * ~84.5%（size=14 装机实测可见宽仅 11.8dp），所以图标尺寸不能照抄盒子值，
- * 按 14dp 可见宽反推是 16.5dp，放大 1.4× 后取 22dp（可见约 18.5dp）。
- *
- * 其余差异：模版 4 项换成 App 的 5 项（图标取 Material Filled，实心才有模版那种一致的视觉重量）；
- * 模版没有文字标签，这里也不放（a11y 靠 contentDescription）；选中色模版是橙 #D17842，
- * 这里用 App 主蓝（改 tabAccent() 一处即可换回）；栏右侧仍留 AI 熔岩灯位，整组水平居中，
- * 对应模版 section 的 fit-content。
+ * 为什么槽位用确定性几何而不是实测回报：初版靠每项内容块 onGloballyPositioned 回报
+ * 「相对栏根左边缘 + 宽度」来定位胶囊，结果是首帧没有测量值 → 胶囊 alpha=0 不可见，
+ * 之后每帧还要重测，横滑动效在机上基本看不出来。槽位等宽后位置就是 `槽宽 × 序号`，
+ * 第一帧即有确定目标值，弹簧动画必然可见。
  */
 @Composable
-private fun BottomTabItem(
+private fun IosTabBar(
+    tabs: List<TabDestination>,
+    currentRoute: String?,
+    onTabClick: (TabDestination) -> Unit,
+    onAiClick: () -> Unit,
+    aiLabel: String
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            // 自定义 bottomBar 不带系统导航栏避让，需手动处理手势条区域
+            .navigationBarsPadding()
+            .padding(start = 10.dp, end = 10.dp, top = 6.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // ---- ① 通栏磨砂导航 ----
+        BoxWithConstraints(
+            modifier = Modifier
+                .weight(1f)
+                .height(TAB_BAR_HEIGHT)
+        ) {
+            val selectedIndex = tabs.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
+            val barShape = RoundedCornerShape(CangshuTokens.Radius.lg)
+            // 槽位等宽：胶囊位置 = 槽宽 × 选中序号，确定性计算，不参与测量回环
+            val slotWidth = maxWidth / tabs.size.coerceAtLeast(1)
+            // 扁圆胶囊：与栏同一圆角档位，上下各内收 6dp
+            val pillShape = RoundedCornerShape(CangshuTokens.Radius.lg)
+
+            val pillX by animateDpAsState(
+                targetValue = slotWidth * selectedIndex + TAB_PILL_INSET,
+                animationSpec = tabPillSpring(),
+                label = "tabPillX"
+            )
+            val pillW by animateDpAsState(
+                targetValue = slotWidth - TAB_PILL_INSET * 2f,
+                animationSpec = tabPillSpring(),
+                label = "tabPillW"
+            )
+
+            // 栏底玻璃单独一层，内容行叠在上面
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .liquidGlass(
+                        barShape,
+                        GlassTier.Prominent,
+                        refractContent = true,
+                        fill = barGlassFill()
+                    )
+            )
+            // 选中胶囊：与栏同形状的扁圆，弹簧横移（欠阻尼 → 到位带轻微回弹）。
+            // 极淡阴影必需：浅色档胶囊是纯白、栏底是 68% 白，无阴影时两者糊成一片。
+            Box(
+                modifier = Modifier
+                    .offset(x = pillX, y = TAB_PILL_INSET)
+                    .width(pillW)
+                    .height(TAB_BAR_HEIGHT - TAB_PILL_INSET * 2)
+                    .shadow(
+                        2.dp, pillShape, clip = false,
+                        ambientColor = CardShadowColor, spotColor = CardShadowColor
+                    )
+                    .liquidGlass(pillShape, GlassTier.Compact, fill = tabSelectedFill())
+            )
+            Row(Modifier.fillMaxSize()) {
+                tabs.forEach { tab ->
+                    IosTabItem(
+                        tab = tab,
+                        selected = currentRoute == tab.route,
+                        // weight 只能在 Row 作用域里取，所以由这里传进槽位
+                        modifier = Modifier.weight(1f),
+                        onClick = { onTabClick(tab) }
+                    )
+                }
+            }
+        }
+
+        // ---- ② AI 独立磨砂圆盘：与主栏分离，浮在右侧 ----
+        Spacer(Modifier.width(8.dp))
+        AiFloatingPlate(onClick = onAiClick, label = aiLabel)
+    }
+}
+
+/**
+ * 单个 Tab 项：只有图标（文字标签按需求去掉，图标放大到 26dp），
+ * 整槽可点，无水波纹；选中图标带一点回弹。
+ */
+@Composable
+private fun IosTabItem(
     tab: TabDestination,
     selected: Boolean,
     onClick: () -> Unit,
@@ -604,107 +663,87 @@ private fun BottomTabItem(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    val hover by interactionSource.collectIsHoveredAsState()
-    val accent = tabAccent()
-    val idle = tabIdle()
-    val iconColor by animateColorAsState(
-        targetValue = when {
-            selected -> accent
-            hover -> accent.copy(alpha = 0.6f)     // 模版 :hover 态（仅鼠标/触控板）
-            else -> idle
-        },
-        animationSpec = tween(ICON_TRANSITION_MS, easing = CssEase),
-        label = "tabIconColor"
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) tabAccent() else tabIdle(),
+        animationSpec = tween(220),
+        label = "tabContentColor"
     )
+    // 回弹：选中槽位图标轻微放大，走同一个欠阻尼弹簧所以会过冲一点
     val iconScale by animateFloatAsState(
-        targetValue = if (selected) 1.2f else 1f,
-        animationSpec = tween(ICON_TRANSITION_MS, easing = CssEase),
-        label = "tabIconScale"
-    )
-    val iconLift by animateDpAsState(
-        targetValue = if (selected) TAB_ICON_LIFT else TAB_ICON_REST,
-        animationSpec = tween(ICON_TRANSITION_MS, easing = CssEase),
-        label = "tabIconLift"
-    )
-    val underlineWidth by animateDpAsState(
-        targetValue = if (selected) TAB_ICON_WIDTH else 0.dp,
-        animationSpec = tween(LABEL_TRANSITION_MS, easing = CssEase),
-        label = "tabUnderline"
+        targetValue = if (selected) 1.12f else 1f,
+        animationSpec = tabPillSpring(),
+        label = "tabIconBounce"
     )
     val contentAlpha by animateFloatAsState(
-        targetValue = if (pressed) TAB_PRESSED_ALPHA else 1f,
+        targetValue = if (pressed) PRESS_ALPHA else 1f,
         animationSpec = tween(if (pressed) 60 else 180),
         label = "tabPressAlpha"
     )
 
     Box(
         modifier = modifier
-            .width(TAB_ITEM_WIDTH)
             .fillMaxHeight()
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClickLabel = tab.label,
-                onClick = onClick
-            )
-            .alpha(contentAlpha)
+            .rippleClickable(interactionSource, onClickLabel = tab.label, onClick = onClick),
+        contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = tab.icon,
             contentDescription = tab.label,
-            tint = iconColor,
+            tint = contentColor,
             modifier = Modifier
-                .align(Alignment.Center)
-                .offset(y = iconLift)
                 .scale(iconScale)
                 .size(TAB_ICON_SIZE)
-        )
-        Box(
-            Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = TAB_UNDERLINE_BOTTOM)
-                .width(underlineWidth)
-                .height(TAB_UNDERLINE_HEIGHT)
-                .clip(RoundedCornerShape(5.dp))
-                .background(accent)
         )
     }
 }
 
-// ---- 底部 Tab 栏参数 ----
-// 形状与动效取自 Uiverse 模版浏览器实测（见 BottomTabItem 的 KDoc），
-// 尺寸整体放大 1.4 倍：模版 42.5dp 高的胶囊在手机上偏小，图标看不清。
-private val TAB_BAR_HEIGHT = 60.dp            // 模版 42.5dp × 1.4
-private val TAB_ITEM_WIDTH = 56.dp            // 模版 50dp 槽位 → 放大后 56dp（5 项 = 280dp）
-private val TAB_ICON_WIDTH = 20.dp            // 下划线宽 = 模版 14dp × 1.4
-private val TAB_ICON_SIZE = 22.dp             // 图标绘制尺寸（Material 字形占 24dp 视口 ~84.5%，可见约 18.5dp）
-private val TAB_ICON_REST = (-1.75).dp        // 未选中图标中心：模版实测栏中心上方 1.25dp × 1.4
-private val TAB_ICON_LIFT = (-5.25).dp        // 选中图标中心：模版实测栏中心上方 3.75dp × 1.4
-private val TAB_UNDERLINE_HEIGHT = 3.dp       // 模版 2dp × 1.4
-private val TAB_UNDERLINE_BOTTOM = 7.dp       // 模版实测下划线底边距栏底 5dp × 1.4
-
 /**
- * 选中色。模版这里是橙 #D17842；按之前定的改用 App 主蓝（浅 #007AFF / 深 #0A84FF）。
- * 想回到模版原色，只把下面换成 `Color(0xFFD17842)` 即可。
+ * AI 悬浮磨砂圆盘：熔岩灯动画原样保留（那是单独一轮 1:1 还原的成果），
+ * 只在下面垫一块橙色磨砂玻璃，让入口读起来是个规范按钮。
+ *
+ * 关键：玻璃盘必须是 matchParentSize 的兄弟层。把 liquidGlass 挂在承载内容的父 Box 上，
+ * 它会连带裁掉熔岩灯溢出到盘外的光晕 —— 同类坑在新增 FAB 上踩过一次。
  */
+@Composable
+private fun AiFloatingPlate(
+    onClick: () -> Unit,
+    label: String
+) {
+    val isDark = LocalIsDark.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+
+    Box(
+        modifier = Modifier
+            .size(TAB_AI_PLATE)
+            .pressEffect(pressed)
+            .rippleClickable(interactionSource, onClickLabel = label, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            Modifier
+                .matchParentSize()
+                .liquidGlass(
+                    PercentShape50,
+                    GlassTier.Prominent,
+                    refractContent = true,
+                    fill = SystemOrange.copy(alpha = if (isDark) 0.26f else 0.34f)
+                )
+        )
+        AiLavaBlob(size = 46.dp)
+    }
+}
+
+// ---- 底部 Tab 栏参数（iOS 通栏导航：只有图标，无文字标签）----
+private val TAB_BAR_HEIGHT = 56.dp       // 去掉文字标签后按图标居中收一档
+private val TAB_ICON_SIZE = 26.dp        // 图标放大（原先 21dp + 文字，太小）
+private val TAB_PILL_INSET = 6.dp        // 选中胶囊上下/左右内收，与栏同圆角 → 扁圆
+private val TAB_AI_PLATE = 56.dp         // AI 磨砂圆盘直径（与页面新增 FAB 同档）
+
+/** 选中色：主蓝（浅 #007AFF / 深 #0A84FF），取自全局 colorScheme，不另立常量 */
 @Composable
 private fun tabAccent(): Color = MaterialTheme.colorScheme.primary
 
-/** 栏底色：模版本身是固定深色胶囊，这里改随主题，取全 App 卡片同一层（浅纯白 / 深 #2C2C2E） */
+/** 未选中图标与文字色：规范 #8E8E93（LabelSecondary 已统一该值，深浅同值） */
 @Composable
-private fun tabSurface(): Color =
-    if (LocalIsDark.current) DarkSecondarySystemBackground else SystemBackground
-
-/** 发丝描边：白胶囊压在 #F2F2F7 页面灰上对比太弱，沿用卡片那套极细边把它托出来 */
-@Composable
-private fun tabBorder(): Color =
-    if (LocalIsDark.current) DarkBorderHairline else BorderHairline
-
-/** 未选中图标色：模版是 #52555A（为深色底设计），改主题后取各自的次要文字灰 */
-@Composable
-private fun tabIdle(): Color =
-    if (LocalIsDark.current) DarkLabelSecondary else LabelSecondary
-
-private const val ICON_TRANSITION_MS = 300    // .label > svg { transition: 300ms }
-private const val LABEL_TRANSITION_MS = 200   // .label / ::before { transition: all 200ms }
-private const val TAB_PRESSED_ALPHA = 0.62f
+private fun tabIdle(): Color = LabelSecondary

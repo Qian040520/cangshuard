@@ -126,14 +126,14 @@ private val DarkColorScheme = darkColorScheme(
     scrim = Color.Black
 )
 
-// ===== 全局圆角阶（缺陷8：统一圆角规范，M3 组件不再回落 4dp 近直角默认值）=====
-// extraSmall = 输入框 / 小控件；extraLarge = Sheet / 弹窗
+// ===== 全局圆角阶（与 CangshuTokens.Radius 同一标尺，M3 组件不再回落 4dp 近直角默认值）=====
+// extraSmall/small = 输入框、小控件；medium = 列表卡片；large = 统计横幅；extraLarge = Sheet/弹窗
 private val CangshuShapes = Shapes(
     extraSmall = RoundedCornerShape(12.dp),
     small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(28.dp)
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(32.dp)
 )
 
 @Composable
@@ -195,6 +195,47 @@ fun hairline(): Color = if (LocalIsDark.current) DarkBorderHairline else BorderH
 /** 控件实心填充 — systemFill，页内控件（按钮/图标圆/搜索框/Chip）统一实心材质 */
 @Composable
 fun systemFill(): Color = if (LocalIsDark.current) SystemFillDark else SystemFillLight
+
+// ===== iOS 磨砂材质取值（深浅双值，全 App 统一入口）=====
+// 页面禁止自行硬编码半透明白；所有玻璃层的 alpha 都必须从这里取，
+// 否则改一处规范要翻几十个文件。配套 liquidGlass 使用。
+
+/** 卡片磨砂填充（深 白 12% / 浅 白 72%） */
+@Composable
+fun cardGlassFill(): Color = if (LocalIsDark.current) CardGlassFillDark else CardGlassFillLight
+
+/** 底部导航栏磨砂填充（深 白 8% / 浅 白 68%，比卡片更透一档） */
+@Composable
+fun barGlassFill(): Color = if (LocalIsDark.current) BarGlassFillDark else BarGlassFillLight
+
+/** Tab 选中胶囊填充 */
+@Composable
+fun tabSelectedFill(): Color =
+    if (LocalIsDark.current) TabSelectedFillDark else TabSelectedFillLight
+
+/** 次按钮 / 图标圆磨砂填充（深 白 15% / 浅 白 80%） */
+@Composable
+fun controlGlassFill(): Color =
+    if (LocalIsDark.current) ControlGlassFillDark else ControlGlassFillLight
+
+/** 分段控件轨道填充 */
+@Composable
+fun segmentTrackFill(): Color =
+    if (LocalIsDark.current) SegmentTrackFillDark else SegmentTrackFillLight
+
+/** 分段控件选中滑块填充 */
+@Composable
+fun segmentThumbFill(): Color =
+    if (LocalIsDark.current) SegmentThumbFillDark else SegmentThumbFillLight
+
+/** 玻璃分割线（深 白 8% / 浅 黑 8%） */
+@Composable
+fun glassSeparator(): Color =
+    if (LocalIsDark.current) GlassSeparatorDark else GlassSeparatorLight
+
+/** 玻璃描边（1dp 亮边，托出磨砂轮廓） */
+@Composable
+fun glassEdge(): Color = if (LocalIsDark.current) GlassEdgeDark else GlassEdgeLight
 
 /**
  * 页面背景容器
@@ -281,25 +322,33 @@ fun cangshuFilterChipColors(): SelectableChipColors {
 }
 
 /**
- * 输入框样式 — 苹果极简风格
- * - 填充式（非描边式），更接近 iOS TextField
- * - 聚焦时无硬边框，靠底部细线指示
+ * 输入框样式 — iOS 规范：磨砂填充 + 圆角 12dp + 无描边
+ *
+ * 聚焦时不画硬边框（iOS 输入框没有 ring），靠光标色与填充表达激活态。
+ *
+ * 这里用半透明填充而不是 liquidGlass：M3 的 OutlinedTextField 自绘容器、拿不到
+ * Haze source，要真玻璃得给每个调用点的 modifier 挂 liquidGlass 并把容器设成透明；
+ * 表单里十几处输入框，统一取容器色这一档更稳。圆角走 MaterialTheme.shapes.extraSmall。
  */
 @Composable
 fun cangshuTextFieldColors(): TextFieldColors {
-    val isDark = LocalIsDark.current
     return OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = Accent,
+        focusedBorderColor = Color.Transparent,
         unfocusedBorderColor = Color.Transparent,
-        // 浅色容器必须区别于页面灰底（SecondarySystemBackground 与 PageBackground 同值会导致输入框"隐形"）
-        focusedContainerColor = if (isDark) DarkSecondarySystemBackground else SystemBackground,
-        unfocusedContainerColor = if (isDark) DarkSecondarySystemBackground else SystemBackground,
+        // 控件档磨砂：深白 15% / 浅白 80%（浅色页底近白，靠不透明度成「面」）
+        focusedContainerColor = controlGlassFill(),
+        unfocusedContainerColor = controlGlassFill(),
         cursorColor = Accent,
         focusedLabelColor = textL2(),
         unfocusedLabelColor = textL3(),
         focusedTextColor = textL1(),
         unfocusedTextColor = textL1(),
         focusedPlaceholderColor = textL3(),
-        unfocusedPlaceholderColor = textL3()
+        unfocusedPlaceholderColor = textL3(),
+        // 错误态：只染描边与文案，容器保持磨砂，避免深色下变成刺眼实红
+        errorBorderColor = SystemRed,
+        errorLabelColor = SystemRed,
+        errorTextColor = textL1(),
+        errorCursorColor = SystemRed
     )
 }

@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.cangshu.ui.theme.controlGlassFill
 import com.cangshu.ui.theme.textL1
 import com.cangshu.ui.theme.textL2
 import com.cangshu.ui.theme.textL3
@@ -81,8 +82,9 @@ fun EmptyState(
             Box(
                 modifier = Modifier
                     .size(72.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)),
+                    // 规范：磨砂玻璃容器。必须用 PercentShape50 而非 CircleShape，
+                    // 否则 liquidGlass 拿不到 RoundedCornerShape 会静默退回静态材质。
+                    .liquidGlass(PercentShape50, GlassTier.Compact, fill = controlGlassFill()),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -94,8 +96,8 @@ fun EmptyState(
             }
             Text(
                 text = message,
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontSize = 15.sp,
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold
                 ),
                 color = textL1(),

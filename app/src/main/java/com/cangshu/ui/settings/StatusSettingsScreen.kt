@@ -1,6 +1,8 @@
 package com.cangshu.ui.settings
 
 import android.widget.Toast
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -12,13 +14,19 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.cangshu.ui.components.GlassButton
+import com.cangshu.ui.components.GlassCard
+import com.cangshu.ui.components.GlassIconButton
 import com.cangshu.ui.components.StatusDot
+import com.cangshu.ui.components.rippleClickable
+import com.cangshu.ui.theme.CangshuTokens
 import com.cangshu.ui.theme.cangshuFilterChipColors
 import com.cangshu.ui.theme.cangshuTextFieldColors
+import com.cangshu.ui.theme.textL1
 import com.cangshu.viewmodel.AssetViewModel
 
 /**
@@ -41,9 +49,12 @@ fun StatusSettingsScreen(
             TopAppBar(
                 title = { Text("状态设置", style = MaterialTheme.typography.displayLarge, color = MaterialTheme.colorScheme.onSurface) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "返回")
-                    }
+                    GlassIconButton(
+                        icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                        description = "返回",
+                        onClick = onBack,
+                        modifier = Modifier.padding(start = 8.dp)
+                    )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
             )
@@ -63,14 +74,13 @@ fun StatusSettingsScreen(
             )
 
             // 新增状态
-            Card(
+            GlassCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                cornerRadius = CangshuTokens.Radius.lg,
+                contentPadding = PaddingValues(12.dp)
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     OutlinedTextField(
@@ -113,14 +123,13 @@ fun StatusSettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(statuses, key = { it.id }) { item ->
-                    Card(
+                    GlassCard(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                        cornerRadius = CangshuTokens.Radius.md,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             StatusDot(item.id)
@@ -128,15 +137,27 @@ fun StatusSettingsScreen(
                             Text(
                                 text = item.name,
                                 style = MaterialTheme.typography.bodyLarge,
+                                color = textL1(),
                                 modifier = Modifier.weight(1f)
                             )
-                            TextButton(onClick = {
-                                editing = item
-                                editName = item.name
-                            }) {
-                                Icon(Icons.Outlined.Edit, contentDescription = "改名", modifier = Modifier.padding(end = 4.dp))
-                                Text("改名")
-                            }
+                            val renameInteraction = remember { MutableInteractionSource() }
+                            val renamePressed by renameInteraction.collectIsPressedAsState()
+                            Text(
+                                text = "改名",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .alpha(if (renamePressed) 0.7f else 1f)
+                                    .rippleClickable(
+                                        renameInteraction,
+                                        onClickLabel = "改名 ${item.name}",
+                                        onClick = {
+                                            editing = item
+                                            editName = item.name
+                                        }
+                                    )
+                                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                            )
                         }
                     }
                 }

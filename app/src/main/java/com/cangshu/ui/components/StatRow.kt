@@ -21,7 +21,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.cangshu.ui.theme.AmountLStyle
 import com.cangshu.ui.theme.AmountMStyle
-import com.cangshu.ui.theme.hairline
+import com.cangshu.ui.theme.glassSeparator
 import com.cangshu.ui.theme.textL1
 import com.cangshu.ui.theme.textL2
 
@@ -55,7 +55,7 @@ fun StatRow(
                         .padding(horizontal = 12.dp)
                         .width(1.dp)
                         .height(20.dp)
-                        .background(hairline())
+                        .background(glassSeparator())
                 )
             }
             Column(

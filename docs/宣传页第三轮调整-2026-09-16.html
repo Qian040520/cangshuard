@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>藏书宣传页 · 第三轮：修 bug + 把特色演出来</title>
+<style>
+  :root{
+    --bg:#0a0a0c;--panel:#131316;--panel2:#191920;--line:rgba(255,255,255,.09);
+    --tx:#f5f5f7;--tx2:#a1a1a6;--tx3:#6e6e73;
+    --ok:#30d158;--todo:#ff9f0a;--accent:#5ac8fa;
+    --mono:"SF Mono",ui-monospace,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;
+    -webkit-font-smoothing:antialiased;line-height:1.65;padding:64px 24px 120px}
+  .wrap{max-width:1140px;margin:0 auto}
+  .kicker{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);font-weight:600}
+  h1{font-size:40px;line-height:1.15;letter-spacing:-.03em;font-weight:600;margin:14px 0 16px}
+  .lede{font-size:17px;color:var(--tx2);max-width:820px}
+  h2{font-size:23px;letter-spacing:-.02em;font-weight:600;margin:0 0 6px}
+  .sec{margin-top:66px}
+  .sec-note{font-size:14.5px;color:var(--tx3);margin-bottom:20px}
+  .fix{background:var(--panel);border:1px solid var(--line);border-left:2px solid var(--ok);border-radius:14px;padding:18px 22px;margin-bottom:12px}
+  .fix h3{font-size:16.5px;font-weight:600;margin-bottom:6px}
+  .fix p{font-size:14.5px;color:var(--tx2)}
+  .ev{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:11px 14px;font-family:var(--mono);
+    font-size:12.5px;color:#c9c9cf;overflow-x:auto;white-space:pre;margin-top:10px}
+  .ev b{color:var(--ok);font-weight:600}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+  figure{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+  figure img{display:block;width:100%;height:auto}
+  figcaption{padding:13px 16px 15px;font-size:13.5px;color:var(--tx2)}
+  figcaption b{color:var(--tx);font-weight:600;display:block;font-size:14.5px;margin-bottom:3px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+  @media(max-width:700px){.two{grid-template-columns:1fr}}
+  .two figure img{max-height:560px;object-fit:cover;object-position:top}
+  code{font-family:var(--mono);font-size:12.5px;background:rgba(255,255,255,.07);border:1px solid var(--line);
+    border-radius:5px;padding:1.5px 6px;color:#d8d8dd}
+  .tbl-wrap{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:12px 15px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--tx3);font-weight:600}
+  td{color:var(--tx2)} tr:last-child td{border-bottom:none} td b{color:var(--tx);font-weight:600}
+  .issue{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px 22px;margin-bottom:12px}
+  .issue-head{display:flex;align-items:flex-start;gap:12px}
+  .issue input[type=checkbox]{appearance:none;width:19px;height:19px;flex:0 0 19px;margin-top:3px;border:1.5px solid #4a4a52;border-radius:6px;cursor:pointer}
+  .issue input[type=checkbox]:checked{background:var(--ok);border-color:var(--ok);
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M3.5 8.4l3 3 6-6.4' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+    background-size:13px;background-position:center;background-repeat:no-repeat}
+  .issue.done{opacity:.45}
+  .ttl{font-size:16px;font-weight:600;flex:1}
+  .tag{font-family:var(--mono);font-size:11px;font-weight:700;border-radius:6px;padding:3px 7px;margin-top:2px}
+  .tag.todo{color:#ffb340;background:rgba(255,159,10,.13);border:1px solid rgba(255,159,10,.3)}
+  .body{margin:8px 0 0 31px;font-size:14.5px;color:var(--tx2)}
+  .foot{margin-top:66px;padding-top:24px;border-top:1px solid var(--line);font-size:13px;color:var(--tx3)}
+  @media(max-width:640px){body{padding:40px 16px 80px}h1{font-size:29px}.body{margin-left:0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="kicker">第三轮 · 2026-09-16</div>
+  <h1>修好两个 bug，把你的特色演出来</h1>
+  <p class="lede">
+    这一轮：先修你报的两个问题（导航点不动、点卡片全屏错乱），
+    然后把四个真正的特色做成"看得懂在干什么"的图，而不是干巴巴的界面截图。
+  </p>
+
+  <!-- ============ 1. bug ============ -->
+  <div class="sec">
+    <h2>一、你报的两个问题</h2>
+    <p class="sec-note">两个都实测过了，不是"应该好了"。</p>
+
+    <div class="fix">
+      <h3>导航栏点不动 → 修好</h3>
+      <p>根因：顶部导航是 <code>&lt;a href="#apogee"&gt;</code> 这种锚点，点下去只改了地址栏，而切页是由滚轮驱动的 state ——
+        <b>根本没人监听 hash 变化</b>，所以点了没反应。现在加了 <code>hashchange</code> 监听，
+        点哪个进哪个。同时手动改地址栏的 hash 也能直接跳页。</p>
+      <div class="ev">点「数据」   → hash=#apogee    track transform = <b>-1800</b>  ✅
+点「隐私」   → hash=#securify  track transform = <b>-2700</b>  ✅
+点「功能」   → hash=#elevate   track transform = <b>-3600</b>  ✅</div>
+    </div>
+
+    <div class="fix">
+      <h3>点卡片进详情，整屏错乱、图出不来 → 修好</h3>
+      <p>根因：详情浮层用了 framer-motion 的 <code>layoutId</code> 共享布局（卡片"变大"成浮层那个动画）。
+        但整个站点是一条带 <code>transform</code> 的滑动轨道，共享布局要测量元素位置，在 transform 环境里算出来是错的 ——
+        于是元素被扔到屏幕外，看起来就是"整屏都坏了、图全没了"。
+        现在去掉了共享布局，改成普通的淡入 + 轻微缩放。</p>
+      <div class="ev">点开第一张卡：浮层 rect = <b>1440×900</b>（铺满，位置正确）
+标题 = 「什么都能往里记」
+浮层内图片：scene-things.webp，naturalWidth <b>1536</b>，complete <b>true</b>，可见 <b>true</b>
+关闭后浮层数 = <b>0</b></div>
+    </div>
+  </div>
+
+  <!-- ============ 2. 特色图 ============ -->
+  <div class="sec">
+    <h2>二、四个特色，现在看得懂了</h2>
+    <p class="sec-note">你说"你只给我展现出来了一些字儿"—— 这四张是重新做的，每张都在讲一件事。</p>
+
+    <div class="grid">
+      <figure><img src="宣传页改造-2026-09-16-shots/desktop/00-quickentry.jpg" alt="快捷记账三步">
+        <figcaption><b>① 付款之后，点一下就好</b>
+        三屏连起来：左边微信支付成功 ¥186.00 → 中间下拉通知栏点「快捷记账」磁贴 → 右边账单已经填好了，
+        金额/商户/时间/地点都标着「已识别」。这才是你说的"付款的时候点一下"。</figcaption></figure>
+
+      <figure style="grid-column:1/-1"><img src="宣传页改造-2026-09-16-shots/desktop/00-mihui.jpg" alt="觅回 3D 空间">
+        <figcaption><b>② 觅回</b>
+        没画，直接截你 App 里那个真页面 —— 14 件东西的卡片在一个空间里排成环，中间是粒子场。
+        <b>注意卡片上写的是什么：限量版手办、机械键盘、游戏卡带、相机镜头、机械表……一本书都没有。</b>
+        这一张同时把「藏书不只是书」讲清楚了。</figcaption></figure>
+    </div>
+
+    <div class="two" style="margin-top:16px">
+      <figure><img src="宣传页改造-2026-09-16-shots/ui/ui-wishlist.jpg" alt="心愿抽屉">
+        <figcaption><b>③ 心愿抽屉</b>
+        「换台电脑」展开成抽屉，里头是显示器、键盘、鼠标、主机，大类的 ¥11,000 就是这几项加起来的 ——
+        底下还写着「大类的钱 = 里面几项加起来，不用自己算」。</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/desktop/00-things.jpg" alt="什么都能记">
+        <figcaption><b>④「藏书」只是个名字</b>
+        实拍：桌上摊着笔记本、相机、键盘、手表、耳机，旁边才放两本书。
+        卡片标题就叫「什么都能往里记」，描述第一句是「藏书只是个名字」。</figcaption></figure>
+    </div>
+  </div>
+
+  <!-- ============ 3. 卡片重排 ============ -->
+  <div class="sec">
+    <h2>三、六张功能卡重排</h2>
+    <p class="sec-note">顺序按"最能说明这是个什么 App"来排，不再按原来的模块顺序。</p>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th style="width:52px">序</th><th style="width:150px">卡片</th><th>讲了什么</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td><b>什么都能往里记</b></td><td>「藏书只是个名字」—— 电脑手机相机手办都能记，每件都算得出日均</td></tr>
+          <tr><td>2</td><td><b>心愿抽屉</b></td><td>大类套小项，大类的钱自动等于子项相加，买到一键转成资产</td></tr>
+          <tr><td>3</td><td><b>日均成本</b></td><td>购入价 ÷ 服役天数；259 的键盘用 812 天 = 每天三毛二；可设目标日均</td></tr>
+          <tr><td>4</td><td><b>觅回</b></td><td>长按卡片 → 东西飘进一片空间排成环，拖着转、点开翻面</td></tr>
+          <tr><td>5</td><td><b>消费趋势</b></td><td>成本排行 · 价值排行 · 支付方式分布 · 近半年收支</td></tr>
+          <tr><td>6</td><td><b>AI 助手</b></td><td>挑出买亏的和吃灰的；数字本机算，它只负责说人话</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="margin-top:14px;font-size:14px;color:var(--tx3)">
+      「快捷记账」从卡片里挪到了下一屏（细节区）单独讲 —— 因为它是三屏的流程，塞进一张竖卡里看不明白。
+    </p>
+  </div>
+
+  <!-- ============ 4. 顺手修 ============ -->
+  <div class="sec">
+    <h2>四、顺手修的</h2>
+    <div class="fix">
+      <h3>第五页滚动时导航压住正文</h3>
+      <p>往下滚超过一屏后，导航底色从 45% 加深到 85%，不再让半透明的条压在卡片标题上。</p>
+    </div>
+  </div>
+
+  <!-- ============ 5. 还没做 ============ -->
+  <div class="sec">
+    <h2>五、还没做的</h2>
+    <div class="issue">
+      <div class="issue-head"><input type="checkbox" id="t1"><label class="ttl" for="t1">书架视图没进卡片</label><span class="tag todo">待办</span></div>
+      <div class="body"><p>按分类分组、每组带小计的那个视图，这轮位置不够没塞进去。要的话我加第 7 张卡，或者放进细节区。</p></div>
+    </div>
+    <div class="issue">
+      <div class="issue-head"><input type="checkbox" id="t2"><label class="ttl" for="t2">Suisse Intl 商业字体</label><span class="tag todo">待办</span></div>
+      <div class="body"><p>第三页正文的字体，默认不含商用授权。换 Inter 几乎无损。</p></div>
+    </div>
+    <div class="issue">
+      <div class="issue-head"><input type="checkbox" id="t3"><label class="ttl" for="t3">旧素材还留着</label><span class="tag todo">待办</span></div>
+      <div class="body"><p>模板时代的 8 张旅游图和滑雪视频之外的东西还在 <code>src/assets/</code>，不引用、不进产物。你点头我删。</p></div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <p><b>改源码</b>：<code>landing/lithos-app/src/</code>，改完跑 <code>npm run build</code>，产物 <code>landing/lithos/index.html</code>。</p>
+    <p style="margin-top:10px">本轮新增 4 张图：<code>scene-quickentry</code>（记账三步）· <code>scene-mihui</code>（觅回，直接截自 App 内 3D 页）·
+      <code>ui-wishlist</code>（心愿抽屉）· <code>scene-things</code>（实拍）。</p>
+  </div>
+
+</div>
+<script>
+(function(){
+  var key='cangshu-landing-round3-2026-09-16', saved={};
+  try{ saved=JSON.parse(localStorage.getItem(key)||'{}'); }catch(e){}
+  document.querySelectorAll('.issue input[type=checkbox]').forEach(function(cb){
+    if(saved[cb.id]){ cb.checked=true; cb.closest('.issue').classList.add('done'); }
+    cb.addEventListener('change',function(){
+      cb.closest('.issue').classList.toggle('done',cb.checked); saved[cb.id]=cb.checked;
+      try{ localStorage.setItem(key,JSON.stringify(saved)); }catch(e){}
+    });
+  });
+})();
+</script>
+</body>
+</html>

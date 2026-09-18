@@ -1,6 +1,9 @@
 package com.cangshu.ui.settings
 
 import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -12,10 +15,16 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.cangshu.ui.components.GlassButton
+import com.cangshu.ui.components.GlassCard
+import com.cangshu.ui.components.GlassIconButton
+import com.cangshu.ui.components.PercentShape50
+import com.cangshu.ui.components.rippleClickable
+import com.cangshu.ui.theme.CangshuTokens
 import com.cangshu.ui.theme.cangshuTextFieldColors
 import com.cangshu.viewmodel.AssetViewModel
 
@@ -38,9 +47,12 @@ fun CategorySettingsScreen(
             TopAppBar(
                 title = { Text("分类设置", style = MaterialTheme.typography.displayLarge, color = MaterialTheme.colorScheme.onSurface) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "返回")
-                    }
+                    GlassIconButton(
+                        icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                        description = "返回",
+                        onClick = onBack,
+                        modifier = Modifier.padding(start = 8.dp)
+                    )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
             )
@@ -60,14 +72,13 @@ fun CategorySettingsScreen(
             )
 
             // 新增分类
-            Card(
+            GlassCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                cornerRadius = CangshuTokens.Radius.lg,
+                contentPadding = PaddingValues(12.dp)
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     OutlinedTextField(
@@ -104,32 +115,43 @@ fun CategorySettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(categories, key = { it }) { item ->
-                    Card(
+                    GlassCard(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                        cornerRadius = CangshuTokens.Radius.md,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            FilterChip(
-                                selected = true,
-                                onClick = {},
-                                label = { Text(item) },
-                                colors = FilterChipDefaults.filterChipColors(
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    labelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
+                            // 分类名：静态主蓝磨砂胶囊（原 FilterChip 不可点，只是标签）
+                            Text(
+                                text = item,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .background(
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                                        PercentShape50
+                                    )
+                                    .padding(horizontal = 14.dp, vertical = 7.dp)
                             )
                             Spacer(Modifier.weight(1f))
-                            TextButton(onClick = { pendingDelete = item }) {
-                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "删除", tint = MaterialTheme.colorScheme.error)
-                                Text("删除", color = MaterialTheme.colorScheme.error)
-                            }
+                            val delInteraction = remember { MutableInteractionSource() }
+                            val delPressed by delInteraction.collectIsPressedAsState()
+                            Text(
+                                text = "删除",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier
+                                    .alpha(if (delPressed) 0.7f else 1f)
+                                    .rippleClickable(
+                                        delInteraction,
+                                        onClickLabel = "删除分类 $item",
+                                        onClick = { pendingDelete = item }
+                                    )
+                                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                            )
                         }
                     }
                 }

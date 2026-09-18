@@ -64,14 +64,18 @@ class AiAssistantViewModel(
     private val _thinking = MutableStateFlow(false)
     val thinking: StateFlow<Boolean> = _thinking
 
-    /** 快捷问题（兜底：用户不用打字） */
+    /**
+     * 快捷问题（兜底：用户不用打字）
+     *
+     * 文案是口语化的，但必须仍能命中 AssistantBrain.detectIntent 的关键词表：
+     * 「这个月」→BILL · 「有多少」→ASSET · 「最贵」→TOP · 「吃灰」→IDLE。
+     * 改字时先回那张表核一遍，否则会退化成 FALLBACK 兜底回答。
+     */
     val quickQuestions = listOf(
-        "我这个月花了多少？",
-        "我的藏书值多少钱？",
-        "最贵的是哪几件？",
-        "有没有买亏的东西？",
-        "有没有吃灰的？",
-        "我的愿望单怎么样？"
+        "这个月花超了吗？",
+        "我到底有多少家当？",
+        "最贵的一件是啥？",
+        "哪些东西在吃灰？"
     )
 
     init {

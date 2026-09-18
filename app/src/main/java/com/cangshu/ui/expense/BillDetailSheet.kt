@@ -12,9 +12,13 @@ import androidx.compose.ui.unit.dp
 import com.cangshu.domain.Bill
 import com.cangshu.ui.components.AssetImageView
 import com.cangshu.ui.components.CangshuSheet
+import com.cangshu.ui.components.DetailActionBar
+import com.cangshu.ui.components.DetailInfoRow
 import com.cangshu.ui.components.GlassButton
+import com.cangshu.ui.components.GlassCard
 import com.cangshu.ui.components.formatCurrency
 import com.cangshu.ui.theme.AmountXLStyle
+import com.cangshu.ui.theme.CangshuTokens
 import com.cangshu.ui.theme.expenseColor
 import com.cangshu.ui.theme.incomeColor
 import com.cangshu.viewmodel.ExpenseViewModel
@@ -45,7 +49,8 @@ fun BillDetailSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(180.dp),
-                    cornerRadius = 20.dp
+                    // 规范顶部大图圆角 32dp（与 Sheet 顶角同档）
+                    cornerRadius = CangshuTokens.Radius.sheet
                 )
                 Spacer(Modifier.height(16.dp))
             }
@@ -57,15 +62,33 @@ fun BillDetailSheet(
             )
 
             Spacer(Modifier.height(16.dp))
-            DetailRow("时间", formatBillDate(bill.date))
-            DetailRow("商户", bill.merchant ?: "—")
-            DetailRow("位置", bill.location ?: "—")
-            DetailRow("支付方式", bill.paymentMethod)
-            DetailRow("类型", if (bill.isExpense) "支出" else "收入")
-            bill.note?.takeIf { it.isNotBlank() }?.let { DetailRow("备注", it) }
+            // 信息区：磨砂分组卡 + 行式排列 + 行间细分割线
+            val infoLines = buildList {
+                add("时间" to formatBillDate(bill.date))
+                add("商户" to (bill.merchant ?: "—"))
+                add("位置" to (bill.location ?: "—"))
+                add("支付方式" to bill.paymentMethod)
+                add("类型" to if (bill.isExpense) "支出" else "收入")
+                bill.note?.takeIf { it.isNotBlank() }?.let { add("备注" to it) }
+            }
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = CangshuTokens.Radius.md
+            ) {
+                Column {
+                    infoLines.forEachIndexed { i, (label, value) ->
+                        DetailInfoRow(
+                            label = label,
+                            value = value,
+                            showDivider = i != infoLines.lastIndex
+                        )
+                    }
+                }
+            }
 
+            // 底部操作栏：磨砂容器，删除（灰底红字）/ 编辑（蓝色胶囊）
             Spacer(Modifier.height(20.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            DetailActionBar {
                 GlassButton(
                     onClick = { viewModel.delete(bill); onDismiss() },
                     modifier = Modifier.weight(1f)
@@ -87,26 +110,5 @@ fun BillDetailSheet(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun DetailRow(label: String, value: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp)
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(80.dp)
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.weight(1f)
-        )
     }
 }

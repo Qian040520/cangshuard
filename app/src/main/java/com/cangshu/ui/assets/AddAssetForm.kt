@@ -7,6 +7,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -24,6 +26,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -33,23 +36,32 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cangshu.domain.*
 import com.cangshu.ui.components.AssetImageView
-import com.cangshu.ui.components.CangshuRadioOption
+import com.cangshu.ui.components.CangshuChip
 import com.cangshu.ui.components.CangshuSwitch
 import com.cangshu.ui.components.CollapsibleSection
+import com.cangshu.ui.components.DateFieldRow
 import com.cangshu.ui.components.DateTimeWheelSheet
 import com.cangshu.ui.components.FadeScrollRow
+import com.cangshu.ui.components.FormTopBar
 import com.cangshu.ui.components.GlassButton
+import com.cangshu.ui.components.GlassTier
+import com.cangshu.ui.components.liquidGlass
 import com.cangshu.ui.components.GlassIconButton
 import com.cangshu.ui.components.GlassTextButton
+import com.cangshu.ui.components.IosOptionGroup
+import com.cangshu.ui.components.ImagePickerSlot
 import com.cangshu.ui.components.LoadingOverlay
+import com.cangshu.ui.components.PercentShape50
 import com.cangshu.ui.components.RequiredLabel
 import com.cangshu.ui.components.SectionTitle
 import com.cangshu.ui.components.formatCurrency
 import com.cangshu.ui.components.rememberCangshuToast
+import com.cangshu.ui.components.rippleClickable
+import com.cangshu.ui.theme.CangshuTokens
 import com.cangshu.ui.theme.cardBg
-import com.cangshu.ui.theme.cangshuFilterChipColors
+import com.cangshu.ui.theme.cardGlassFill
 import com.cangshu.ui.theme.cangshuTextFieldColors
-import com.cangshu.ui.theme.hairline
+import com.cangshu.ui.theme.glassSeparator
 import com.cangshu.ui.theme.textL1
 import com.cangshu.ui.theme.textL2
 import com.cangshu.util.ImageStorage
@@ -171,78 +183,61 @@ internal fun AddAssetForm(
         // 不透明背景：覆盖底层 startDestination（tab_assets）残留，避免"藏书"标题透出
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        when {
-                            existing != null -> if (existing.isWishGroup) "编辑心愿大类" else if (existing.isAsset) "编辑资产" else "编辑心愿"
-                            defaultIsAsset -> "新增资产"
-                            isWishGroup -> "新增心愿大类"
-                            defaultParentWishId != null -> "新增小心愿"
-                            else -> "新增心愿"
-                        }
-                    )
+            FormTopBar(
+                title = when {
+                    existing != null -> if (existing.isWishGroup) "编辑心愿大类" else if (existing.isAsset) "编辑资产" else "编辑心愿"
+                    defaultIsAsset -> "新增资产"
+                    isWishGroup -> "新增心愿大类"
+                    defaultParentWishId != null -> "新增小心愿"
+                    else -> "新增心愿"
                 },
-                navigationIcon = {
-                    GlassIconButton(
-                        icon = Icons.Outlined.Close,
-                        description = "关闭",
-                        onClick = onClose,
-                        modifier = Modifier.padding(start = 8.dp)
-                    )
-                },
-                actions = {
-                    GlassTextButton(
-                        text = "保存",
-                        onClick = {
-                            // 必填校验：名称 + 价格
-                            val nameError = name.isBlank()
-                            val priceError = price.isBlank() || (price.toDoubleOrNull() ?: -1.0) < 0
-                            nameFieldError = nameError
-                            priceFieldError = priceError
-                            if (nameError || priceError) return@GlassTextButton
+                onClose = onClose,
+                onSave = {
+                    // 必填校验：名称 + 价格
+                    val nameError = name.isBlank()
+                    val priceError = price.isBlank() || (price.toDoubleOrNull() ?: -1.0) < 0
+                    nameFieldError = nameError
+                    priceFieldError = priceError
+                    if (nameError || priceError) return@FormTopBar
 
-                            // 自定义状态：isSold 由状态名是否含"卖/售"推断
-                            val statusNameNow = viewModel.statusName(statusId)
-                            val soldByStatus = statusNameNow.contains("卖") || statusNameNow.contains("售")
+                    // 自定义状态：isSold 由状态名是否含"卖/售"推断
+                    val statusNameNow = viewModel.statusName(statusId)
+                    val soldByStatus = statusNameNow.contains("卖") || statusNameNow.contains("售")
 
-                            val asset = Asset(
-                                id = existing?.id ?: java.util.UUID.randomUUID().toString(),
-                                name = name.trim(),
-                                category = category,
-                                price = price.toDoubleOrNull() ?: 0.0,
-                                purchaseDate = purchaseDate,
-                                status = statusId,
-                                costCalcRule = costCalcRule,
-                                targetDailyMode = targetDailyMode,
-                                targetDailyValue = targetDailyValue.toDoubleOrNull() ?: 0.0,
-                                marketPrice = marketPrice.toDoubleOrNull() ?: 0.0,
-                                isAsset = isAsset,
-                                isPinned = isPinned,
-                                isSold = soldByStatus,
-                                excludeFromTotal = excludeFromTotal,
-                                excludeFromDailyCost = excludeFromDailyCost,
-                                isWishGroup = isWishGroup && !isAsset,
-                                // 大类只能是顶层：升级为大类时清掉归属，避免出现「大类套大类」
-                                parentWishId = if (!isAsset && !isWishGroup) parentWishId else null,
-                                imagePath = mainImagePath,
-                                notes = notes,
-                                tags = tags.toList(),
-                                revenueRecords = revenueRecords.toList(),
-                                customFields = customFields.toList(),
-                                additionalImages = additionalImages.toList(),
-                                createdAt = existing?.createdAt ?: System.currentTimeMillis()
-                            ).copyWithTimestamp()
-                            viewModel.upsert(asset)
-                            // 大类降级为普通心愿：组内子心愿升为顶层，避免悬空归组
-                            if (existing?.isWishGroup == true && !asset.isWishGroup) {
-                                viewModel.detachChildren(asset.id)
-                            }
-                            toast("已保存")
-                            onClose()
-                        },
-                        modifier = Modifier.padding(end = 8.dp)
-                    )
+                    val asset = Asset(
+                        id = existing?.id ?: java.util.UUID.randomUUID().toString(),
+                        name = name.trim(),
+                        category = category,
+                        price = price.toDoubleOrNull() ?: 0.0,
+                        purchaseDate = purchaseDate,
+                        status = statusId,
+                        costCalcRule = costCalcRule,
+                        targetDailyMode = targetDailyMode,
+                        targetDailyValue = targetDailyValue.toDoubleOrNull() ?: 0.0,
+                        marketPrice = marketPrice.toDoubleOrNull() ?: 0.0,
+                        isAsset = isAsset,
+                        isPinned = isPinned,
+                        isSold = soldByStatus,
+                        excludeFromTotal = excludeFromTotal,
+                        excludeFromDailyCost = excludeFromDailyCost,
+                        isWishGroup = isWishGroup && !isAsset,
+                        // 大类只能是顶层：升级为大类时清掉归属，避免出现「大类套大类」
+                        parentWishId = if (!isAsset && !isWishGroup) parentWishId else null,
+                        imagePath = mainImagePath,
+                        notes = notes,
+                        tags = tags.toList(),
+                        revenueRecords = revenueRecords.toList(),
+                        customFields = customFields.toList(),
+                        additionalImages = additionalImages.toList(),
+                        createdAt = existing?.createdAt ?: System.currentTimeMillis()
+                    ).copyWithTimestamp()
+                    viewModel.upsert(asset)
+                    // 大类降级为普通心愿：组内子心愿升为顶层，避免悬空归组
+                    if (existing?.isWishGroup == true && !asset.isWishGroup) {
+                        viewModel.detachChildren(asset.id)
+                    }
+                    toast("已保存")
+                    onClose()
                 }
             )
         }
@@ -253,36 +248,18 @@ internal fun AddAssetForm(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // 1. 主图（相机图标 + 更换图片；loading / 失败弹窗）
+                // 1. 主图（无图=磨砂占位+几何形；下方蓝色更换图片）
                 item {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(180.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        AssetImageView(
-                            imagePath = mainImagePath,
-                            contentDescription = "主图",
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(4.dp),
-                            cornerRadius = 16.dp
-                        )
-                        GlassButton(
-                            onClick = {
-                                pickMainImage.launch(
-                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                )
-                            },
-                            modifier = Modifier.align(Alignment.BottomCenter),
-                            tinted = true
-                        ) {
-                            Icon(Icons.Outlined.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp), tint = androidx.compose.ui.graphics.Color.White)
-                            Spacer(Modifier.width(6.dp))
-                            Text("更换图片", color = androidx.compose.ui.graphics.Color.White)
+                    ImagePickerSlot(
+                        imagePath = mainImagePath,
+                        contentDescription = "主图",
+                        actionText = if (mainImagePath == null) "添加图片" else "更换图片",
+                        onPick = {
+                            pickMainImage.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
                         }
-                    }
+                    )
                 }
 
                 // 2. 基础信息分组
@@ -332,40 +309,14 @@ internal fun AddAssetForm(
 
                 // 2.3 购买日期：点击弹滚筒选择器 + 「设为当前」联动
                 item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            // 与输入框同一可见容器色：surfaceVariant 在浅色下与页面灰底同值会"隐形"
-                            .background(cardBg())
-                            .clickable { showDatePicker = true }
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Outlined.CalendarMonth,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Column(modifier = Modifier.weight(1f).padding(start = 10.dp)) {
-                            Text(
-                                "购买日期",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = textL2()
-                            )
-                            Text(
-                                text = purchaseDate?.let {
-                                    com.cangshu.ui.components.formatDate(it)
-                                } ?: "点击选择",
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = if (purchaseDate != null) MaterialTheme.colorScheme.primary else textL2()
-                            )
-                        }
-                        TextButton(onClick = { purchaseDate = System.currentTimeMillis() }) {
-                            Text("设为当前")
-                        }
-                    }
+                    DateFieldRow(
+                        label = "购买日期",
+                        value = purchaseDate?.let {
+                            com.cangshu.ui.components.formatDate(it)
+                        } ?: "点击选择",
+                        onPick = { showDatePicker = true },
+                        onSetNow = { purchaseDate = System.currentTimeMillis() }
+                    )
                 }
 
                 // 2.4 类型（心愿 / 心愿大类，仅心愿模式显示）
@@ -373,17 +324,15 @@ internal fun AddAssetForm(
                     item {
                         Text("类型", style = MaterialTheme.typography.titleSmall)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(
+                            CangshuChip(
+                                label = "心愿",
                                 selected = !isWishGroup,
-                                onClick = { isWishGroup = false },
-                                label = { Text("心愿") },
-                                colors = cangshuFilterChipColors()
+                                onClick = { isWishGroup = false }
                             )
-                            FilterChip(
+                            CangshuChip(
+                                label = "心愿大类",
                                 selected = isWishGroup,
-                                onClick = { isWishGroup = true },
-                                label = { Text("心愿大类") },
-                                colors = cangshuFilterChipColors()
+                                onClick = { isWishGroup = true }
                             )
                         }
                         Text(
@@ -416,32 +365,37 @@ internal fun AddAssetForm(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            // 悬浮条同样遵循全局圆角规范，避免直角块（缺陷5/8）
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(cardBg())
+                            // 悬浮条同样走卡片档磨砂玻璃：实色 cardBg 在自定义壁纸上会糊成一块灰
+                            .liquidGlass(
+                                RoundedCornerShape(CangshuTokens.Radius.md),
+                                GlassTier.Card,
+                                fill = cardGlassFill()
+                            )
                             .padding(vertical = 6.dp)
                     ) {
                         val customStatuses by viewModel.statuses.collectAsState()
-                        FadeScrollRow {
+                        FadeScrollRow(
+                            contentPadding = PaddingValues(horizontal = 10.dp)
+                        ) {
                             customStatuses.forEach { s ->
-                                FilterChip(
+                                CangshuChip(
+                                    label = s.name,
                                     selected = statusId == s.id || viewModel.statusMatches(statusId, s.id),
-                                    onClick = { statusId = s.id },
-                                    label = { Text(s.name) },
-                                    colors = cangshuFilterChipColors()
+                                    onClick = { statusId = s.id }
                                 )
                             }
                         }
                         Spacer(Modifier.height(8.dp))
                         val customCategories by viewModel.categories.collectAsState()
                         val categories = listOf<String?>(null) + customCategories
-                        FadeScrollRow {
+                        FadeScrollRow(
+                            contentPadding = PaddingValues(horizontal = 10.dp)
+                        ) {
                             categories.forEach { c ->
-                                FilterChip(
+                                CangshuChip(
+                                    label = c ?: "未分类",
                                     selected = category == c,
-                                    onClick = { category = c },
-                                    label = { Text(c ?: "未分类") },
-                                    colors = cangshuFilterChipColors()
+                                    onClick = { category = c }
                                 )
                             }
                         }
@@ -476,18 +430,37 @@ internal fun AddAssetForm(
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             tags.forEach { t ->
-                                InputChip(
-                                    selected = true,
-                                    onClick = { tags.remove(t) },
-                                    label = { Text(t) },
-                                    trailingIcon = {
-                                        Icon(
-                                            Icons.Outlined.Close,
-                                            contentDescription = "删除标签 $t",
-                                            modifier = Modifier.size(16.dp)
+                                val chipInteraction = remember { MutableInteractionSource() }
+                                val chipPressed by chipInteraction.collectIsPressedAsState()
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .alpha(if (chipPressed) 0.7f else 1f)
+                                        .rippleClickable(
+                                            chipInteraction,
+                                            onClickLabel = "删除标签 $t",
+                                            onClick = { tags.remove(t) }
                                         )
-                                    }
-                                )
+                                        .background(
+                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                                            PercentShape50
+                                        )
+                                        .padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp)
+                                ) {
+                                    Text(
+                                        text = t,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Outlined.Close,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier
+                                            .padding(start = 6.dp)
+                                            .size(14.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -498,24 +471,22 @@ internal fun AddAssetForm(
 
                 item {
                     Text("成本计算规则", style = MaterialTheme.typography.titleSmall)
-                    CostCalcRule.entries.forEach { rule ->
-                        CangshuRadioOption(
-                            label = rule.label,
-                            selected = costCalcRule == rule.raw,
-                            onClick = { costCalcRule = rule.raw }
-                        )
-                    }
+                    val costRules = CostCalcRule.entries.toList()
+                    IosOptionGroup(
+                        options = costRules.map { it.label },
+                        selectedIndex = costRules.indexOfFirst { it.raw == costCalcRule },
+                        onSelect = { costCalcRule = costRules[it].raw }
+                    )
                 }
 
                 item {
                     Text("目标日均", style = MaterialTheme.typography.titleSmall)
-                    TargetDailyMode.entries.forEach { mode ->
-                        CangshuRadioOption(
-                            label = mode.label,
-                            selected = targetDailyMode == mode.raw,
-                            onClick = { targetDailyMode = mode.raw }
-                        )
-                    }
+                    val dailyModes = TargetDailyMode.entries.toList()
+                    IosOptionGroup(
+                        options = dailyModes.map { it.label },
+                        selectedIndex = dailyModes.indexOfFirst { it.raw == targetDailyMode },
+                        onSelect = { targetDailyMode = dailyModes[it].raw }
+                    )
                     if (targetDailyMode == TargetDailyMode.BY_PRICE.raw ||
                         targetDailyMode == TargetDailyMode.BY_DATE.raw ||
                         targetDailyMode == TargetDailyMode.CUSTOM.raw
@@ -602,7 +573,7 @@ internal fun AddAssetForm(
                                 SwitchRow("不计入日均", excludeFromDailyCost) { excludeFromDailyCost = it }
                             }
 
-                            HorizontalDivider(color = hairline())
+                            HorizontalDivider(color = glassSeparator())
 
                             // 备注（字数限制 + 实时计数）
                             OutlinedTextField(
@@ -622,7 +593,7 @@ internal fun AddAssetForm(
                                 }
                             )
 
-                            HorizontalDivider(color = hairline())
+                            HorizontalDivider(color = glassSeparator())
 
                             // 自定义附加项
                             Row(
@@ -647,7 +618,7 @@ internal fun AddAssetForm(
                                 )
                             }
 
-                            HorizontalDivider(color = hairline())
+                            HorizontalDivider(color = glassSeparator())
 
                             // 附加图片（横向缩略图 + 单点删除）
                             Row(

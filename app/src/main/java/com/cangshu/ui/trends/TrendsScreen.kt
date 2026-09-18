@@ -51,6 +51,7 @@ import com.cangshu.ui.theme.AmountXLStyle
 import com.cangshu.ui.theme.CangshuTokens
 import com.cangshu.ui.theme.SystemOrange
 import com.cangshu.ui.theme.expenseColor
+import com.cangshu.ui.theme.glassSeparator
 import com.cangshu.ui.theme.incomeColor
 import com.cangshu.ui.theme.textL1
 import com.cangshu.ui.theme.textL2
@@ -93,7 +94,11 @@ fun TrendsScreen(
                         options = TrendMode.entries.map { it.label },
                         selectedIndex = TrendMode.entries.indexOf(mode),
                         onSelect = { mode = TrendMode.entries[it] },
-                        modifier = Modifier.padding(end = 16.dp)
+                        // 必须给确定宽度：BoxWithConstraints 在 actions 槽里会吃掉整行，
+                        // 把左侧「趋势」大标题挤到零宽（装机实测顶部无标题节点）
+                        modifier = Modifier
+                            .width(200.dp)
+                            .padding(end = 16.dp)
                     )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -188,7 +193,7 @@ private fun AssetsTrends(viewModel: AssetViewModel, innerPadding: PaddingValues)
             ChartCard(title = "分类价值") {
                 HorizontalBarChart(
                     data = categoryData,
-                    colorProvider = { index -> chartBlue(index) }
+                    colorProvider = { index -> chartIos(index) }
                 )
             }
         }
@@ -197,7 +202,7 @@ private fun AssetsTrends(viewModel: AssetViewModel, innerPadding: PaddingValues)
             ChartCard(title = "每日成本排行（服役中）") {
                 HorizontalBarChart(
                     data = dailyCostData,
-                    colorProvider = { index -> chartBlue(index) }
+                    colorProvider = { index -> chartIos(index) }
                 )
             }
         }
@@ -206,7 +211,7 @@ private fun AssetsTrends(viewModel: AssetViewModel, innerPadding: PaddingValues)
             ChartCard(title = "资产价值排行") {
                 HorizontalBarChart(
                     data = valueData,
-                    colorProvider = { index -> chartBlue(index) }
+                    colorProvider = { index -> chartIos(index) }
                 )
             }
         }
@@ -227,14 +232,14 @@ private fun BillsTrends(viewModel: ExpenseViewModel, innerPadding: PaddingValues
             DonutSlice(
                 label = k,
                 value = v.sumOf { it.amount },
-                color = chartBlue(0),
+                color = chartIos(0),
                 countText = "${v.size} 笔",
                 sumText = formatCurrency(v.sumOf { it.amount })
             )
         }
         .sortedByDescending { it.value }
         .take(6)
-        .mapIndexed { i, s -> s.copy(color = chartBlue(i)) }
+        .mapIndexed { i, s -> s.copy(color = chartIos(i)) }
     var selectedPaySlice by remember { mutableStateOf<DonutSlice?>(null) }
 
     // 近 6 个月支出/收入（月度趋势柱状图）
@@ -275,7 +280,7 @@ private fun BillsTrends(viewModel: ExpenseViewModel, innerPadding: PaddingValues
 
         GlassCard(
             modifier = Modifier.fillMaxWidth(),
-            cornerRadius = 20.dp,
+            cornerRadius = CangshuTokens.Radius.lg,
             contentPadding = PaddingValues(20.dp)
         ) {
             Column {
@@ -308,7 +313,7 @@ private fun BillsTrends(viewModel: ExpenseViewModel, innerPadding: PaddingValues
                 }
 
                 Spacer(Modifier.height(16.dp))
-                HorizontalDivider(color = trackColor())
+                HorizontalDivider(color = glassSeparator())
                 Spacer(Modifier.height(16.dp))
                 StatRow(
                     entries = listOf(
@@ -374,15 +379,15 @@ private fun BillsTrends(viewModel: ExpenseViewModel, innerPadding: PaddingValues
     }
 }
 
-/** 蓝阶取色（ChartBlues 唯一来源，替代旧 navyGradient） */
-private fun chartBlue(index: Int): Color =
-    CangshuTokens.ChartBlues[index % CangshuTokens.ChartBlues.size]
+/** iOS 系统色序列取色（ChartIos 唯一来源：蓝/绿/橙/红/紫/青） */
+private fun chartIos(index: Int): Color =
+    CangshuTokens.ChartIos[index % CangshuTokens.ChartIos.size]
 
 @Composable
 private fun OverviewBanner(totalValue: Double, totalDaily: Double, count: Int) {
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
-        cornerRadius = 20.dp,
+        cornerRadius = CangshuTokens.Radius.lg,
         contentPadding = PaddingValues(20.dp)
     ) {
         StatRow(

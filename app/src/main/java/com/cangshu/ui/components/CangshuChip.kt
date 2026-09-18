@@ -3,7 +3,6 @@ package com.cangshu.ui.components
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -18,27 +17,37 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.cangshu.ui.theme.Accent
-import com.cangshu.ui.theme.cardBg
-import com.cangshu.ui.theme.systemFill
+import com.cangshu.ui.theme.CangshuTokens
+import com.cangshu.ui.theme.LocalIsDark
+import com.cangshu.ui.theme.PRESS_ALPHA
+import com.cangshu.ui.theme.PRESS_SCALE
+import com.cangshu.ui.theme.controlGlassFill
+import com.cangshu.ui.theme.segmentThumbFill
+import com.cangshu.ui.theme.segmentTrackFill
+import com.cangshu.ui.theme.textL1
 import com.cangshu.ui.theme.textL2
 
 /**
- * 统一筛选 Chip — 替代 Material3 FilterChip
+ * 统一筛选 Chip —— iOS 规范磨砂胶囊
  *
- * 规格：高 32dp · rFull 胶囊 · 内边距 H14 · 最小宽 64dp 内容居中
- * 选中 = 主蓝实底白字；未选中 = systemFill 实心底 L2 字
- * 按压态 scale 0.96（Apple 全系统统一微交互）
+ * 规格：高 32dp · 半高胶囊 · 内边距 H14 · 最小宽 64dp 内容居中
+ * - 选中：主蓝磨砂玻璃（liquidGlass tinted 档）+ 白字
+ * - 未选中：半透明白磨砂 + 次要灰字
+ * - 按压：scale 0.96 + alpha 0.85，无水波纹
+ *
+ * 材质由 liquidGlass 统一提供；无 Haze source / API<31 时自动退化为静态磨砂，
+ * 调用方不需要关心降级。
  */
 @Composable
 fun CangshuChip(
@@ -50,18 +59,30 @@ fun CangshuChip(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.96f else 1f,
+        targetValue = if (pressed) PRESS_SCALE else 1f,
         label = "chipScale"
     )
-    Surface(
-        onClick = onClick,
-        interactionSource = interactionSource,
-        shape = RoundedCornerShape(50),
-        color = Color.Transparent,
+    val alpha by animateFloatAsState(
+        targetValue = if (pressed) PRESS_ALPHA else 1f,
+        label = "chipAlpha"
+    )
+
+    Box(
+        contentAlignment = Alignment.Center,
         modifier = modifier
             .scale(scale)
-            .background(if (selected) Accent else systemFill(), RoundedCornerShape(50))
+            .alpha(alpha)
             .height(32.dp)
+            .then(
+                Modifier.liquidGlass(
+                    PercentShape50,
+                    GlassTier.Compact,
+                    tinted = selected,
+                    fill = if (selected) Color.Unspecified else controlGlassFill()
+                )
+            )
+            .clip(PercentShape50)
+            .rippleClickable(interactionSource, onClick = onClick)
     ) {
         // 不能用 fillMaxSize：不可横滚的 Row 里会让首个胶囊吃满整行，挤掉其余胶囊
         Box(
@@ -81,10 +102,14 @@ fun CangshuChip(
 }
 
 /**
- * iOS 风格分段控件 — 2~3 个互斥选项时替代 Chip 横滚
+ * iOS 风格分段控件 — 2~4 个互斥选项时替代 Chip 横滚
  *
- * 规格：高 36dp · rFull · 液态玻璃轨道 · 滑块白底（卡片色）带位移动画
- * 选中 = 白底主蓝字；未选中 = L2 灰字
+ * 规范：容器半透明白磨砂 + 圆角 12dp；选中滑块浅色 + 圆角 10dp + 横向滑动动画；
+ * 文字选中深色 / 未选中灰。
+ *
+ * 与规范的一处偏离：滑块文字色。规范写「选中黑色/深色」是浅色模式的量；
+ * 深色模式下 iOS 的选中块是 #636366 浅灰、其上为白字，
+ * 黑字压在该滑块上不可读，故深色档取白色（见 segmentThumbFill 令牌）。
  */
 @Composable
 fun CangshuSegmentedControl(
@@ -93,11 +118,20 @@ fun CangshuSegmentedControl(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isDark = LocalIsDark.current
+    val trackShape = RoundedCornerShape(CangshuTokens.Radius.seg)
+    val thumbShape = RoundedCornerShape(CangshuTokens.Radius.segThumb)
+
     BoxWithConstraints(
         modifier = modifier
             .height(36.dp)
-            // 液态玻璃轨道：折射真实背景（含自定义壁纸），与底栏/图标圆同材质体系
-            .liquidGlass(RoundedCornerShape(50), GlassTier.Compact)
+            // 磨砂轨道：折射真实背景（含自定义壁纸），与底栏/卡片同一材质体系
+            .liquidGlass(
+                trackShape,
+                GlassTier.Compact,
+                fill = segmentTrackFill()
+            )
+            .clip(trackShape)
             .padding(3.dp)
     ) {
         val segmentWidth = maxWidth / options.size.coerceAtLeast(1)
@@ -106,31 +140,35 @@ fun CangshuSegmentedControl(
             label = "segThumb"
         )
 
-        // 滑块（卡片色，rFull，滑动动画）
+        // 滑块：浅色磨砂块，切换时横向滑动
         if (selectedIndex >= 0) {
             Box(
                 modifier = Modifier
                     .offset(x = thumbOffset)
                     .width(segmentWidth)
                     .fillMaxHeight()
-                    .background(cardBg(), RoundedCornerShape(50))
+                    .clip(thumbShape)
+                    .background(segmentThumbFill(), thumbShape)
             )
         }
 
         Row(modifier = Modifier.fillMaxSize()) {
             options.forEachIndexed { index, option ->
+                val interactionSource = remember { MutableInteractionSource() }
+                val pressed by interactionSource.collectIsPressedAsState()
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clickable { onSelect(index) },
+                        .alpha(if (pressed) 0.7f else 1f)
+                        .rippleClickable(interactionSource, onClick = { onSelect(index) }),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = option,
                         style = MaterialTheme.typography.labelMedium,
                         color = if (index == selectedIndex) {
-                            MaterialTheme.colorScheme.primary
+                            if (isDark) Color.White else textL1()
                         } else {
                             textL2()
                         },

@@ -1,6 +1,8 @@
 package com.cangshu.ui.wishlist
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -20,6 +22,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -29,6 +32,7 @@ import com.cangshu.domain.Asset
 import com.cangshu.ui.components.AssetImageView
 import com.cangshu.ui.components.CangshuFab
 import com.cangshu.ui.components.CangshuSheet
+import com.cangshu.ui.components.DetailActionBar
 import com.cangshu.ui.components.EmptyState
 import com.cangshu.ui.components.GlassCard
 import com.cangshu.ui.components.GlassButton
@@ -37,8 +41,11 @@ import com.cangshu.ui.components.RollingAmount
 import com.cangshu.ui.components.formatCurrency
 import com.cangshu.ui.components.listEntrance
 import com.cangshu.ui.components.rememberListEntrance
+import com.cangshu.ui.components.rippleClickable
 import com.cangshu.ui.theme.AmountMStyle
 import com.cangshu.ui.theme.AmountXLStyle
+import com.cangshu.ui.theme.CangshuTokens
+import com.cangshu.ui.theme.PRESS_ALPHA
 import com.cangshu.ui.theme.textL1
 import com.cangshu.ui.theme.textL2
 import com.cangshu.ui.theme.textL3
@@ -102,16 +109,21 @@ fun WishlistScreen(
                     )
                 },
                 actions = {
-                    GlassIconButton(
-                        icon = Icons.AutoMirrored.Outlined.Sort,
-                        description = "排序",
-                        onClick = { sortByPrice = !sortByPrice },
-                        modifier = Modifier.padding(end = 8.dp)
-                    )
+                    // 规范：右侧就一个「按时间」文字按钮；原来图标按钮 + 文字标签是
+                    // 同一个开关的两半，收成一枚蓝色文字按钮
+                    val sortInteraction = remember { MutableInteractionSource() }
+                    val sortPressed by sortInteraction.collectIsPressedAsState()
                     Text(
                         text = if (sortByPrice) "按价格" else "按时间",
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(end = 12.dp),
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier
+                            .alpha(if (sortPressed) PRESS_ALPHA else 1f)
+                            .rippleClickable(
+                                sortInteraction,
+                                onClickLabel = "切换排序方式",
+                                onClick = { sortByPrice = !sortByPrice }
+                            )
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
                         color = MaterialTheme.colorScheme.primary
                     )
                 },
@@ -134,7 +146,7 @@ fun WishlistScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
-                cornerRadius = 20.dp,
+                cornerRadius = CangshuTokens.Radius.lg,
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp)
             ) {
                 Row(
@@ -180,18 +192,14 @@ fun WishlistScreen(
                 // 首屏心愿卡交错入场
                 val entranceActive = rememberListEntrance(topWishes.size)
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
+                    columns = GridCells.Fixed(1),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(
                         topWishes,
-                        key = { it.id },
-                        span = { wish ->
-                            if (wish.isWishGroup) GridItemSpan(2) else GridItemSpan(1)
-                        }
+                        key = { it.id }
                     ) { wish ->
                         Box(modifier = Modifier.listEntrance(topWishes.indexOf(wish), entranceActive)) {
                             if (wish.isWishGroup) {
@@ -404,16 +412,17 @@ private fun WishGroupDrawerSheet(
                         modifier = Modifier.padding(top = 2.dp)
                     )
                 }
-                IconButton(onClick = onEditGroup) {
-                    Icon(Icons.Outlined.Edit, contentDescription = "编辑大类")
-                }
-                IconButton(onClick = onRequestDelete) {
-                    Icon(
-                        Icons.Outlined.Delete,
-                        contentDescription = "删除大类",
-                        tint = MaterialTheme.colorScheme.error
-                    )
-                }
+                GlassIconButton(
+                    icon = Icons.Outlined.Edit,
+                    description = "编辑大类",
+                    onClick = onEditGroup
+                )
+                Spacer(Modifier.width(8.dp))
+                GlassIconButton(
+                    icon = Icons.Outlined.Delete,
+                    description = "删除大类",
+                    onClick = onRequestDelete
+                )
             }
 
             Spacer(Modifier.height(16.dp))
@@ -442,12 +451,11 @@ private fun WishGroupDrawerSheet(
                 }
             } else {
                 LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
+                    columns = GridCells.Fixed(1),
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 380.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(children, key = { it.id }) { wish ->
                         WishCard(wish = wish, onClick = { onChildClick(wish) })
@@ -472,8 +480,11 @@ private fun WishGroupDrawerSheet(
 }
 
 /**
- * 心愿卡片（UI 2.2，与藏书卡同层级）：
- * 顶部图 3:2 Crop 只裁顶角 → 分类 12sp 主蓝 / 名称 15sp Medium L1 / 金额 16sp SemiBold 主蓝
+ * 心愿卡片 —— iOS 规范列表行
+ *
+ * 规范：磨砂玻璃，左侧缩略图圆角，右侧名称 + 价格。
+ * 与账单卡同一形态（原来顶部通栏大图 + 下方文字），配合心愿页的单列滚动。
+ * 分类作为名称下方的小标签保留。
  */
 @Composable
 private fun WishCard(wish: Asset, onClick: () -> Unit) {
@@ -481,25 +492,20 @@ private fun WishCard(wish: Asset, onClick: () -> Unit) {
         modifier = Modifier.fillMaxWidth(),
         onClick = onClick
     ) {
-        Column {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             AssetImageView(
                 imagePath = wish.imagePath,
                 contentDescription = wish.name,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1.5f)
-                    .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)),
-                cornerRadius = 0.dp
+                modifier = Modifier.size(64.dp),
+                cornerRadius = CangshuTokens.Radius.sm
             )
-            Column(modifier = Modifier.padding(16.dp)) {
-                wish.category?.takeIf { it.isNotBlank() }?.let {
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(Modifier.height(2.dp))
-                }
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = wish.name.ifBlank { "未命名" },
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
@@ -507,13 +513,21 @@ private fun WishCard(wish: Asset, onClick: () -> Unit) {
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text(
-                    text = formatCurrency(wish.price),
-                    style = AmountMStyle,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
+                wish.category?.takeIf { it.isNotBlank() }?.let {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = formatCurrency(wish.price),
+                style = AmountMStyle,
+                color = MaterialTheme.colorScheme.primary
+            )
         }
     }
 }
@@ -543,7 +557,7 @@ private fun WishDetailSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(180.dp),
-                cornerRadius = 20.dp
+                cornerRadius = CangshuTokens.Radius.sheet
             )
             Spacer(Modifier.height(16.dp))
             Text(
@@ -566,7 +580,7 @@ private fun WishDetailSheet(
             }
 
             Spacer(Modifier.height(20.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            DetailActionBar {
                 GlassButton(
                     onClick = onDelete,
                     modifier = Modifier.weight(1f)

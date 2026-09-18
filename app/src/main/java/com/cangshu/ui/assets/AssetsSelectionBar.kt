@@ -1,6 +1,9 @@
 package com.cangshu.ui.assets
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +43,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -67,9 +71,15 @@ import com.cangshu.ui.components.amountFontScale
 import com.cangshu.ui.components.formatCurrency
 import com.cangshu.ui.components.formatDailyCost
 import com.cangshu.ui.components.liquidGlass
+import com.cangshu.ui.components.GlassTier
+import com.cangshu.ui.components.rippleClickable
 import com.cangshu.ui.components.listEntrance
 import com.cangshu.ui.components.rememberListEntrance
 import com.cangshu.ui.theme.cangshuTextFieldColors
+import com.cangshu.ui.theme.CangshuTokens
+import com.cangshu.ui.theme.PRESS_ALPHA
+import com.cangshu.ui.theme.cardGlassFill
+import com.cangshu.ui.theme.glassSeparator
 import com.cangshu.ui.theme.cardBg
 import com.cangshu.ui.theme.textL1
 import com.cangshu.ui.theme.AmountMStyle
@@ -79,7 +89,14 @@ import com.cangshu.viewmodel.AssetViewModel
 import com.cangshu.viewmodel.OverviewStats
 
 /**
- * 批量模式底部操作栏（对齐 iOS：删除 / 分类 / 标签 / 转心愿）
+ * 批量模式底部操作栏 —— iOS 悬浮磨砂工具条
+ *
+ * 被替换掉的是 Material `Surface(tonalElevation = 3.dp)`：它的 surface tint 会把白卡
+ * 染成浅蓝，加上图标竖排 + 文字，是安卓工具栏的形态，和全 App 的 iOS 磨砂语言对不上。
+ *
+ * 现在：一条悬浮磨砂玻璃条（与卡片/底栏同一 liquidGlass 材质），内部四个等宽**纯文字**
+ * 动作，动作之间细分割线，删除取语义红、其余取主蓝；无水波纹，按压只回落透明度。
+ * 左右留 12dp、底部留 6dp，让它读起来是浮在 Tab 栏上方的一条工具条，而不是又一块通栏色带。
  */
 @Composable
 internal fun SelectionBottomBar(
@@ -88,35 +105,62 @@ internal fun SelectionBottomBar(
     onCategory: () -> Unit,
     onTag: () -> Unit
 ) {
-    Surface(
-        color = cardBg(),
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        tonalElevation = 3.dp
+    val actions = listOf(
+        Triple("删除", onDelete, MaterialTheme.colorScheme.error),
+        Triple("分类", onCategory, MaterialTheme.colorScheme.primary),
+        Triple("转心愿", onMoveToWishlist, MaterialTheme.colorScheme.primary),
+        Triple("标签", onTag, MaterialTheme.colorScheme.primary)
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .liquidGlass(
+                RoundedCornerShape(CangshuTokens.Radius.md),
+                GlassTier.Card,
+                fill = cardGlassFill()
+            )
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly
-        ) {
-            BottomBarAction(Icons.Outlined.Delete, "删除", onDelete)
-            BottomBarAction(Icons.AutoMirrored.Outlined.Label, "分类", onCategory)
-            BottomBarAction(Icons.Outlined.FavoriteBorder, "转心愿", onMoveToWishlist)
-            BottomBarAction(Icons.Outlined.Sell, "标签", onTag)
+        actions.forEachIndexed { i, (label, onClick, color) ->
+            if (i > 0) {
+                Box(
+                    Modifier
+                        .width(0.5.dp)
+                        .height(24.dp)
+                        .background(glassSeparator())
+                )
+            }
+            SelectionAction(
+                label = label,
+                color = color,
+                modifier = Modifier.weight(1f),
+                onClick = onClick
+            )
         }
     }
 }
 
+/** 单个文字动作：等宽、居中、无水波纹，按压只回落透明度 */
 @Composable
-internal fun BottomBarAction(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+private fun SelectionAction(
     label: String,
-    onClick: () -> Unit
+    color: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    IconButton(onClick = onClick) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(icon, contentDescription = label)
-            Text(label, style = MaterialTheme.typography.bodySmall)
-        }
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    Box(
+        modifier = modifier
+            .alpha(if (pressed) PRESS_ALPHA else 1f)
+            .rippleClickable(interaction, onClickLabel = label, onClick = onClick)
+            .padding(vertical = 14.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = color
+        )
     }
 }

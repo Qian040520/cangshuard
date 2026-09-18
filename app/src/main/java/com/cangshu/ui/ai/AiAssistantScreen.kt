@@ -9,6 +9,8 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,6 +35,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
@@ -64,6 +67,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -76,7 +80,17 @@ import com.cangshu.ui.components.AiChatInputBar
 import com.cangshu.ui.components.AiThinkingLoader
 import com.cangshu.ui.components.CangshuSheet
 import com.cangshu.ui.components.CangshuSwitch
+import com.cangshu.ui.components.GlassIconButton
+import com.cangshu.ui.components.GlassTier
+import com.cangshu.ui.components.liquidGlass
+import com.cangshu.ui.components.rippleClickable
+import com.cangshu.ui.theme.Accent
+import com.cangshu.ui.theme.LocalIsDark
+import com.cangshu.ui.theme.PRESS_ALPHA
+import com.cangshu.ui.theme.SystemPurple
+import com.cangshu.ui.theme.controlGlassFill
 import com.cangshu.ui.theme.cangshuTextFieldColors
+import com.cangshu.ui.theme.textL1
 import com.cangshu.util.AiTts
 import com.cangshu.viewmodel.AiAssistantViewModel
 
@@ -125,8 +139,10 @@ fun AiAssistantScreen(
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.primary
                         )
+                        // 不再用人设 tagline（「专业管家 · 稳妥克制，只报数据」），
+                        // 换成对用户的固定定位文案
                         Text(
-                            viewModel.persona.label + " · " + viewModel.persona.tagline,
+                            "你的随身藏书&账本搭子",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -134,15 +150,21 @@ fun AiAssistantScreen(
                 },
                 navigationIcon = {
                     if (onBack != null) {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "返回")
-                        }
+                        GlassIconButton(
+                            icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                            description = "返回",
+                            onClick = onBack,
+                            modifier = Modifier.padding(start = 8.dp)
+                        )
                     }
                 },
                 actions = {
-                    IconButton(onClick = { showSettings = true }) {
-                        Icon(Icons.Outlined.Settings, contentDescription = "助手设置")
-                    }
+                    GlassIconButton(
+                        icon = Icons.Outlined.Settings,
+                        description = "助手设置",
+                        onClick = { showSettings = true },
+                        modifier = Modifier.padding(end = 12.dp)
+                    )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = Color.Transparent
@@ -210,34 +232,75 @@ fun AiAssistantScreen(
     }
 }
 
+/**
+ * AI 助手头像 —— 40dp 圆角方形，蓝→紫渐变底 + 四芒星
+ *
+ * AI 消息气泡与加载气泡共用同一个，让「思考中 → 回答」在头像位上完全连续。
+ */
+@Composable
+private fun AiAvatar() {
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(
+                Brush.linearGradient(
+                    listOf(Accent, SystemPurple)
+                )
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.AutoAwesome,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+/**
+ * AI 侧气泡底：半透明白磨砂玻璃。
+ *
+ * 规范给的是深色模式的白 10% + 背景模糊；浅色页底近白，同值会看不见，
+ * 按全局口径取同族高不透明值（透底由模糊提供）。
+ */
+@Composable
+private fun aiBubbleFill(): Color =
+    if (LocalIsDark.current) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.78f)
+
 @Composable
 private fun ChatBubble(message: ChatMessage) {
     val isUser = message.role == Role.USER
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start
+        horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start,
+        verticalAlignment = Alignment.Top
     ) {
+        if (!isUser) {
+            AiAvatar()
+            Spacer(Modifier.width(8.dp))
+        }
+        // 靠头像那侧的角收成 8dp，其余 18dp —— 气泡视觉上"长"在头像上
+        val bubbleShape = RoundedCornerShape(
+            topStart = 18.dp,
+            topEnd = 18.dp,
+            bottomEnd = if (isUser) 4.dp else 18.dp,
+            bottomStart = if (isUser) 18.dp else 8.dp
+        )
         Box(
             modifier = Modifier
                 .widthIn(max = 300.dp)
-                .clip(
-                    RoundedCornerShape(
-                        topStart = 18.dp,
-                        topEnd = 18.dp,
-                        bottomEnd = if (isUser) 4.dp else 18.dp,
-                        bottomStart = if (isUser) 18.dp else 4.dp
-                    )
-                )
-                .background(
-                    if (isUser) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.surfaceVariant
+                .then(
+                    if (isUser) Modifier.clip(bubbleShape).background(MaterialTheme.colorScheme.primary)
+                    // AI 侧走真实玻璃：liquidGlass 内部已按 RoundedCornerShape 裁切
+                    else Modifier.liquidGlass(bubbleShape, GlassTier.Card, fill = aiBubbleFill())
                 )
                 .padding(horizontal = 14.dp, vertical = 10.dp)
         ) {
             Text(
                 message.text,
-                color = if (isUser) MaterialTheme.colorScheme.onPrimary
-                else MaterialTheme.colorScheme.onSurface,
+                color = if (isUser) MaterialTheme.colorScheme.onPrimary else textL1(),
                 style = MaterialTheme.typography.bodyMedium
             )
         }
@@ -245,22 +308,34 @@ private fun ChatBubble(message: ChatMessage) {
 }
 
 /**
- * AI 思考中指示器 —— 占在左侧回答位上，回答到达后由 ChatBubble 顶替
+ * AI 思考中指示器 —— 占在回答位上，回答到达后由 ChatBubble 顶替
  *
- * 内容是 Uiverse fanishah/terrible-snake-34 的 1:1 移植 [AiThinkingLoader]（40dp，
- * 小于这个尺寸 16/128 的线宽会把"虫"糊成色块）；外层保留气泡底，
- * 让思考态和回答态在同一个视觉位置上衔接。
+ * 与正常 AI 消息同一套外壳（左侧头像 + 右侧磨砂圆角气泡），只把内容换成加载动画，
+ * 避免原来那块「深灰方块里塞个转圈环」的突兀跳变。
+ *
+ * 动画本体是 Uiverse fanishah/terrible-snake-34 的 1:1 移植 [AiThinkingLoader]
+ * （40dp 是下限，再小 16/128 的线宽会把虫糊成色块）；这里只通过 tint 把它染成主蓝，
+ * 几何、关键帧、遮罩逻辑一行没动。
  */
 @Composable
 private fun TypingIndicator() {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Start,
+        verticalAlignment = Alignment.Top
+    ) {
+        AiAvatar()
+        Spacer(Modifier.width(8.dp))
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(18.dp, 18.dp, 18.dp, 4.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .liquidGlass(
+                    RoundedCornerShape(18.dp, 18.dp, 18.dp, 8.dp),
+                    GlassTier.Card,
+                    fill = aiBubbleFill()
+                )
                 .padding(horizontal = 16.dp, vertical = 12.dp)
         ) {
-            AiThinkingLoader(size = 40.dp)
+            AiThinkingLoader(size = 40.dp, tint = Accent)
         }
     }
 }
@@ -283,23 +358,26 @@ private fun QuickQuestions(
     }
 }
 
-/** 快捷问题气泡：统一胶囊圆角 + 主蓝浅底，自适应文字宽度 */
+/** 快捷问题：磨砂胶囊（白 12% + 背景模糊），圆角 20dp，左右 16 / 上下 8 */
 @Composable
 private fun QuestionPill(
     text: String,
     onClick: () -> Unit
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val shape = RoundedCornerShape(20.dp)
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp)
+            .alpha(if (pressed) PRESS_ALPHA else 1f)
+            .liquidGlass(shape, GlassTier.Card, fill = controlGlassFill())
+            .rippleClickable(interaction, onClickLabel = text, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
         Text(
             text = text,
             style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.primary
+            color = textL1()
         )
     }
 }

@@ -62,6 +62,7 @@ import com.cangshu.ui.components.GlassButton
 import com.cangshu.ui.components.GlassCard
 import com.cangshu.ui.components.GlassIconButton
 import com.cangshu.ui.components.GlassTextButton
+import com.cangshu.ui.components.IosOptionGroup
 import com.cangshu.ui.components.OverviewCard
 import com.cangshu.ui.components.amountFontScale
 import com.cangshu.ui.components.formatCurrency
@@ -207,49 +208,35 @@ internal fun SortSheet(
 ) {
     var selectedRule by remember { mutableStateOf(currentRule) }
     var selectedDirection by remember { mutableStateOf(currentDirection) }
+    val ruleEntries = SortRule.entries.toList()
+    val directionEntries = SortDirection.entries.toList()
     CangshuSheet(onDismiss = onDismiss) {
         Column(modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp)) {
             Text(
                 text = "排序",
                 style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(bottom = 8.dp)
+                modifier = Modifier.padding(bottom = 12.dp)
             )
-            SortRule.entries.forEach { rule ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 6.dp)
-                        .clickable { selectedRule = rule },
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    RadioButton(
-                        selected = selectedRule == rule,
-                        onClick = { selectedRule = rule }
-                    )
-                    Text(rule.label, style = MaterialTheme.typography.bodyLarge)
-                }
-            }
+            // 规范「单选/选项列表」：不用安卓圆圈 RadioButton，
+            // 改成 iOS 分组列表 —— 每行左文字、选中右侧蓝色对勾，行间细分割线
+            IosOptionGroup(
+                options = ruleEntries.map { it.label },
+                selectedIndex = ruleEntries.indexOf(selectedRule),
+                onSelect = { selectedRule = ruleEntries[it] }
+            )
 
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            Text(
+                "排序方向",
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.padding(top = 20.dp, bottom = 12.dp)
+            )
+            IosOptionGroup(
+                options = directionEntries.map { it.label },
+                selectedIndex = directionEntries.indexOf(selectedDirection),
+                onSelect = { selectedDirection = directionEntries[it] }
+            )
 
-            Text("排序方向", style = MaterialTheme.typography.titleSmall)
-            SortDirection.entries.forEach { direction ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 6.dp)
-                        .clickable { selectedDirection = direction },
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    RadioButton(
-                        selected = selectedDirection == direction,
-                        onClick = { selectedDirection = direction }
-                    )
-                    Text(direction.label, style = MaterialTheme.typography.bodyLarge)
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(20.dp))
             GlassButton(
                 onClick = { onSelect(selectedRule, selectedDirection) },
                 modifier = Modifier.fillMaxWidth(),
@@ -293,36 +280,15 @@ internal fun TagFilterSheet(
                     modifier = Modifier.padding(vertical = 16.dp)
                 )
             } else {
-                // 「全部」选项
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 6.dp)
-                        .clickable { onSelect(null) },
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    RadioButton(
-                        selected = selectedTag == null,
-                        onClick = { onSelect(null) }
-                    )
-                    Text("全部", style = MaterialTheme.typography.bodyLarge)
-                }
-                // 各标签
-                tags.forEach { t ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 6.dp)
-                            .clickable { onSelect(t) },
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(
-                            selected = selectedTag == t,
-                            onClick = { onSelect(t) }
-                        )
-                        Text("#$t", style = MaterialTheme.typography.bodyLarge)
-                    }
-                }
+                // iOS 分组列表：首项「全部」，其后各标签；选中项右侧蓝色对勾
+                val tagOptions = listOf("全部") + tags.map { "#$it" }
+                val tagIndex = if (selectedTag == null) 0
+                else (tags.indexOf(selectedTag) + 1).coerceAtLeast(0)
+                IosOptionGroup(
+                    options = tagOptions,
+                    selectedIndex = tagIndex,
+                    onSelect = { i -> onSelect(if (i == 0) null else tags[i - 1]) }
+                )
             }
         }
     }

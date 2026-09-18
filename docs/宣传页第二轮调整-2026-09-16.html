@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>藏书宣传页 · 第二轮调整（2026-09-16）</title>
+<style>
+  :root{
+    --bg:#0a0a0c;--panel:#131316;--panel2:#191920;--line:rgba(255,255,255,.09);
+    --tx:#f5f5f7;--tx2:#a1a1a6;--tx3:#6e6e73;
+    --ok:#30d158;--todo:#ff9f0a;--accent:#5ac8fa;--warn:#ff453a;
+    --mono:"SF Mono",ui-monospace,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;
+    -webkit-font-smoothing:antialiased;line-height:1.65;padding:64px 24px 120px}
+  .wrap{max-width:1140px;margin:0 auto}
+  .kicker{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);font-weight:600}
+  h1{font-size:40px;line-height:1.15;letter-spacing:-.03em;font-weight:600;margin:14px 0 16px}
+  .lede{font-size:17px;color:var(--tx2);max-width:800px}
+  h2{font-size:23px;letter-spacing:-.02em;font-weight:600;margin:0 0 6px}
+  .sec{margin-top:68px}
+  .sec-note{font-size:14.5px;color:var(--tx3);margin-bottom:20px}
+  .verdict{margin-top:30px;background:linear-gradient(150deg,#15151b,#101014);border:1px solid var(--line);border-radius:20px;padding:28px 32px}
+  .verdict p{font-size:16.5px;color:#e8e8ec}
+  .verdict p+p{margin-top:13px;color:var(--tx2);font-size:15px}
+  .verdict b{color:#fff;font-weight:600}
+  .hl{color:var(--accent)}
+  .bad{color:#ff8b80}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:16px}
+  figure{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+  figure img{display:block;width:100%;height:auto}
+  figcaption{padding:13px 16px 15px;font-size:13.5px;color:var(--tx2)}
+  figcaption b{color:var(--tx);font-weight:600;display:block;font-size:14.5px;margin-bottom:2px}
+  .fixed{background:var(--panel);border:1px solid var(--line);border-left:2px solid var(--ok);border-radius:14px;padding:18px 22px;margin-bottom:12px}
+  .fixed h3{font-size:16.5px;font-weight:600;margin-bottom:6px}
+  .fixed p{font-size:14.5px;color:var(--tx2)}
+  .ev{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:11px 14px;font-family:var(--mono);
+    font-size:12.5px;color:#c9c9cf;overflow-x:auto;white-space:pre;margin-top:10px}
+  .ev b{color:var(--ok);font-weight:600}
+  .tbl-wrap{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:12px 15px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--tx3);font-weight:600}
+  td{color:var(--tx2)} tr:last-child td{border-bottom:none}
+  td b{color:var(--tx);font-weight:600}
+  code{font-family:var(--mono);font-size:12.5px;background:rgba(255,255,255,.07);border:1px solid var(--line);
+    border-radius:5px;padding:1.5px 6px;color:#d8d8dd}
+  .mistake{background:linear-gradient(150deg,#1c1010,#141014);border:1px solid rgba(255,69,58,.3);border-radius:16px;padding:20px 24px;margin-bottom:12px}
+  .mistake h3{font-size:16.5px;font-weight:600;color:#ffb0a8;margin-bottom:8px}
+  .mistake p{font-size:14.5px;color:var(--tx2)}
+  .issue{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px 22px;margin-bottom:12px}
+  .issue-head{display:flex;align-items:flex-start;gap:12px}
+  .issue input[type=checkbox]{appearance:none;width:19px;height:19px;flex:0 0 19px;margin-top:3px;border:1.5px solid #4a4a52;
+    border-radius:6px;cursor:pointer}
+  .issue input[type=checkbox]:checked{background:var(--ok);border-color:var(--ok);
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M3.5 8.4l3 3 6-6.4' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+    background-size:13px;background-position:center;background-repeat:no-repeat}
+  .issue.done{opacity:.45}
+  .ttl{font-size:16px;font-weight:600;flex:1}
+  .tag{font-family:var(--mono);font-size:11px;font-weight:700;border-radius:6px;padding:3px 7px;margin-top:2px}
+  .tag.todo{color:#ffb340;background:rgba(255,159,10,.13);border:1px solid rgba(255,159,10,.3)}
+  .body{margin:8px 0 0 31px;font-size:14.5px;color:var(--tx2)}
+  .strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+  .strip figure img{max-height:520px;object-fit:cover;object-position:top}
+  .foot{margin-top:70px;padding-top:24px;border-top:1px solid var(--line);font-size:13px;color:var(--tx3)}
+  @media(max-width:640px){body{padding:40px 16px 80px}h1{font-size:30px}.body{margin-left:0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="kicker">第二轮调整 · 2026-09-16</div>
+  <h1>动画恢复 + 按真实功能重做</h1>
+  <p class="lede">
+    这一轮做了三件事：把你原来的三处动画还回去、把 App 功能读全、然后按真实功能重写文案并重做界面图。
+  </p>
+
+  <div class="verdict">
+    <p><b>三处动画都回来了。</b>
+      第二页恢复成「两张全屏图 + 光标揭层」的原结构（荒地 → 植被），第四页换回你原来那段视频，
+      第五页的飞机和漂浮动画也回来了。三处我都在浏览器里实测过「真的在动」，数据在下面。</p>
+    <p><b>功能这次是读全了。</b>
+      我把 <code>app/src/main/java/com/cangshu/</code> 下近 1.5 万行 UI 代码过了一遍，
+      整理出完整功能清单（见下文）。<span class="hl">同时发现上一版宣传页里有几处是我编的</span>，
+      已经全部改掉 —— 具体错在哪写在第 3 节，不藏。</p>
+  </div>
+
+  <!-- ============ 1. 动画恢复 ============ -->
+  <div class="sec">
+    <h2>一、三处动画恢复（附实测）</h2>
+    <p class="sec-note">没有"应该能跑"，都是实际量过的。</p>
+
+    <div class="fixed">
+      <h3>第二页 · 揭层结构回归原样</h3>
+      <p>恢复成你原来的两张全屏图（<code>bg-base</code> 荒地 / <code>bgreveal</code> 植被），
+        光标扫过的地方由暗转绿——不再是上一版那个居中的手机框。
+        入场动画（<code>hero-reveal</code> / <code>hero-fade</code>）与底图 Ken Burns 都保持原样。</p>
+      <div class="ev">实测：初始 mask 位于屏幕外 →
+鼠标移到 (1000, 420) 后 mask 跟到 <b>(999.9, 419.9)</b>
+两张图的 z-index：bg-base = 10，bg-reveal = 30（与原来一致）
+底图动画：animationName = <b>heroZoom</b></div>
+    </div>
+
+    <div class="fixed">
+      <h3>第四页 · 视频换回你原来那段</h3>
+      <p>上一版我把它换成了静态图 + 缓慢推近，现在换回 <code>securify-video.mp4</code>，
+        循环播放、非当前页自动暂停的逻辑也跟原来一样。</p>
+      <div class="ev">实测：<b>paused: false</b>，readyState 4，1928×1072
+1.2 秒后 currentTime 从 6.93 → 1.07（视频在走并在循环）</div>
+    </div>
+
+    <div class="fixed">
+      <h3>第五页 · 飞机与漂浮动画</h3>
+      <p><code>flight.png</code> 回来了，GSAP 的漂浮（x/y 往复 8 秒）也跟着回来。</p>
+      <div class="ev">实测：元素 rect x=883 y=125 w=547 h=241，图片加载成功
+2.5 秒后再读 transform：
+  t1 = matrix(1,0,0,1, <b>47.99</b>, <b>-19.19</b>)
+  t2 = matrix(1,0,0,1, <b>45.83</b>, <b>-18.33</b>)   ← 在动</div>
+    </div>
+
+    <p style="margin-top:14px;font-size:14px;color:var(--tx3)">
+      说明一句：第二页的遮罩我仍然用的是 CSS <code>radial-gradient</code> 而不是原来的 canvas 逐帧编码。
+      视觉输出完全一致（同样的圆心、同样的半径 260、同样的渐变停靠点），但省掉了每帧 5.82 ms 的 PNG 编码和
+      265 KB 的 base64 字符串。如果你要的是"连实现都一模一样"，告诉我，我可以把 canvas 那段贴回去。
+    </p>
+  </div>
+
+  <!-- ============ 2. 功能清单 ============ -->
+  <div class="sec">
+    <h2>二、我把你的 App 读成了这样</h2>
+    <p class="sec-note">这张表是这一轮改文案的依据。有写错的你直接划掉。</p>
+
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th style="width:96px">模块</th><th>我读到的</th></tr></thead>
+        <tbody>
+          <tr><td><b>记账</b></td>
+              <td>字段是<b>金额 · 商户 · 时间 · 位置 · 支付方式 · 备注</b>（外加一张背景图），<b>没有分类</b>，账户角色由支付方式承担。
+                列表是 <b>2 列瀑布流、不按日期分组</b>。<b>每日预算进度条</b>是这页最有特色的东西：低于 80% 蓝、80–100% 橙、超支变红并算出超了多少。</td></tr>
+          <tr><td><b>快捷记账</b></td>
+              <td>桌面磁贴 或 记账页右上角相机 → 选付款截图 → <b>本地离线 OCR</b>（ML Kit 中文）识别
+                <b>金额 · 商户 · 支付方式 · 时间 · 地点</b>五个字段后预填；认不出就留白。
+                另有「无障碍读支付页」实验开关，默认关，且开关里就写明了可能影响应用商店审核。</td></tr>
+          <tr><td><b>藏书</b></td>
+              <td>字段是 <b>主图 · 名称 · 购入价 · 购买日期 · 状态 · 分类 · 标签 · 成本规则 · 目标日均 · 收益记录 · 市场价 · 置顶 · 不计入总资产 · 不计入日均 · 备注 · 自定义附加项 · 附加图（最多 6 张）</b>。
+                <span class="bad">没有出版社、没有作者</span>。</td></tr>
+          <tr><td><b>日均成本</b></td>
+              <td><b>这是最独特的一块，上一版我完全没讲。</b>购入价 ÷ 服役天数 = 日均；
+                成本规则能选<b>按天 / 按次 / 自定义</b>；还能给每件东西设<b>目标日均</b>，
+                超了会被 AI 点名「在亏钱」。状态默认「服役中 / 已退役 / 已卖出」（可自定义，上限 4 个）。</td></tr>
+          <tr><td><b>书架视图</b></td>
+              <td>按分类分组，组标题是<b>「分类名 + N 件 + 小计 ¥X」</b>，组内横向排列；跟网格视图一键互切。
+                排序有 7 种；搜索匹配名称或标签；批量能改分类 / 打标签 / 转心愿 / 删除。</td></tr>
+          <tr><td><b>隐藏交互</b></td>
+              <td>卡片<b>左滑</b>=卖出/退役；<b>长按</b>=进入「觅回」全屏 3D 藏品预览（最多 30 张，圆环旋转、下拉成弧、点卡翻面）。</td></tr>
+          <tr><td><b>心愿</b></td>
+              <td>跟藏书同表，靠一个标记区分。特色是<b>心愿大类</b>：能展开成抽屉，<b>大类价格 = 子项之和</b>，
+                还能一键「转为资产」正式收进藏书。顶部直接显示心愿总价值。</td></tr>
+          <tr><td><b>趋势</b></td>
+              <td>藏书/记账双侧隔离。藏书侧：总资产 · 日均消耗 · 物品数、状态分布环形图、分类价值、
+                <b>每日成本排行</b>、资产价值排行；记账侧：本月支出、<b>日均 vs 每日预算</b>、总收入/净消费、
+                支付方式分布、近 6 个月收支。</td></tr>
+          <tr><td><b>AI 助手</b></td>
+              <td>名字默认是<b>「小藏」</b>（我上一版写成了"小微"，错），人设「专业管家 · 稳妥克制，只报数据」。
+                数字由本机 <code>AiInsights</code> 算好，模型只组织语言、不重算。<b>四类洞察</b>：买亏了（日均超目标）、
+                吃灰了（服役 30 天以上无收益）、单笔大额、月支出环比涨超 50%。可以完全关掉走本地规则引擎。</td></tr>
+          <tr><td><b>隐私</b></td>
+              <td>数据全在本机；API Key 走 Android Keystore AES/GCM 256；导出/导入 ZIP；自动备份可设关/每日/每周，保留最近 5 份。
+                <b>注意</b>：AI 填了 Key 之后是会联网的，所以"完全不联网"这个说法不准确，我在文案里改成了「不填 Key 就完全离线」。</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ============ 3. 我改错的地方 ============ -->
+  <div class="sec">
+    <h2>三、上一版我编错的地方</h2>
+    <p class="sec-note">这几处是你的 App 里根本没有的东西，已经全改掉了。</p>
+
+    <div class="mistake">
+      <h3>藏书条目里的「作者 / 出版社」</h3>
+      <p>上一版界面图里我写了「史铁生 · 人民文学出版社」。你的 <code>AssetEntity</code> 里没有这两个字段 ——
+        藏书记的是<b>东西</b>（数码、服饰、家居都能记），不是书。现在改成了真实的字段组合：
+        价格 + <b>服役 N 天</b> + <b>日均胶囊</b>。</p>
+    </div>
+
+    <div class="mistake">
+      <h3>记账列表按日期分组</h3>
+      <p>上一版我画成了「9月16日 · 周三」这样的日期分组。<b>实际是 2 列瀑布流、不分组</b>。
+        现在改成瀑布流，并补上了真实存在的<b>每日预算进度条</b>。</p>
+    </div>
+
+    <div class="mistake">
+      <h3>AI 名字写成「小微」</h3>
+      <p>那是我的名字。你 App 里默认叫<b>「小藏」</b>，副标题是「专业管家 · 稳妥克制，只报数据」。
+        对话也换成了真实口径（日均 ¥11.21 超出目标 ¥8.00 这类）。</p>
+    </div>
+
+    <div class="mistake">
+      <h3>分类用了「文学 / 历史 / 哲学」</h3>
+      <p>那是书的分类。你 App 的默认分类是<b>数码 / 图书 / 服饰 / 家居 / 美妆 / 食品 / 运动 / 游戏 / 收藏 / 其他</b>。
+        第 3 页的表格现在用的是这套，数字也跟趋势页对齐了（42 件、¥18,420，表底有合计行）。</p>
+    </div>
+  </div>
+
+  <!-- ============ 4. 新的界面图 ============ -->
+  <div class="sec">
+    <h2>四、界面图重做了</h2>
+    <p class="sec-note">七张全部按真实字段和真实文案重画，两张新增。</p>
+    <div class="strip">
+      <figure><img src="宣传页改造-2026-09-16-shots/ui/ui-expense.jpg" alt="记账"><figcaption>记账（瀑布流 + 预算条）</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/ui/ui-library.jpg" alt="藏书阁"><figcaption>藏书阁（服役 + 日均）</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/ui/ui-detail.jpg" alt="资产详情"><figcaption>资产详情（新增）</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/ui/ui-shelf.jpg" alt="书架"><figcaption>书架（分类分组）</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/ui/ui-trends.jpg" alt="趋势"><figcaption>趋势（成本排行）</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/ui/ui-ai.jpg" alt="AI"><figcaption>AI 助手（小藏）</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/ui/ui-security.jpg" alt="隐私"><figcaption>数据与隐私（新增）</figcaption></figure>
+    </div>
+  </div>
+
+  <!-- ============ 5. 页面效果 ============ -->
+  <div class="sec">
+    <h2>五、改完的样子</h2>
+    <div class="grid">
+      <figure><img src="宣传页改造-2026-09-16-shots/desktop/02-lithos-revealed.jpg" alt="第二页">
+        <figcaption><b>第二页</b>光标移到画面右侧后的样子 —— 大标题「先玩一下 / 再往下看」，光圈扫过处由暗转绿。</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/desktop/04-securify.jpg" alt="第四页">
+        <figcaption><b>第四页</b>视频回来了。巨字「数据 / 不出 / 本机」，三个统计改成 0 条广告 · 100% 本机 · ZIP 导出。</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/desktop/03-apogee.jpg" alt="第三页">
+        <figcaption><b>第三页</b>数据卡换成真实口径：¥18,420 · 42 件 · 日均 ¥6.70，表格按真实分类并带合计。</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/longpage/el-1.jpg" alt="功能卡">
+        <figcaption><b>第五页 · 功能卡</b>从四张扩到六张：快捷记账 / 藏书台账 / 日均成本 / 书架视图 / 消费趋势 / AI 助手。</figcaption></figure>
+    </div>
+  </div>
+
+  <!-- ============ 6. 待办 ============ -->
+  <div class="sec">
+    <h2>六、还没做的</h2>
+    <div class="issue">
+      <div class="issue-head"><input type="checkbox" id="r1"><label class="ttl" for="r1">第五页滚动时导航条压住正文</label><span class="tag todo">待办</span></div>
+      <div class="body"><p>长页往下滚，半透明导航会盖住卡片标题和段落。建议滚动超过一屏后让导航背景转不透明。</p></div>
+    </div>
+    <div class="issue">
+      <div class="issue-head"><input type="checkbox" id="r2"><label class="ttl" for="r2">Suisse Intl 是商业字体</label><span class="tag todo">待办</span></div>
+      <div class="body"><p>第三页正文用的 <code>suisse-intl.woff2</code> 属于 Swiss Typefaces，默认不含商用授权。换 Inter 几乎无损。</p></div>
+    </div>
+    <div class="issue">
+      <div class="issue-head"><input type="checkbox" id="r3"><label class="ttl" for="r3">旧素材清理</label><span class="tag todo">待办</span></div>
+      <div class="body"><p>模板时代的素材还留在 <code>src/assets/</code>（<code>elevate/</code> 下 8 张旅游图）。不再被引用、不进构建产物，就占源码空间。你点头我再删。</p></div>
+    </div>
+    <div class="issue">
+      <div class="issue-head"><input type="checkbox" id="r4"><label class="ttl" for="r4">我多做的 5 张场景图没用上</label><span class="tag todo">待办</span></div>
+      <div class="body"><p>这一轮功能卡改用界面图后，<code>scene-shelf-close</code> / <code>scene-flatlay</code> / <code>scene-open-book</code> / <code>scene-study</code> / <code>scene-closed-book</code> 这 5 张照片暂时闲置。
+        它们不在产物里，不占体积。要的话我可以补到某一页（比如「原则」区当背景），不要的话我删。</p></div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <p><b>改源码</b>：内容都在 <code>landing/lithos-app/src/</code>，改完跑 <code>npm run build</code>，
+      产物落到 <code>landing/lithos/index.html</code>。直接改产物会被下次构建覆盖。</p>
+    <p style="margin-top:10px">截图归档：<code>docs/宣传页改造-2026-09-16-shots/</code>（desktop 6 / mobile 5 / longpage 8 / ui 7）。
+      第一轮的体检报告见 <code>docs/宣传页体检-2026-09-16.html</code>。</p>
+  </div>
+
+</div>
+<script>
+(function(){
+  var key='cangshu-landing-round2-2026-09-16', saved={};
+  try{ saved=JSON.parse(localStorage.getItem(key)||'{}'); }catch(e){}
+  document.querySelectorAll('.issue input[type=checkbox]').forEach(function(cb){
+    if(saved[cb.id]){ cb.checked=true; cb.closest('.issue').classList.add('done'); }
+    cb.addEventListener('change',function(){
+      cb.closest('.issue').classList.toggle('done',cb.checked);
+      saved[cb.id]=cb.checked;
+      try{ localStorage.setItem(key,JSON.stringify(saved)); }catch(e){}
+    });
+  });
+})();
+</script>
+</body>
+</html>

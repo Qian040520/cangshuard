@@ -69,7 +69,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindowProvider
 import com.cangshu.ui.theme.Accent
+import com.cangshu.ui.theme.CardGlassFillDark
+import com.cangshu.ui.theme.CardGlassFillLight
+import com.cangshu.ui.theme.CangshuTokens
 import com.cangshu.ui.theme.LocalIsDark
+import com.cangshu.ui.theme.PRESS_ALPHA
+import com.cangshu.ui.theme.PRESS_SCALE
+import com.cangshu.ui.theme.controlGlassFill
+import com.cangshu.ui.theme.pageBg
 import com.cangshu.ui.theme.systemFill
 import com.cangshu.ui.theme.textL1
 import com.cangshu.ui.theme.textL3
@@ -94,6 +101,15 @@ import kotlinx.coroutines.delay
 val LocalLiquidGlassState = compositionLocalOf<HazeState?> { null }
 
 /**
+ * 胶囊 / 圆形统一形状。
+ *
+ * 不要用 CircleShape：它是 GenericShape，liquidGlass 的 `shape as? RoundedCornerShape`
+ * 判定会失败并静默退回静态材质，拿不到真实背景折射。正方形上本常量等价于圆，
+ * 矩形上等价于半高胶囊。单例常量同时让 style 的 remember 命中缓存。
+ */
+val PercentShape50 = RoundedCornerShape(percent = 50)
+
+/**
  * Apple 风格液态玻璃的统一入口。
  *
  * Haze Glass 负责真实背景采样、边缘折射、深度模糊、Fresnel/镜面高光与色散；
@@ -104,32 +120,69 @@ enum class GlassTier {
     /** 胶囊按钮 / 图标圆 / 搜索框 / Chip */
     Compact,
 
-    /** FAB / 底栏 / 大容器：折射与深度稍强一档 */
+    /** 页面卡片：填充按规范（深白 12%），折射弱于铬件以保证正文可读 */
+    Card,
+
+    /** FAB / 底栏 / 大容器：折射与深度最强一档 */
     Prominent
 }
 
+/** 该档位的背景模糊半径（规范：控件 14 / 卡片 20 / 底栏 30dp） */
+val GlassTier.blurRadius: Dp
+    get() = when (this) {
+        GlassTier.Compact -> CangshuTokens.Blur.control
+        GlassTier.Card -> CangshuTokens.Blur.card
+        GlassTier.Prominent -> CangshuTokens.Blur.bar
+    }
+
+/** 该档位的折射/深度强度：卡片最弱，避免底下内容把正文搅糊 */
+private val GlassTier.opticsScale: Float
+    get() = when (this) {
+        GlassTier.Compact -> 0.72f
+        GlassTier.Card -> 0.58f
+        GlassTier.Prominent -> 1f
+    }
+
+/**
+ * Apple 风格液态玻璃的统一入口。
+ *
+ * Haze Glass 负责真实背景采样、边缘折射、深度模糊、Fresnel/镜面高光与色散；
+ * 这里只保留中性材质参数：玻璃不染色，彩色只允许出现在主操作 / 选中态。
+ * 拿不到 Haze source、形状不是 RoundedCornerShape、或设备渲染不出模糊时，
+ * 整体改走 staticFrostedGlass 静态磨砂降级（规范「低端机降级为半透明白色背景」）。
+ */
 @OptIn(ExperimentalHazeApi::class)
 @Composable
 fun Modifier.liquidGlass(
     shape: Shape,
     tier: GlassTier = GlassTier.Compact,
     tinted: Boolean = false,
-    refractContent: Boolean = false
+    refractContent: Boolean = false,
+    fill: Color = Color.Unspecified
 ): Modifier {
     val isDark = LocalIsDark.current
     val prominent = tier == GlassTier.Prominent
     val hazeState = LocalLiquidGlassState.current
     val roundedShape = shape as? RoundedCornerShape
-
-    if (hazeState == null || roundedShape == null) {
-        return fallbackLiquidGlass(shape, isDark, prominent, tinted)
+    // 未显式给填充色时按深浅模式取 iOS 材质令牌：卡片白 12%、其余取控件档
+    val glassFill = if (tinted) Accent.copy(alpha = 0.55f) else when {
+        fill != Color.Unspecified -> fill
+        !isDark && tier == GlassTier.Card -> CardGlassFillLight
+        isDark && tier == GlassTier.Card -> CardGlassFillDark
+        else -> Color.Unspecified
     }
 
-    val style = remember(isDark, prominent, tinted, roundedShape) {
+    if (hazeState == null || roundedShape == null || !BLUR_CAPABLE) {
+        return staticFrostedGlass(shape, isDark, prominent, tinted, glassFill)
+    }
+
+    val style = remember(isDark, tier, tinted, roundedShape, glassFill) {
+        val optics = tier.opticsScale
         GlassStyle.regular.then {
             shape(roundedShape)
             backgroundColor(
                 when {
+                    glassFill != Color.Unspecified -> glassFill
                     tinted -> Accent.copy(alpha = 0.20f)
                     isDark -> Color.Black.copy(alpha = 0.24f)
                     else -> Color.White.copy(alpha = 0.20f)
@@ -143,12 +196,12 @@ fun Modifier.liquidGlass(
                 }
             )
             optics(
-                refractionStrength = if (prominent) 0.60f else 0.44f,
-                refractionHeightFraction = if (prominent) 0.22f else 0.18f,
-                refractionDisplacement = if (prominent) 16.dp else 12.dp,
-                depth = if (prominent) 0.24f else 0.14f,
-                blurRadius = if (prominent) 20.dp else 14.dp,
-                refractionFoldStrength = if (prominent) 0.22f else 0.16f
+                refractionStrength = 0.60f * optics,
+                refractionHeightFraction = 0.22f * optics,
+                refractionDisplacement = 16.dp * optics,
+                depth = 0.24f * optics,
+                blurRadius = tier.blurRadius,
+                refractionFoldStrength = 0.22f * optics
             )
             specularIntensity(if (prominent) 0.48f else 0.36f)
             ambientResponse(if (prominent) 0.38f else 0.28f)
@@ -186,31 +239,47 @@ fun Modifier.liquidGlass(
         .clip(roundedShape)
 }
 
-/** 无 Haze source / 非圆角矩形形状时的静态可读回退，保持既有 API 不破坏调用方。 */
-private fun Modifier.fallbackLiquidGlass(
+/**
+ * 静态磨砂降级 —— 设备渲染不出背景模糊时使用：
+ * 无 Haze source / 形状不是 RoundedCornerShape / API 31 以下 / 软件渲染模拟器。
+ *
+ * 关键处理：把规范的低透明填充**先预混到页面底色**，画成不透明材质。
+ * 白 12% 在有模糊时靠「透底 + 糊底」成面；没有模糊时直接画 12% 会薄到近乎透明，
+ * 卡片和底栏一起糊进背景读不出来 —— 装机实测过：模拟器上壁纸圆的边缘透过统计卡
+ * 仍是锐边，卡片等于没材质。预混后色值与真玻璃一致，只是少了糊味，
+ * 正是规范「backdropBlur 在低端机型降级为半透明白色背景」要的那一档。
+ */
+@Composable
+private fun Modifier.staticFrostedGlass(
     shape: Shape,
     isDark: Boolean,
     prominent: Boolean,
-    tinted: Boolean
+    tinted: Boolean,
+    fill: Color = Color.Unspecified
 ): Modifier {
-    val fill = when {
+    val pageBase = pageBg()
+    val rawFill = when {
         tinted -> Accent.copy(alpha = if (isDark) 0.62f else 0.68f)
+        fill != Color.Unspecified -> fill
         isDark -> Color.White.copy(alpha = if (prominent) 0.12f else 0.06f)
         else -> Color.White.copy(alpha = if (prominent) 0.46f else 0.30f)
     }
+    val resolvedFill =
+        if (rawFill.alpha > 0.99f) rawFill else compositeOver(rawFill, rawFill.alpha, pageBase)
     val insetTop = when {
         tinted -> Color.White.copy(alpha = 0.28f)
         isDark -> Color.White.copy(alpha = if (prominent) 0.20f else 0.12f)
         else -> Color.White.copy(alpha = if (prominent) 0.60f else 0.45f)
     }
+    // 亮边强度：小控件（胶囊/图标圆）收一档，否则装机上会出现明显光晕
     val edge = when {
-        tinted -> 0.75f
-        isDark -> if (prominent) 0.60f else 0.45f
-        else -> if (prominent) 0.95f else 0.80f
+        tinted -> if (prominent) 0.75f else 0.18f
+        isDark -> if (prominent) 0.60f else 0.26f
+        else -> if (prominent) 0.95f else 0.60f
     }
 
     return this
-        .background(fill, shape)
+        .background(resolvedFill, shape)
         .clip(shape)
         .drawBehind {
             drawRect(
@@ -240,20 +309,60 @@ internal fun glassEdgeStops(edge: Float): Array<Pair<Float, Color>> {
     )
 }
 
-/** 按压微缩（Apple 全系统统一微交互） */
+/**
+ * 按压微缩（Apple 全系统统一微交互）：scale 0.96 + alpha 0.85。
+ * 返回 Pair 便于调用方一次 `.scale().alpha()` 应用完整规范态。
+ */
 @Composable
-private fun pressScale(pressed: Boolean, target: Float = 0.96f): Float {
+private fun pressState(pressed: Boolean): Pair<Float, Float> {
     val scale by animateFloatAsState(
-        targetValue = if (pressed) target else 1f,
+        targetValue = if (pressed) PRESS_SCALE else 1f,
         label = "glassPressScale"
     )
-    return scale
+    val alpha by animateFloatAsState(
+        targetValue = if (pressed) PRESS_ALPHA else 1f,
+        label = "glassPressAlpha"
+    )
+    return scale to alpha
+}
+
+/** 规范按压态：0.96 缩放 + 0.85 透明度，替代水波纹（全 App 可点件统一） */
+@Composable
+fun Modifier.pressEffect(pressed: Boolean, enabled: Boolean = true): Modifier {
+    val (scale, alpha) = pressState(pressed && enabled)
+    return this.scale(scale).alpha(alpha)
 }
 
 /**
- * 实心胶囊按钮 — 替代 OutlinedButton / 纯色 Button
- * tinted = true 主蓝实底（主 CTA / 保存）；默认 systemFill 灰底
- * 页内控件按 Apple 语义用实心材质，玻璃只留给底栏/Sheet 等铬件
+ * 无水波纹点击。
+ *
+ * iOS 全程没有 Material ripple，反馈只有 pressEffect 的缩放 + 透明度；
+ * 因此所有可点件必须走这里而不是裸 clickable（裸 clickable 会带上主题指示器）。
+ * interactionSource 由调用方持有，才能同时喂给 pressEffect。
+ */
+@Composable
+fun Modifier.rippleClickable(
+    interactionSource: MutableInteractionSource,
+    enabled: Boolean = true,
+    onClickLabel: String? = null,
+    onClick: () -> Unit
+): Modifier = this.clickable(
+    interactionSource = interactionSource,
+    indication = null,
+    enabled = enabled,
+    onClickLabel = onClickLabel,
+    onClick = onClick
+)
+
+/**
+ * 胶囊按钮 — iOS 规范主/次按钮
+ *
+ * - 主按钮（tinted = true）：高 48dp、主蓝实底、白字（规范「保存」这类主 CTA）
+ * - 次按钮：高 40dp、半透明白 15% 真实磨砂玻璃、L1 字
+ * - 圆角：RoundedCornerShape(50) = 半高胶囊，48dp 高即 24dp 圆角，与规范同值
+ * - 按压：scale 0.96 + alpha 0.85（pressEffect），无水波纹
+ *
+ * @param height 显式高度；不传则按主/次取规范值（紧凑场景自己传 34/36dp）
  */
 @Composable
 fun GlassButton(
@@ -261,25 +370,30 @@ fun GlassButton(
     modifier: Modifier = Modifier,
     tinted: Boolean = false,
     enabled: Boolean = true,
-    height: Dp = 40.dp,
+    height: Dp? = null,
     content: @Composable RowScope.() -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    val scale = pressScale(pressed && enabled)
+    val resolvedHeight = height
+        ?: if (tinted) CangshuTokens.Size.buttonPrimary else CangshuTokens.Size.buttonSecondary
+    val shape = PercentShape50
 
     Row(
         modifier = modifier
-            .scale(scale)
+            .pressEffect(pressed, enabled)
             .alpha(if (enabled) 1f else 0.4f)
-            .background(if (tinted) Accent else systemFill(), RoundedCornerShape(50))
+            .then(
+                if (tinted) Modifier.background(Accent, shape)
+                else Modifier.liquidGlass(shape, GlassTier.Compact, fill = controlGlassFill())
+            )
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 enabled = enabled,
                 onClick = onClick
             )
-            .height(height)
+            .height(resolvedHeight)
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
@@ -306,8 +420,10 @@ fun GlassTextButton(
 
 /**
  * 玻璃图标圆 — 顶栏 / 工具条图标按钮（iOS 导航按钮形态）
- * 液态玻璃材质：折射真实背景（含自定义壁纸），玻璃不可用时回退静态可读材质；
- * tintActive = 主操作态，保持实心主蓝（彩色只给主操作）
+ *
+ * 规范：44dp 圆形触控目标（iOS 最小命中区）、半透明白 15% 磨砂底、按压缩放 0.96 + 透明 0.85。
+ * 尺寸唯一来源 CangshuTokens.Size.iconButton，页面不得再自行 size()。
+ * tintActive = 主操作态，保持实心主蓝（彩色只给主操作）。
  */
 @Composable
 fun GlassIconButton(
@@ -319,17 +435,23 @@ fun GlassIconButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    val scale = pressScale(pressed)
 
     Box(
         modifier = modifier
-            .size(36.dp)
-            .scale(scale)
+            .size(CangshuTokens.Size.iconButton)
+            .pressEffect(pressed)
             .then(
                 if (tintActive) {
                     Modifier.background(Accent, CircleShape)
                 } else {
-                    Modifier.liquidGlass(CircleShape, GlassTier.Compact)
+                    // 必须用 RoundedCornerShape(percent=50) 而不是 CircleShape：
+                    // liquidGlass 靠 `shape as? RoundedCornerShape` 判定能否走真实折射，
+                    // CircleShape 实为 GenericShape，转换恒为 null → 静默退回静态磨砂材质。
+                    Modifier.liquidGlass(
+                        PercentShape50,
+                        GlassTier.Compact,
+                        fill = controlGlassFill()
+                    )
                 }
             )
             .clickable(
@@ -342,7 +464,7 @@ fun GlassIconButton(
         Icon(
             imageVector = icon,
             contentDescription = description,
-            modifier = Modifier.size(19.dp),
+            modifier = Modifier.size(22.dp),
             tint = if (tintActive) Color.White else textL1()
         )
     }
@@ -356,7 +478,9 @@ fun GlassIconButton(
 @Composable
 fun CangshuSheet(
     onDismiss: () -> Unit,
-    sheetState: SheetState = rememberModalBottomSheetState(),
+    // skipPartiallyExpanded：默认会停在半展开高度，内容超过该高度时最后一行
+    // 会被 Sheet 底缘裁掉（统计面板第 4 项「今天」实测被切）
+    sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     content: @Composable ColumnScope.() -> Unit
 ) {
     val isDark = LocalIsDark.current
@@ -381,7 +505,10 @@ fun CangshuSheet(
         // 无真模糊时才需要自捕霜化底；真模糊由合成器直接处理
         val frost by rememberSheetFrost(enabled = !blurEnabled, sheetTopPx = sheetTopPx)
         val spec = sheetSpecular()
-        val sheetTopShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        val sheetTopShape = RoundedCornerShape(
+            topStart = CangshuTokens.Radius.sheet,
+            topEnd = CangshuTokens.Radius.sheet
+        )
         // 容器透明会使 contentColorFor 退化为黑色，暗色下须显式提供内容色
         CompositionLocalProvider(LocalContentColor provides textL1()) {
             Column(
@@ -512,6 +639,16 @@ private fun sheetSpecular(): Color =
 private val BLUR_NOOP_EMULATOR: Boolean =
     Build.HARDWARE.contains("ranchu") || Build.HARDWARE.contains("goldfish") ||
         Build.FINGERPRINT.startsWith("generic") || Build.MODEL.contains("Emulator")
+
+/**
+ * 真实背景模糊能否落地：需要 API 31+ 的 RenderEffect，且不是软件渲染模拟器。
+ * 模拟器谎报支持（isCrossWindowBlurEnabled 返回 true 但合成器不画，haze 的
+ * RenderEffect 同样不生效），此时玻璃层改走 staticFrostedGlass 静态磨砂降级。
+ *
+ * 必须声明在 BLUR_NOOP_EMULATOR 之后：顶层属性按文件顺序初始化，反过来会读到 false。
+ */
+private val BLUR_CAPABLE: Boolean =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !BLUR_NOOP_EMULATOR
 
 /** Sheet 窗口真背景模糊：独立窗口才能拿到跨窗口模糊，内容层不做逐帧捕获 */
 @Composable

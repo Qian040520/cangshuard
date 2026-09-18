@@ -33,12 +33,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cangshu.domain.*
 import com.cangshu.ui.components.AssetImageView
-import com.cangshu.ui.components.CangshuRadioOption
 import com.cangshu.ui.components.CangshuSwitch
 import com.cangshu.ui.components.CollapsibleSection
 import com.cangshu.ui.components.DateTimeWheelSheet
 import com.cangshu.ui.components.FadeScrollRow
 import com.cangshu.ui.components.GlassButton
+import com.cangshu.ui.components.GlassCard
 import com.cangshu.ui.components.GlassIconButton
 import com.cangshu.ui.components.GlassTextButton
 import com.cangshu.ui.components.LoadingOverlay
@@ -76,9 +76,8 @@ internal fun RevenueRecordRow(
     onChange: (RevenueRecord) -> Unit,
     onRemove: () -> Unit
 ) {
-    Card(
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    GlassCard(
+        cornerRadius = 12.dp
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(8.dp),
@@ -94,9 +93,11 @@ internal fun RevenueRecordRow(
                 colors = cangshuTextFieldColors(),
                 modifier = Modifier.weight(1f)
             )
-            IconButton(onClick = onRemove) {
-                Icon(Icons.Outlined.Close, contentDescription = "删除收益")
-            }
+            GlassIconButton(
+                icon = Icons.Outlined.Close,
+                description = "删除收益",
+                onClick = onRemove
+            )
         }
     }
 }
@@ -107,9 +108,8 @@ internal fun CustomFieldRow(
     onChange: (CustomField) -> Unit,
     onRemove: () -> Unit
 ) {
-    Card(
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    GlassCard(
+        cornerRadius = 12.dp
     ) {
         Column(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -129,9 +129,11 @@ internal fun CustomFieldRow(
                     colors = cangshuTextFieldColors(),
                     modifier = Modifier.weight(1f)
                 )
-                IconButton(onClick = onRemove) {
-                    Icon(Icons.Outlined.Close, contentDescription = "删除字段")
-                }
+                GlassIconButton(
+                    icon = Icons.Outlined.Close,
+                    description = "删除字段",
+                    onClick = onRemove
+                )
             }
         }
     }

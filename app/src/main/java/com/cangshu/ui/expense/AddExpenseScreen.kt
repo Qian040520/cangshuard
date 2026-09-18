@@ -9,6 +9,8 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,6 +25,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
@@ -32,15 +35,20 @@ import androidx.core.content.ContextCompat
 import com.cangshu.domain.Bill
 import com.cangshu.domain.PaymentMethod
 import com.cangshu.ui.components.AssetImageView
-import com.cangshu.ui.components.CangshuRadioOption
+import com.cangshu.ui.components.CangshuChip
+import com.cangshu.ui.components.DateFieldRow
 import com.cangshu.ui.components.DateTimeWheelSheet
+import com.cangshu.ui.components.FormTopBar
 import com.cangshu.ui.components.GlassButton
 import com.cangshu.ui.components.GlassIconButton
 import com.cangshu.ui.components.GlassTextButton
+import com.cangshu.ui.components.IosOptionGroup
+import com.cangshu.ui.components.ImagePickerSlot
 import com.cangshu.ui.components.LoadingOverlay
 import com.cangshu.ui.components.RequiredLabel
 import com.cangshu.ui.components.SectionTitle
 import com.cangshu.ui.components.rememberCangshuToast
+import com.cangshu.ui.components.rippleClickable
 import com.cangshu.ui.theme.cardBg
 import com.cangshu.ui.theme.cangshuFilterChipColors
 import com.cangshu.ui.theme.cangshuTextFieldColors
@@ -214,23 +222,10 @@ private fun AddExpenseForm(
         // 不透明背景：覆盖底层 startDestination（tab_assets）残留
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                title = { Text(if (existing == null) "新增账单" else "编辑账单") },
-                navigationIcon = {
-                    GlassIconButton(
-                        icon = Icons.Outlined.Close,
-                        description = "关闭",
-                        onClick = onClose,
-                        modifier = Modifier.padding(start = 8.dp)
-                    )
-                },
-                actions = {
-                    GlassTextButton(
-                        text = "保存",
-                        onClick = ::save,
-                        modifier = Modifier.padding(end = 8.dp)
-                    )
-                }
+            FormTopBar(
+                title = if (existing == null) "新增账单" else "编辑账单",
+                onClose = onClose,
+                onSave = ::save
             )
         }
     ) { innerPadding ->
@@ -240,34 +235,19 @@ private fun AddExpenseForm(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // 背景图（相机图标 + loading / 失败弹窗）
+                // 背景图（无图=磨砂占位+几何形；下方蓝色胶囊按钮）
                 item {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(160.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        AssetImageView(
-                            imagePath = backgroundPath,
-                            contentDescription = "背景图",
-                            modifier = Modifier.fillMaxSize(),
-                            cornerRadius = 16.dp
-                        )
-                        GlassButton(
-                            onClick = {
-                                pickImage.launch(
-                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                                )
-                            },
-                            modifier = Modifier.align(Alignment.BottomCenter),
-                            tinted = true
-                        ) {
-                            Icon(Icons.Outlined.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp), tint = androidx.compose.ui.graphics.Color.White)
-                            Spacer(Modifier.width(6.dp))
-                            Text(if (backgroundPath == null) "添加背景图" else "更换图片", color = androidx.compose.ui.graphics.Color.White)
-                        }
-                    }
+                    ImagePickerSlot(
+                        imagePath = backgroundPath,
+                        contentDescription = "背景图",
+                        actionText = if (backgroundPath == null) "添加背景图" else "更换图片",
+                        onPick = {
+                            pickImage.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        height = 160.dp
+                    )
                 }
 
                 // 基础信息分组
@@ -276,8 +256,16 @@ private fun AddExpenseForm(
                 // 收支切换
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = isExpense, onClick = { isExpense = true }, label = { Text("支出") }, colors = cangshuFilterChipColors())
-                        FilterChip(selected = !isExpense, onClick = { isExpense = false }, label = { Text("收入") }, colors = cangshuFilterChipColors())
+                        CangshuChip(
+                            label = "支出",
+                            selected = isExpense,
+                            onClick = { isExpense = true }
+                        )
+                        CangshuChip(
+                            label = "收入",
+                            selected = !isExpense,
+                            onClick = { isExpense = false }
+                        )
                     }
                 }
 
@@ -318,43 +306,12 @@ private fun AddExpenseForm(
 
                 // 时间（滚筒选择器 + 「设为当前」联动）
                 item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            // 与输入框同一可见容器色：surfaceVariant 在浅色下与页面灰底同值会"隐形"
-                            .background(cardBg())
-                            .clickable { showDateTimePicker = true }
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            Icons.Outlined.CalendarMonth,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Column(modifier = Modifier.weight(1f).padding(start = 10.dp)) {
-                            Text(
-                                "时间",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = textL2()
-                            )
-                            Text(
-                                text = SimpleDateFormat("yyyy年MM月dd日 HH:mm", Locale.CHINA).format(Date(dateMs)),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        }
-                        TextButton(onClick = { dateMs = System.currentTimeMillis() }) {
-                            Text("设为当前")
-                        }
-                        Icon(
-                            Icons.Outlined.Edit,
-                            contentDescription = "修改时间",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
+                    DateFieldRow(
+                        label = "时间",
+                        value = SimpleDateFormat("yyyy年MM月dd日 HH:mm", Locale.CHINA).format(Date(dateMs)),
+                        onPick = { showDateTimePicker = true },
+                        onSetNow = { dateMs = System.currentTimeMillis() }
+                    )
                 }
 
                 // 位置与支付分组
@@ -373,10 +330,22 @@ private fun AddExpenseForm(
                                     modifier = Modifier.size(22.dp)
                                 )
                             } else {
-                                IconButton(onClick = ::requestLocation) {
+                                val locInteraction = remember { MutableInteractionSource() }
+                                val locPressed by locInteraction.collectIsPressedAsState()
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .alpha(if (locPressed) 0.7f else 1f)
+                                        .rippleClickable(
+                                            locInteraction,
+                                            onClickLabel = "获取定位",
+                                            onClick = ::requestLocation
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
                                     Icon(
                                         Icons.Outlined.LocationOn,
-                                        contentDescription = "获取定位",
+                                        contentDescription = null,
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(24.dp)
                                     )
@@ -392,17 +361,16 @@ private fun AddExpenseForm(
                     )
                 }
 
-                // 支付方式：现代圆角单选，选中主蓝填充
+                // 支付方式：iOS 分组列表，选中项右侧蓝色对勾
                 item {
                     Column {
                         Text("支付方式", style = MaterialTheme.typography.titleSmall)
-                        PaymentMethod.entries.forEach { method ->
-                            CangshuRadioOption(
-                                label = method.label,
-                                selected = paymentMethod == method.label,
-                                onClick = { paymentMethod = method.label }
-                            )
-                        }
+                        val methods = PaymentMethod.entries.toList()
+                        IosOptionGroup(
+                            options = methods.map { it.label },
+                            selectedIndex = methods.indexOfFirst { it.label == paymentMethod },
+                            onSelect = { paymentMethod = methods[it].label }
+                        )
                     }
                 }
 

@@ -61,7 +61,9 @@ fun AiThinkingLoader(
     modifier: Modifier = Modifier,
     size: Dp = 40.dp,
     /** null = 走 5s 无限循环；传 0..1 可把动画钉在某一相位（预览与逐帧比对用） */
-    progress: Float? = null
+    progress: Float? = null,
+    /** 单色染色：传色值时三层虫体统一用它（几何与动画时序完全不变）；null = 模版原色 */
+    tint: Color? = null
 ) {
     val isDark = LocalIsDark.current
     val u = with(LocalDensity.current) { size.toPx() } / 128f
@@ -91,13 +93,18 @@ fun AiThinkingLoader(
         val flipDeg = evalKeys(WORM2_ROT, phase)
         val spinDeg = evalKeys(WORM21_ROT, phase)
 
-        // 三层：无遮罩（大虫粉/小虫蓝）→ mask1 紫 → mask2 粉，后者压前者
-        drawWormPair(u, bigOffset, smallOffset, flipDeg, spinDeg, WORM_BIG_PLAIN, WORM_SMALL_PLAIN)
+        // 三层：无遮罩（大虫粉/小虫蓝）→ mask1 紫 → mask2 粉，后者压前者。
+        // tint 非空时三层同色（只换配色，几何与时序一行没动）。
+        val bigPlain = tint ?: WORM_BIG_PLAIN
+        val smallPlain = tint ?: WORM_SMALL_PLAIN
+        val purple = tint ?: WORM_PURPLE
+        val pink = tint ?: WORM_PINK
+        drawWormPair(u, bigOffset, smallOffset, flipDeg, spinDeg, bigPlain, smallPlain)
         drawMasked(masks.mask1) {
-            drawWormPair(u, bigOffset, smallOffset, flipDeg, spinDeg, WORM_PURPLE, WORM_PURPLE)
+            drawWormPair(u, bigOffset, smallOffset, flipDeg, spinDeg, purple, purple)
         }
         drawMasked(masks.mask2) {
-            drawWormPair(u, bigOffset, smallOffset, flipDeg, spinDeg, WORM_PINK, WORM_PINK)
+            drawWormPair(u, bigOffset, smallOffset, flipDeg, spinDeg, pink, pink)
         }
     }
 }

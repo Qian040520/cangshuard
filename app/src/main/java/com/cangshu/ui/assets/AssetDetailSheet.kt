@@ -23,10 +23,14 @@ import com.cangshu.domain.shouldCountInDaily
 import com.cangshu.ui.components.AssetImageView
 import com.cangshu.ui.components.CangshuChip
 import com.cangshu.ui.components.CangshuSheet
+import com.cangshu.ui.components.DetailActionBar
+import com.cangshu.ui.components.DetailInfoRow
 import com.cangshu.ui.components.GlassButton
+import com.cangshu.ui.components.GlassCard
 import com.cangshu.ui.components.amountFontScale
 import com.cangshu.ui.components.formatCurrency
 import com.cangshu.ui.components.formatDate
+import com.cangshu.ui.theme.CangshuTokens
 import com.cangshu.viewmodel.AssetViewModel
 
 /**
@@ -48,14 +52,14 @@ fun AssetDetailSheet(
                 .padding(horizontal = 20.dp)
                 .padding(bottom = 32.dp)
         ) {
-            // 头部图片
+            // 头部图片：规范顶部大图圆角 32dp（与 Sheet 顶角同档）
             AssetImageView(
                 imagePath = asset.imagePath,
                 contentDescription = asset.name,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(200.dp),
-                cornerRadius = 20.dp
+                cornerRadius = CangshuTokens.Radius.sheet
             )
             Spacer(Modifier.height(16.dp))
 
@@ -85,26 +89,42 @@ fun AssetDetailSheet(
                 }
             }
 
-            // 详情信息
+            // 详情信息：磨砂分组卡 + 行式排列 + 行间细分割线
             Spacer(Modifier.height(16.dp))
-            DetailInfo("购买日期", asset.purchaseDate?.let { formatDate(it) } ?: "未设置")
-            DetailInfo("类别", asset.category ?: "未分类")
-            if (asset.tags.isNotEmpty()) {
-                DetailInfo("标签", asset.tags.joinToString(" · "))
+            val infoLines = buildList {
+                add("购买日期" to (asset.purchaseDate?.let { formatDate(it) } ?: "未设置"))
+                add("类别" to (asset.category ?: "未分类"))
+                if (asset.tags.isNotEmpty()) add("标签" to asset.tags.joinToString(" · "))
+                asset.notes?.takeIf { it.isNotBlank() }?.let { add("备注" to it) }
+                if (asset.revenueRecords.isNotEmpty()) {
+                    add(
+                        "收益记录" to asset.revenueRecords.joinToString("；") {
+                            "${formatCurrency(it.amount)}${it.date?.let { d -> " @${formatDate(d)}" } ?: ""}"
+                        }
+                    )
+                }
+                if (asset.customFields.isNotEmpty()) {
+                    add("附加项" to asset.customFields.joinToString("；") { "${it.key}: ${it.value}" })
+                }
             }
-            asset.notes?.takeIf { it.isNotBlank() }?.let { DetailInfo("备注", it) }
-            if (asset.revenueRecords.isNotEmpty()) {
-                DetailInfo("收益记录", asset.revenueRecords.joinToString("；") {
-                    "${formatCurrency(it.amount)}${it.date?.let { d -> " @${formatDate(d)}" } ?: ""}"
-                })
-            }
-            if (asset.customFields.isNotEmpty()) {
-                DetailInfo("附加项", asset.customFields.joinToString("；") { "${it.key}: ${it.value}" })
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = CangshuTokens.Radius.md
+            ) {
+                Column {
+                    infoLines.forEachIndexed { i, (label, value) ->
+                        DetailInfoRow(
+                            label = label,
+                            value = value,
+                            showDivider = i != infoLines.lastIndex
+                        )
+                    }
+                }
             }
 
-            // 操作按钮
+            // 底部操作栏：磨砂容器，删除（灰底红字）/ 编辑（蓝色胶囊）
             Spacer(Modifier.height(20.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            DetailActionBar {
                 GlassButton(
                     onClick = { viewModel.delete(asset); onDismiss() },
                     modifier = Modifier.weight(1f)
@@ -184,26 +204,6 @@ private fun DetailStat(label: String, value: String, modifier: Modifier = Modifi
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             modifier = Modifier.padding(top = 2.dp)
-        )
-    }
-}
-
-@Composable
-private fun DetailInfo(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(84.dp)
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.Normal,
-            modifier = Modifier.weight(1f)
         )
     }
 }

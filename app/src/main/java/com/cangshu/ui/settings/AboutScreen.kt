@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cangshu.ui.components.GlassButton
+import com.cangshu.ui.components.GlassIconButton
 
 /**
  * 关于软件详情页：著作信息（别凶小怪兽）、标语、版本号、打赏作者（占位，不实现支付）
@@ -37,9 +38,12 @@ fun AboutScreen(onBack: () -> Unit) {
             TopAppBar(
                 title = { Text("关于软件", style = MaterialTheme.typography.displayLarge, color = MaterialTheme.colorScheme.onSurface) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "返回")
-                    }
+                    GlassIconButton(
+                        icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                        description = "返回",
+                        onClick = onBack,
+                        modifier = Modifier.padding(start = 8.dp)
+                    )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
             )

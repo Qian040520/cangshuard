@@ -2,6 +2,7 @@ package com.cangshu.ui.assets
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,7 +46,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.cangshu.domain.Asset
 import com.cangshu.domain.AssetStats
 import com.cangshu.domain.copyWithTimestamp
@@ -72,6 +75,7 @@ import com.cangshu.ui.components.formatDailyCost
 import com.cangshu.ui.components.liquidGlass
 import com.cangshu.ui.components.listEntrance
 import com.cangshu.ui.components.rememberListEntrance
+import com.cangshu.ui.components.rippleClickable
 import com.cangshu.ui.theme.cangshuTextFieldColors
 import com.cangshu.ui.theme.cardBg
 import com.cangshu.ui.theme.systemFill
@@ -116,29 +120,48 @@ fun AssetsScreen(
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             if (isSelectionMode) {
+                // iOS 编辑态：透明顶栏 + 左右两枚蓝色文字按钮。
+                // 原来整条实心主蓝是全 App 唯一的纯色蓝带，与其余磨砂透明顶栏对不上。
                 TopAppBar(
-                    title = { Text("已选 ${selectedIds.size} 项") },
+                    title = {
+                        Text(
+                            text = "已选 ${selectedIds.size} 项",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = textL1(),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    },
                     navigationIcon = {
-                        GlassIconButton(
-                            icon = Icons.Outlined.Close,
-                            description = "关闭",
-                            onClick = { viewModel.exitSelectionMode() },
-                            modifier = Modifier.padding(start = 8.dp)
+                        Text(
+                            text = "取消",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .rippleClickable(
+                                    remember { MutableInteractionSource() },
+                                    onClickLabel = "退出批量选择",
+                                    onClick = { viewModel.exitSelectionMode() }
+                                )
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
                         )
                     },
                     actions = {
-                        GlassTextButton(
+                        Text(
                             text = "全选",
-                            tinted = false,
-                            onClick = { viewModel.selectAll() },
-                            modifier = Modifier.padding(end = 8.dp)
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .rippleClickable(
+                                    remember { MutableInteractionSource() },
+                                    onClickLabel = "全选",
+                                    onClick = { viewModel.selectAll() }
+                                )
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
                         )
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        titleContentColor = MaterialTheme.colorScheme.onPrimary,
-                        navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-                        actionIconContentColor = MaterialTheme.colorScheme.onPrimary
+                        containerColor = androidx.compose.ui.graphics.Color.Transparent
                     )
                 )
             } else if (isSearching) {
@@ -383,8 +406,8 @@ internal fun AssetsHeader(
         // 藏书阁标语（呼应宣传页「把生活，收进书阁」）
         Text(
             text = "把生活，收进书阁",
-            style = MaterialTheme.typography.bodySmall,
-            color = textL3(),
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+            color = textL2(),
             modifier = Modifier.padding(bottom = 10.dp)
         )
         OverviewCard(stats = overviewText)

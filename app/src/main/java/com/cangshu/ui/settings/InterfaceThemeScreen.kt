@@ -49,6 +49,7 @@ import coil3.compose.AsyncImage
 import com.cangshu.ui.components.CangshuSegmentedControl
 import com.cangshu.ui.components.CangshuSwitch
 import com.cangshu.ui.components.GlassButton
+import com.cangshu.ui.components.GlassIconButton
 import com.cangshu.ui.theme.BackgroundPrefs
 import com.cangshu.ui.theme.BackgroundState
 import com.cangshu.ui.theme.BackgroundType
@@ -107,9 +108,12 @@ fun InterfaceThemeScreen(
             TopAppBar(
                 title = { Text("界面与主题", style = MaterialTheme.typography.displayLarge, color = MaterialTheme.colorScheme.onSurface) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "返回")
-                    }
+                    GlassIconButton(
+                        icon = Icons.AutoMirrored.Outlined.ArrowBack,
+                        description = "返回",
+                        onClick = onBack,
+                        modifier = Modifier.padding(start = 8.dp)
+                    )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background)
             )

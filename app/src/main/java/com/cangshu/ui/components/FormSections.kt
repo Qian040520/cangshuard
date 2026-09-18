@@ -12,6 +12,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
@@ -43,12 +45,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.cangshu.ui.theme.CangshuTokens
+import com.cangshu.ui.theme.PRESS_ALPHA
 import com.cangshu.ui.theme.cardBg
+import com.cangshu.ui.theme.cardGlassFill
+import com.cangshu.ui.theme.controlGlassFill
 import com.cangshu.ui.theme.textL1
 import com.cangshu.ui.theme.textL2
 
 /**
- * 表单分组标题：主蓝小竖条 + 15sp SemiBold 标题，浅灰底通栏区分功能区块
+ * 表单分组标题：主蓝小竖条 + 15sp SemiBold 标题 + 控件档磨砂底
  */
 @Composable
 fun SectionTitle(
@@ -56,6 +62,7 @@ fun SectionTitle(
     modifier: Modifier = Modifier,
     container: Boolean = true
 ) {
+    val shape = RoundedCornerShape(10.dp)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
@@ -63,8 +70,7 @@ fun SectionTitle(
             .then(
                 if (container) {
                     Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+                        .liquidGlass(shape, GlassTier.Compact, fill = controlGlassFill())
                         .padding(horizontal = 10.dp, vertical = 6.dp)
                 } else Modifier
             )
@@ -158,6 +164,9 @@ fun FadeScrollRow(
 
 /**
  * 折叠面板：长表单收纳次要模块，点击标题展开/收起，箭头随状态旋转
+ *
+ * 容器是卡片档磨砂玻璃（大圆角），与其余分组卡同一材质；点击走无水波纹的
+ * rippleClickable，按压只回落透明度。
  */
 @Composable
 fun CollapsibleSection(
@@ -168,20 +177,22 @@ fun CollapsibleSection(
     badge: String? = null,
     content: @Composable () -> Unit
 ) {
+    val headerInteraction = remember { MutableInteractionSource() }
+    val headerPressed by headerInteraction.collectIsPressedAsState()
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+            .liquidGlass(
+                RoundedCornerShape(CangshuTokens.Radius.md),
+                GlassTier.Card,
+                fill = cardGlassFill()
+            )
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onToggle
-                )
+                .alpha(if (headerPressed) PRESS_ALPHA else 1f)
+                .rippleClickable(headerInteraction, onClick = onToggle)
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -225,46 +236,5 @@ fun CollapsibleSection(
                 content()
             }
         }
-    }
-}
-
-/**
- * 现代单选项：20dp 圆环 + 选中主蓝圆心填充，整行可点击
- */
-@Composable
-fun CangshuRadioOption(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick
-            )
-            .padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(20.dp)
-                .clip(RoundedCornerShape(50))
-                .background(Color.Transparent)
-                .border(
-                    width = if (selected) 6.dp else 1.5.dp,
-                    color = if (selected) MaterialTheme.colorScheme.primary else textL2().copy(alpha = 0.4f),
-                    shape = RoundedCornerShape(50)
-                )
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = textL1(),
-            modifier = Modifier.padding(start = 10.dp)
-        )
     }
 }

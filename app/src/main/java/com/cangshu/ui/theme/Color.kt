@@ -29,7 +29,7 @@ val AccentSoft = Blue50
 // ---- 中性墨色层级（苹果语义色）----
 // 层级靠透明度和灰度区分，而非不同色相
 val LabelPrimary = Color(0xFF1D1D1F)     // 主要文字（深灰黑，非纯黑）
-val LabelSecondary = Color(0xFF86868B)   // 次要文字（中灰，苹果系统灰）
+val LabelSecondary = Color(0xFF8E8E93)   // 次要文字（iOS secondaryLabel，深浅共用）
 val LabelTertiary = Color(0xFFC7C7CC)    // 三级文字/占位符
 val LabelQuaternary = Color(0xFFE8E8ED)  // 四级（最浅）
 
@@ -53,7 +53,7 @@ val FillTertiary = Color(0x05000000)      // 三级填充（2%）
 // ---- 深色模式：iOS 深色系统色 ----
 // 文字三层级：L1 纯白 / L2 浅灰 / L3 淡灰，增强阅读层次
 val DarkLabelPrimary = Color(0xFFFFFFFF)
-val DarkLabelSecondary = Color(0xFF98989D)
+val DarkLabelSecondary = Color(0xFF8E8E93)
 val DarkLabelTertiary = Color(0xFF636366)
 val DarkLabelQuaternary = Color(0xFF3A3A3C)
 
@@ -175,3 +175,47 @@ val DarkOnSurfaceVariant = DarkLabelSecondary
 val DarkOutline = DarkSeparator
 @Deprecated("Use AccentSoft (dark) instead")
 val DarkPrimaryContainer = Color(0xFF1B2A4A)
+
+// ============ iOS 材质令牌（2026-09-18 全 App 磨砂玻璃改造）============
+//
+// 口径说明：
+// - 深色值直接取规范字面量（卡片白 12%、Tab 栏白 8%、次按钮白 15%）。
+// - 浅色模式同样上磨砂，但白色半透明压在 #F2F2F7 浅灰页底上必须靠高不透明度
+//   才能成「面」，透底由 haze 的真实背景折射 + blur 提供，不靠降 alpha。
+// - 这些色都是「填充层」，必须与 liquidGlass / blur 配套使用；无模糊环境由
+//   fallbackLiquidGlass 退化为静态磨砂（见 components/LiquidGlass.kt）。
+
+/** 卡片磨砂填充：深 白 12% / 浅 白 72% */
+val CardGlassFillDark = Color(0x1FFFFFFF)
+val CardGlassFillLight = Color(0xB8FFFFFF)
+
+/** 底部导航栏磨砂填充：深 白 8% / 浅 白 68%（规范 blur 30dp，比卡片更透一档） */
+val BarGlassFillDark = Color(0x14FFFFFF)
+val BarGlassFillLight = Color(0xADFFFFFF)
+
+/** Tab 选中胶囊填充：深 白 20% / 浅 纯白（须比栏底 8% 明显重一档才读得出选中） */
+val TabSelectedFillDark = Color(0x33FFFFFF)
+val TabSelectedFillLight = Color(0xFFFFFFFF)
+
+/** 次按钮 / 图标圆磨砂填充：深 白 15% / 浅 白 80% */
+val ControlGlassFillDark = Color(0x26FFFFFF)
+val ControlGlassFillLight = Color(0xCCFFFFFF)
+
+/** 分段控件轨道磨砂填充：深 白 10% / 浅 白 55% */
+val SegmentTrackFillDark = Color(0x1AFFFFFF)
+val SegmentTrackFillLight = Color(0x8CFFFFFF)
+
+/** 分段控件选中滑块：深 #636366 / 浅 纯白 */
+val SegmentThumbFillDark = Color(0xFF636366)
+val SegmentThumbFillLight = Color(0xFFFFFFFF)
+
+/** 玻璃分割线：深 白 8% / 浅 黑 8%（规范只给深色值，浅色取对称的黑系低透明） */
+val GlassSeparatorDark = Color(0x14FFFFFF)
+val GlassSeparatorLight = Color(0x14000000)
+
+/** 玻璃描边（1dp 亮边，托出磨砂轮廓）：深 白 15% / 浅 白 90% */
+val GlassEdgeDark = Color(0x26FFFFFF)
+val GlassEdgeLight = Color(0xE6FFFFFF)
+
+/** 卡片阴影：y 偏移 2dp / 模糊 8dp / 5% 黑，浅深同值 */
+val CardShadowColor = Color(0x0D000000)

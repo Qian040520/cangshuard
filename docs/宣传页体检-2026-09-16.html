@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>藏书宣传页 · 设计体检（2026-09-16）</title>
+<style>
+  :root{
+    --bg:#0a0a0c; --panel:#131316; --panel2:#191920; --line:rgba(255,255,255,.09);
+    --tx:#f5f5f7; --tx2:#a1a1a6; --tx3:#6e6e73;
+    --p0:#ff453a; --p1:#ff9f0a; --p2:#4da3ff; --ok:#30d158;
+    --accent:#5ac8fa;
+    --mono:"SF Mono",ui-monospace,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--tx);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;
+    -webkit-font-smoothing:antialiased;
+    line-height:1.65; padding:64px 24px 120px;
+  }
+  .wrap{max-width:1120px;margin:0 auto}
+  .kicker{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);font-weight:600}
+  h1{font-size:42px;line-height:1.12;letter-spacing:-.03em;font-weight:600;margin:14px 0 16px}
+  .lede{font-size:17px;color:var(--tx2);max-width:760px}
+  .meta{margin-top:22px;display:flex;flex-wrap:wrap;gap:8px}
+  .chip{font-size:12.5px;color:var(--tx2);background:var(--panel);border:1px solid var(--line);
+        border-radius:999px;padding:6px 13px;font-family:var(--mono)}
+
+  h2{font-size:23px;letter-spacing:-.02em;font-weight:600;margin:0 0 6px}
+  .sec{margin-top:72px}
+  .sec-note{font-size:14.5px;color:var(--tx3);margin-bottom:22px}
+
+  .verdict{margin-top:34px;background:linear-gradient(150deg,#15151b,#101014);
+    border:1px solid var(--line);border-radius:20px;padding:30px 32px}
+  .verdict p{font-size:16.5px;color:#e8e8ec}
+  .verdict p+p{margin-top:14px;color:var(--tx2);font-size:15px}
+  .verdict b{color:#fff;font-weight:600}
+  .verdict .hl{color:var(--accent)}
+
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:12px;margin-top:18px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+  .stat .v{font-size:26px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .stat .v.red{color:var(--p0)} .stat .v.amber{color:var(--p1)} .stat .v.green{color:var(--ok)}
+  .stat .k{font-size:12.5px;color:var(--tx3);margin-top:3px}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+  figure{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+  figure img{display:block;width:100%;height:auto}
+  figcaption{padding:13px 16px 15px;font-size:13.5px;color:var(--tx2)}
+  figcaption b{color:var(--tx);font-weight:600;display:block;font-size:14.5px;margin-bottom:2px}
+
+  .mobile-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px}
+  .mobile-row figure img{max-height:620px;object-fit:cover;object-position:top}
+
+  .wins{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+  .win{background:var(--panel);border:1px solid var(--line);border-left:2px solid var(--ok);
+       border-radius:12px;padding:15px 18px;font-size:14.5px;color:var(--tx2)}
+  .win b{color:var(--tx);font-weight:600}
+
+  .issue{background:var(--panel);border:1px solid var(--line);border-radius:16px;
+         padding:20px 22px;margin-bottom:12px;position:relative}
+  .issue.done{opacity:.42}
+  .issue.done .ttl{text-decoration:line-through;text-decoration-color:var(--tx3)}
+  .issue-head{display:flex;align-items:flex-start;gap:12px}
+  .issue input[type=checkbox]{appearance:none;width:19px;height:19px;flex:0 0 19px;margin-top:3px;
+    border:1.5px solid #4a4a52;border-radius:6px;background:transparent;cursor:pointer;transition:.15s}
+  .issue input[type=checkbox]:hover{border-color:#7a7a85}
+  .issue input[type=checkbox]:checked{background:var(--ok);border-color:var(--ok);
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M3.5 8.4l3 3 6-6.4' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+    background-size:13px;background-position:center;background-repeat:no-repeat}
+  .ttl{font-size:16px;font-weight:600;letter-spacing:-.01em;flex:1}
+  .tag{font-family:var(--mono);font-size:11px;font-weight:700;letter-spacing:.04em;
+       border-radius:6px;padding:3px 7px;flex:0 0 auto;margin-top:2px}
+  .tag.p0{color:#ff6b60;background:rgba(255,69,58,.14);border:1px solid rgba(255,69,58,.32)}
+  .tag.p1{color:#ffb340;background:rgba(255,159,10,.13);border:1px solid rgba(255,159,10,.3)}
+  .tag.p2{color:#7ab8ff;background:rgba(77,163,255,.13);border:1px solid rgba(77,163,255,.3)}
+  .body{margin:9px 0 0 31px;font-size:14.5px;color:var(--tx2)}
+  .body>*+*{margin-top:9px}
+  code{font-family:var(--mono);font-size:12.5px;background:rgba(255,255,255,.07);
+       border:1px solid var(--line);border-radius:5px;padding:1.5px 6px;color:#d8d8dd;white-space:nowrap}
+  .ev{background:var(--panel2);border:1px solid var(--line);border-radius:10px;
+      padding:11px 14px;font-family:var(--mono);font-size:12.5px;color:#c9c9cf;overflow-x:auto;white-space:pre}
+  .ev b{color:var(--p1);font-weight:600}
+  .fix{border-left:2px solid var(--ok);padding-left:12px;color:#b6d9b6}
+  .fix b{color:var(--ok);font-weight:600}
+
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line)}
+  th{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--tx3);font-weight:600}
+  td{color:var(--tx2)} td.num{font-family:var(--mono);text-align:right;color:var(--tx);font-variant-numeric:tabular-nums}
+  tr:last-child td{border-bottom:none}
+  .tot td{border-top:1px solid rgba(255,255,255,.18);color:var(--tx);font-weight:600}
+  .tbl-wrap{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+
+  .ask{background:linear-gradient(150deg,#1a1508,#121014);border:1px solid rgba(255,159,10,.28);
+       border-radius:18px;padding:24px 26px;margin-bottom:12px}
+  .ask h3{font-size:16.5px;font-weight:600;margin-bottom:7px;color:#ffd08a}
+  .ask p{font-size:14.5px;color:var(--tx2)}
+  .ask .opt{margin-top:11px;font-size:14px;color:var(--tx2);padding-left:2px}
+  .ask .opt span{font-family:var(--mono);color:var(--accent);margin-right:7px}
+
+  .fav{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:26px 28px;margin-top:12px}
+  .fav h3{font-size:17px;font-weight:600;margin-bottom:14px}
+  .rank{display:flex;gap:14px;padding:11px 0;border-bottom:1px solid var(--line);font-size:14.5px;align-items:baseline}
+  .rank:last-child{border-bottom:none}
+  .rank .n{font-family:var(--mono);font-size:12px;color:var(--accent);flex:0 0 62px}
+  .rank .t{color:var(--tx);font-weight:600;flex:0 0 92px}
+  .rank .d{color:var(--tx2)}
+
+  .foot{margin-top:80px;padding-top:26px;border-top:1px solid var(--line);font-size:13px;color:var(--tx3)}
+  .foot code{font-size:12px}
+  a{color:var(--accent);text-decoration:none}
+  @media(max-width:640px){
+    body{padding:40px 16px 80px}
+    h1{font-size:31px}
+    .body{margin-left:0}
+    .verdict{padding:22px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="kicker">设计体检 · 2026-09-16</div>
+  <h1>藏书宣传页 · 五套风格站</h1>
+  <p class="lede">
+    体检对象是 <code>landing/lithos/</code>（最后构建 09-16 04:26）与源码 <code>landing/lithos-app/</code>。
+    五页同一份 DOM：Vesper（AI SaaS）、Lithos（地质）、Apogee（数据平台）、Securify（数据安全）、Elevate（奢华旅行）。
+    下面所有结论都来自真实渲染实测，不是读代码猜的。
+  </p>
+  <div class="meta">
+    <span class="chip">Vite 5 + React 18 + TS + Tailwind v4</span>
+    <span class="chip">产物 493 KB 单文件</span>
+    <span class="chip">file:// 双击可开</span>
+    <span class="chip">DOM 482 节点</span>
+  </div>
+
+  <div class="verdict">
+    <p>
+      <b>做得相当好，但有一个硬伤。</b>
+      五页的视觉完成度已经达到「可以直接拿去谈」的水准 —— 构图、字距、动效曲线都克制得对，
+      console 零错误零异常，<span class="hl">file:// 双击就能开</span>（视频、自托管字体、图片全部正常加载，
+      这是你之前踩过坑的地方，这次是真通了）。深链 <code>#apogee</code> 直达、滚轮换页、
+      触控板惯性防抖、<code>prefers-reduced-motion</code> 降级 —— 我逐项测过，全部按预期工作。
+    </p>
+    <p>
+      <b>硬伤是首屏 ≈ 18.2 MB。</b>
+      四段视频共 15.25 MB 在你还没滑到第二页时就全部缓冲完了。
+      <span class="hl">静置 7 秒后四段 video 全部 <code>readyState=4</code>，其中三段是 paused 状态</span> ——
+      字节已经下完了。国内移动网络下这是 6～18 秒白屏，再好的设计也留不住人。
+      这件事修起来不难，但目前没修。
+    </p>
+    <p>
+      另外提醒一件不属于技术范畴的事：这五页是 <b>别人模板的复刻</b>，品牌名、Logo、文案、配图
+      都是原作者的资产。当风格样张看没问题，真要挂 <code>cangshu</code> 的牌子，得先过版权这一关
+      （详见文末待拍板第 1 条）。
+    </p>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="v red">18.2 MB</div><div class="k">首屏下载量（实测）</div></div>
+    <div class="stat"><div class="v red">15.25 MB</div><div class="k">四段视频，全部预缓冲</div></div>
+    <div class="stat"><div class="v amber">57 个</div><div class="k">可聚焦元素，散布 5 页</div></div>
+    <div class="stat"><div class="v amber">5.82 ms</div><div class="k">聚光灯单次 toDataURL 耗时</div></div>
+    <div class="stat"><div class="v green">0 错误</div><div class="k">console / exception</div></div>
+  </div>
+
+  <!-- ============ 截图 ============ -->
+  <div class="sec">
+    <h2>五页实拍（1440×900）</h2>
+    <p class="sec-note">每页都是独立 <code>file://</code> 加载后静置 6 秒截的，不是拼的图。</p>
+    <div class="grid">
+      <figure><img src="宣传页体检-2026-09-16-shots/shots/01-vesper.jpg" alt="Vesper">
+        <figcaption><b>① Vesper — AI SaaS</b>流体噪点视频 + 居中大标题 + 底部三统计。最安全的一套，套路最熟。</figcaption></figure>
+      <figure><img src="宣传页体检-2026-09-16-shots/shots/02-lithos.jpg" alt="Lithos">
+        <figcaption><b>② Lithos — 地质品牌</b>Playfair 斜体 + 光标聚光灯揭层（第二张图只跟着鼠标圆斑显形）。最有辨识度。</figcaption></figure>
+      <figure><img src="宣传页体检-2026-09-16-shots/shots/03-apogee.jpg" alt="Apogee">
+        <figcaption><b>③ Apogee — 数据平台</b>末日天空视频 + 右侧玻璃营收卡。完成度最高，怎么看都像真在卖东西。</figcaption></figure>
+      <figure><img src="宣传页体检-2026-09-16-shots/shots/04-securify.jpg" alt="Securify">
+        <figcaption><b>④ Securify — 数据安全</b>三行巨字撞人物素材。视觉最冒险，也最吃素材质量（问题见 P1-6）。</figcaption></figure>
+      <figure><img src="宣传页体检-2026-09-16-shots/shots/05-elevate.jpg" alt="Elevate">
+        <figcaption><b>⑤ Elevate — 奢华旅行</b>唯一可内部滚动的长页，7367px，Lenis 平滑滚动，9 图 1 视频。</figcaption></figure>
+      <figure><img src="宣传页体检-2026-09-16-shots/shots/elevate-1.jpg" alt="Elevate 内页">
+        <figcaption><b>⑤ 内页 — Destinations</b>横向卡片岛。标题与正文层级干净。</figcaption></figure>
+    </div>
+  </div>
+
+  <!-- ============ 移动端 ============ -->
+  <div class="sec">
+    <h2>移动端（390×844）</h2>
+    <p class="sec-note">移动端不是缩小的桌面版，有几处专门的问题，见 P1-4 与 P2-9。</p>
+    <div class="mobile-row">
+      <figure><img src="宣传页体检-2026-09-16-shots/shots/m-01-vesper.jpg" alt="移动 Vesper">
+        <figcaption><b>Vesper</b>右上 CTA 与汉堡按钮挤在一起，几乎贴住。</figcaption></figure>
+      <figure><img src="宣传页体检-2026-09-16-shots/shots/m-02-lithos.jpg" alt="移动 Lithos">
+        <figcaption><b>Lithos</b>聚光灯在触屏上永远不会出现 —— 整层设计在移动端等于没做。</figcaption></figure>
+      <figure><img src="宣传页体检-2026-09-16-shots/shots/m-04-securify.jpg" alt="移动 Securify">
+        <figcaption><b>Securify</b>底部两个统计灰字压雪，糊成一团，且贴住底边。</figcaption></figure>
+    </div>
+  </div>
+
+  <!-- ============ 亮点 ============ -->
+  <div class="sec">
+    <h2>做对了的</h2>
+    <p class="sec-note">这些不是客套，是实测通过的。</p>
+    <div class="wins">
+      <div class="win"><b>file:// 真能开。</b>内联方案（<code>inline.mjs</code>）把 CSS/JS 打进单文件，
+        并补回了 <code>assets/</code> 前缀。我没加任何放宽参数，视频 <code>readyState=4</code>、字体生效、图片零破图。</div>
+      <div class="win"><b>非当前页自动暂停。</b>四段视频同时只在播一段，不会五个声音叠着跑。</div>
+      <div class="win"><b>惯性防抖想清楚了。</b><code>App.tsx:50</code> 的 <code>QUIET_MS=900</code> 配 1250ms 动画锁，
+        解决触控板惯性尾流把页面"顶回去"的老问题。我实测滚轮一次就是干净的一页，不多不少。</div>
+      <div class="win"><b>深浅两档都照顾了。</b><code>prefers-reduced-motion</code> 同时降级轨道过渡和 hero 入场动画，不是只写一半。</div>
+      <div class="win"><b>字体全自托管。</b>六个 woff2 都在本地，不依赖任何 CDN —— 这才是"数据不出设备"该有的样子。</div>
+      <div class="win"><b>深链可用。</b><code>#lithos / #apogee / #securify / #elevate</code> 首屏就直达对应页，实测 transform 精确落在 -1800px。</div>
+    </div>
+  </div>
+
+  <!-- ============ P0 ============ -->
+  <div class="sec">
+    <h2>问题清单 · 按严重度</h2>
+    <p class="sec-note">勾选框存在本地，关掉再打开不会丢。修完一项勾一项。</p>
+
+    <div class="issue">
+      <div class="issue-head">
+        <input type="checkbox" id="i1"><label class="ttl" for="i1">首屏 18.2 MB，四段视频全部预缓冲</label>
+        <span class="tag p0">P0</span>
+      </div>
+      <div class="body">
+        <p>五页在 DOM 里同时挂载，四个 <code>&lt;video&gt;</code> 都写死了 <code>autoPlay</code> 且没有 <code>preload="none"</code>。
+          浏览器不管你在第几页，一律按 autoPlay 的预载策略把整段视频拉下来。</p>
+        <div class="ev">进入第 1 页静置 7 秒后：
+hero-video   3.85 MB  ready=4  playing
+apogee-video 6.36 MB  ready=4  <b>paused</b>   ← 用户根本没滑到这一页
+securify-video 4.44 MB ready=4 <b>paused</b>   ← 同上
+clouds-video 0.60 MB  ready=4  <b>paused</b>   ← 同上
+另加 9 张图 2.24 MB（Elevate 的图也在首屏加载）
+合计 <b>≈ 18.2 MB</b></div>
+        <p>位置：<code>App.tsx:113-128</code>（五页无条件挂载）、
+          <code>VesperPage.tsx:85</code>、<code>ApogeeHero.tsx:135</code>、
+          <code>SecurifyHero.tsx:27</code>、<code>elevate/Hero.tsx:118</code>。</p>
+        <p class="fix"><b>修法：</b>只给当前页及相邻页挂 <code>&lt;video&gt;</code>（未挂载的页用静态 poster 兜底）；
+          退一步至少加 <code>preload="none"</code>，在 <code>active</code> 变 true 时再 <code>load()</code>。
+          15 MB → 3.85 MB，收益比任何动效优化都大。</p>
+      </div>
+    </div>
+
+    <div class="issue">
+      <div class="issue-head">
+        <input type="checkbox" id="i2"><label class="ttl" for="i2">键盘焦点会跑到屏幕外的页面上</label>
+        <span class="tag p0">P0</span>
+      </div>
+      <div class="body">
+        <p>轨道用 <code>translateY</code> 平移切换，没激活的页仍然留在 DOM 里参与 Tab 序列，
+          浏览器不会知道它们"看不见"。</p>
+        <div class="ev">可聚焦元素 57 个，分布：第1页 9 / 第2页 8 / 第3页 12 / 第4页 5 / 第5页 23
+inert 属性使用次数：<b>0</b>
+五页的 aria-hidden：<b>全为 null</b></div>
+        <p>后果：键盘用户按 Tab，焦点会走进一片漆黑 —— 看不见焦点框，回车却会触发第三页的按钮。</p>
+        <p class="fix"><b>修法：</b>给非激活的 <code>&lt;section&gt;</code> 加 <code>inert</code>。
+          React 18 用 ref 手动 <code>el.inert = !active</code> 即可，一行的事。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ P1 ============ -->
+  <div class="sec">
+    <h2>P1 · 影响体验，建议这一轮修掉</h2>
+    <p class="sec-note">三条是明确的缺陷，两条要你拍板。</p>
+
+    <div class="issue">
+      <div class="issue-head">
+        <input type="checkbox" id="i3"><label class="ttl" for="i3">Lithos 聚光灯每帧重编码一张 1440×900 PNG</label>
+        <span class="tag p1">P1</span>
+      </div>
+      <div class="body">
+        <p>鼠标每移动一次，就 <code>canvas.toDataURL()</code> 生成整屏 PNG，
+          再把 200 KB 以上的 base64 字符串塞给 <code>style.maskImage</code>。我直接量了这条路。</p>
+        <div class="ev">单次 toDataURL()：<b>5.82 ms</b>（1440×900）
+产出字符串长度：<b>227,277 ～ 265,410 字符</b>
+每帧预算 16.7 ms 里先扣掉 6 ms，再叠加 React 重渲染 + mask 纹理上传</div>
+        <p>另外 <code>LithosHero.tsx:86-103</code> 的 rAF 循环是常驻的 ——
+          你停在第 1 页或第 5 页时它照样每帧 <code>setCursorPos</code> 触发重渲染。
+          （好消息：state 值没变时 effect 不重跑，所以空转时并不会真的编码 PNG。但 setState 一直在跑。）</p>
+        <p class="fix"><b>修法：</b>聚光灯根本不需要 canvas。CSS 一行就够 ——
+          <code>mask-image: radial-gradient(circle 260px at var(--mx) var(--my), #fff 0 40%, transparent 100%)</code>，
+          rAF 里只写 CSS 变量，零编码、零 setState。<b>顺手把 6 ms/帧和常驻 rAF 一起消掉。</b></p>
+      </div>
+    </div>
+
+    <div class="issue">
+      <div class="issue-head">
+        <input type="checkbox" id="i4"><label class="ttl" for="i4">移动端看不到 Lithos 的揭层效果</label>
+        <span class="tag p1">P1</span>
+      </div>
+      <div class="body">
+        <p><code>LithosHero.tsx:81-84</code> 只监听 <code>mousemove</code>，坐标初值定死在 <code>-999,-999</code>。
+          触屏没有 hover，这个值永远不动 —— 第二张图（<code>bg-reveal</code>）在移动端从头到尾不可见。</p>
+        <p>也就是说这一页最值钱的设计，在手机上等于没做。移动端只剩一张静图 + 两行标题。</p>
+        <p class="fix"><b>三条路，你选：</b>① 移动端改陀螺仪倾斜揭层（好玩但耗电）；
+          ② 移动端定时自动漫游光斑（零交互成本，最容易做）；
+          ③ 移动端直接换成静态合成图，不做揭层。我倾向 ②。</p>
+      </div>
+    </div>
+
+    <div class="issue">
+      <div class="issue-head">
+        <input type="checkbox" id="i5"><label class="ttl" for="i5">浏览器后退键回不到上一页</label>
+        <span class="tag p1">P1</span>
+      </div>
+      <div class="body">
+        <p><code>App.tsx:39</code> 用的是 <code>history.replaceState</code>。翻五页只替换同一个历史记录项，
+          所以按返回键会<b>直接退出站点</b>，而不是回到上一页。</p>
+        <p class="fix"><b>修法：</b>改 <code>pushState</code>，再监听 <code>popstate</code> 把页码同步回 state。
+          代价是多 5 条历史记录 —— 但这符合用户直觉。</p>
+      </div>
+    </div>
+
+    <div class="issue">
+      <div class="issue-head">
+        <input type="checkbox" id="i6"><label class="ttl" for="i6">Securify 底部两个统计看不见</label>
+        <span class="tag p1">P1</span>
+      </div>
+      <div class="body">
+        <p><code>SecurifyHero.tsx:97-112</code> 把 <code>+1.5b</code> / <code>+300k</code> 写成白字
+          （说明行还是 <code>text-white/70</code>），但它们压在滑雪画面最亮的那片雪上。
+          截图里桌面端已经勉强，移动端直接糊成一团灰。</p>
+        <div class="ev">桌面：+1.5b gb data was protected → 可辨认但吃力
+移动：<b>与雪面糊在一起，几乎读不出来，且贴住底边</b></div>
+        <p>同一页还有一处文案语法错误，如果这页要留着用必须改：
+          <code>SecurifyHero.tsx:84</code> → <code>"we can guarding your data with utmost care"</code>
+          （<code>can</code> 后面不能跟 <code>-ing</code>）。</p>
+        <p class="fix"><b>修法：</b>底部统计加局部深色底或提高遮罩不透明度（现在只有
+          <code>SecurifyHero.tsx:116</code> 一层 <code>to-black</code> 渐变，且统计落在渐变中段）。
+          移动端的贴边需真机复核一次。</p>
+      </div>
+    </div>
+
+    <div class="issue">
+      <div class="issue-head">
+        <input type="checkbox" id="i7"><label class="ttl" for="i7">Elevate 滚动时导航压住正文</label>
+        <span class="tag p1">P1</span>
+      </div>
+      <div class="body">
+        <p>长页往下滚，半透明导航条压在卡片标题和正文上。截图里
+          <code>Santorini / Swiss Alps / Maldives</code> 和整段说明文字都被导航盖了一半。</p>
+        <p class="fix"><b>修法：</b>给滚动内容顶部留出导航高度的 <code>scroll-padding</code>，
+          或者滚动超过一屏后让导航背景转成不透明（很多站都这么做，视觉上也更像"贴住了"）。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ P2 ============ -->
+  <div class="sec">
+    <h2>P2 · 打磨项</h2>
+
+    <div class="issue">
+      <div class="issue-head">
+        <input type="checkbox" id="i8"><label class="ttl" for="i8">Elevate 的注释说懒加载，实际首屏就全下了</label>
+        <span class="tag p2">P2</span>
+      </div>
+      <div class="body">
+        <p><code>ElevatePage.tsx:16</code> 注释写着"内容在首次滑入时才挂载（懒加载十张图与一段视频）"，
+          但 <code>App.tsx:127</code> 无条件渲染 <code>&lt;ElevatePage&gt;</code>，
+          组件内部也无条件渲染 Hero/Destinations/Experiences…</p>
+        <div class="ev">第 1 页时实测：img 元素 <b>9 个</b>，全部 complete，零破图，其中 4 个还是 loading="lazy"
+→ 懒加载实际只对 Navigation 和 Lenis 生效</div>
+        <p class="fix"><b>修法：</b>注释与实现取一个。要真懒加载，就把 <code>activated</code> 判断提到子组件挂载层。</p>
+      </div>
+    </div>
+
+    <div class="issue">
+      <div class="issue-head">
+        <input type="checkbox" id="i9"><label class="ttl" for="i9">移动端 Vesper 右上角两个按钮贴在一起</label>
+        <span class="tag p2">P2</span>
+      </div>
+      <div class="body"><p>「Start for Free」白色胶囊和汉堡按钮之间没有留白，视觉上像粘住了。给 header 加个 <code>gap</code> 就行。</p></div>
+    </div>
+
+    <div class="issue">
+      <div class="issue-head">
+        <input type="checkbox" id="i10"><label class="ttl" for="i10">SEO 全套还是模板原文</label>
+        <span class="tag p2">P2</span>
+      </div>
+      <div class="body">
+        <p>现在 <code>&lt;title&gt;</code> 是 <code>Vesper × Lithos × Apogee × Securify × Elevate</code>，
+          description 是 <code>Every layer of sediment records a chapter of our planet.</code>。
+          没有 og:title / og:image / twitter:card，<code>lithos/</code> 下也没有 sitemap 和 robots。</p>
+        <p class="fix"><b>修法：</b>定下要用的那一页后再补。整页轨道 + 单页 hero 的结构，
+          搜索引擎本来也抓不到什么内容 —— 如果要 SEO，得给每页一份可索引的静态文本版本。</p>
+      </div>
+    </div>
+
+    <div class="issue">
+      <div class="issue-head">
+        <input type="checkbox" id="i11"><label class="ttl" for="i11">源码和产物两份，容易改错文件</label>
+        <span class="tag p2">P2</span>
+      </div>
+      <div class="body">
+        <p><code>landing/lithos/index.html</code>（493 KB）是构建产物，
+          <code>landing/lithos-app/</code> 才是源码。改完必须 <code>npm run build</code>（含 inline 后处理），
+          否则根目录那个文件永远不变。建议在产物头部加一行注释标明"自动生成，勿手改"。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 体积表 ============ -->
+  <div class="sec">
+    <h2>首屏体积明细</h2>
+    <p class="sec-note">按文件实际大小统计（<code>file://</code> 协议下不走网络栈，无法用 Network 面板计量）。</p>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>类型</th><th>文件</th><th style="text-align:right">体积</th></tr></thead>
+        <tbody>
+          <tr><td>视频</td><td>hero-video.mp4（Vesper）</td><td class="num">3.85 MB</td></tr>
+          <tr><td>视频</td><td>apogee-video.mp4</td><td class="num">6.36 MB</td></tr>
+          <tr><td>视频</td><td>securify-video.mp4</td><td class="num">4.44 MB</td></tr>
+          <tr><td>视频</td><td>clouds.mp4（Elevate）</td><td class="num">0.60 MB</td></tr>
+          <tr><td>图片</td><td>Elevate 的 9 张 jpg/png</td><td class="num">2.24 MB</td></tr>
+          <tr><td>脚本</td><td>index-*.js</td><td class="num">426 KB</td></tr>
+          <tr><td>样式</td><td>index-*.css</td><td class="num">65 KB</td></tr>
+          <tr><td>字体</td><td>6 个 woff2（自托管）</td><td class="num">250 KB</td></tr>
+          <tr class="tot"><td colspan="2">首屏合计</td><td class="num">≈ 18.2 MB</td></tr>
+          <tr class="tot"><td colspan="2">若按 P0-1 修完</td><td class="num">≈ 4.2 MB</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ============ 待拍板 ============ -->
+  <div class="sec">
+    <h2>需要你拍板的三件事</h2>
+    <p class="sec-note">这三条我不替你决定。</p>
+
+    <div class="ask">
+      <h3>1. 这五页的定位是什么？</h3>
+      <p>现在五页是 <b>Vesper.ai / Lithos / Apogee / Securify / Elevate</b> 的复刻，
+        品牌名、Logo、文案、配图全部是原模板资产。这直接决定了接下来该干什么。</p>
+      <div class="opt"><span>A</span>只是风格样张 —— 那我只需要修 P0/P1 的技术缺陷，版权问题不碰。</div>
+      <div class="opt"><span>B</span>挑一套改成藏书的内容上线 —— 那么除了技术缺陷，还要做一整套品牌替换、
+        文案重写、素材替换，并且要确认原模板的授权范围（商用风险主要在视觉与代码的著作权）。</div>
+      <div class="opt"><span>C</span>五套都留，做成可切换的风格站 —— 那首屏体积问题还得再放大一层
+        （不能五页全挂载），需要改成按需加载。</div>
+    </div>
+
+    <div class="ask">
+      <h3>2. 字体授权</h3>
+      <p><code>suisse-intl.woff2</code>（Apogee 页正文）是 Swiss Typefaces 的<b>商业字体</b>，默认不含商用授权。
+        另外五个都没问题：Inter、Playfair Display、Readex Pro、Instrument Serif 都是 SIL OFL，可商用可自托管。</p>
+      <div class="opt"><span>A</span>换掉 Suisse Intl，用 Inter 或 Geist 顶替（视觉几乎无损，零成本）。</div>
+      <div class="opt"><span>B</span>去 Swiss Typefaces 买授权（Apogee 页的质感有一部分来自它，买了最保值）。</div>
+    </div>
+
+    <div class="ask">
+      <h3>3. 修的范围</h3>
+      <p>P0 两项（18.2 MB + 焦点）是必修，代价小收益大。
+        P1 里的聚光灯重写要动 <code>LithosHero.tsx</code> 的核心实现，功能不变但代码换一套写法。</p>
+      <div class="opt"><span>A</span>只修 P0 + 低风险的 P1（后退键 / 对比度 / 导航遮挡）。</div>
+      <div class="opt"><span>B</span>连聚光灯一起重写，顺手把常驻 rAF 消掉（我推荐这个，一次到位）。</div>
+    </div>
+  </div>
+
+  <!-- ============ 我的偏好 ============ -->
+  <div class="sec">
+    <h2>如果只留一套，我会选</h2>
+    <div class="fav">
+      <h3>五套排序（按"能直接拿去用"的程度）</h3>
+      <div class="rank"><span class="n">首选</span><span class="t">Apogee</span><span class="d">完成度最高。左侧文案 + 右侧玻璃数据卡是真正的信息结构，不是纯装饰。视频压得住文字，任何屏幕上都读得清。</span></div>
+      <div class="rank"><span class="n">次选</span><span class="t">Lithos</span><span class="d">最有辨识度，聚光灯揭层是这五页里唯一"别人不会这么做"的设计。但技术债最重（P1-3 和 P1-4 都在这页），且依赖大图。</span></div>
+      <div class="rank"><span class="n">第三</span><span class="t">Elevate</span><span class="d">长页结构最适合讲产品故事（藏书/记账需要展开说），但要改造成藏书内容的工作量最大。</span></div>
+      <div class="rank"><span class="n">第四</span><span class="t">Vesper</span><span class="d">最安全也最平庸。挑不出错，但也想不起它。</span></div>
+      <div class="rank"><span class="n">末位</span><span class="t">Securify</span><span class="d">巨字排版很冒险，效果完全押在素材上。现在这张滑雪图让文字到处打架，换图之前不建议用。</span></div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <p><b>验证环境与方法</b>：Microsoft Edge 153 headless + CDP（1440×900 dSF2 / 390×844 dSF3），
+      全部以 <code>file://</code> 直接打开，<b>未加任何放宽参数</b>（没有 <code>--allow-file-access-from-files</code>）。
+      截图来源：<code>docs/宣传页体检-2026-09-16-shots/shots/</code>。</p>
+    <p style="margin-top:10px">源码行号对应 <code>landing/lithos-app/src/</code>；
+      产物对应 <code>landing/lithos/index.html</code>（构建于 2026-09-16 04:26）。</p>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  var key='cangshu-landing-check-2026-09-16';
+  var saved={};
+  try{ saved=JSON.parse(localStorage.getItem(key)||'{}'); }catch(e){}
+  document.querySelectorAll('.issue input[type=checkbox]').forEach(function(cb){
+    if(saved[cb.id]){ cb.checked=true; cb.closest('.issue').classList.add('done'); }
+    cb.addEventListener('change',function(){
+      cb.closest('.issue').classList.toggle('done',cb.checked);
+      saved[cb.id]=cb.checked;
+      try{ localStorage.setItem(key,JSON.stringify(saved)); }catch(e){}
+    });
+  });
+})();
+</script>
+</body>
+</html>

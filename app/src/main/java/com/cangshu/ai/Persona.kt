@@ -13,7 +13,7 @@ enum class Persona(val id: String, val label: String, val tagline: String) {
 
     /** 欢迎语（{name} 由用户自定义的助手名字填充） */
     fun welcome(name: String): String = when (this) {
-        BUTLER -> "你好，$name 随时为你服务。问问我你的藏书、账单，或直接点下面的快捷问题。"
+        BUTLER -> "嗨，我是 $name 👋 藏书和账单我都记着呢，想查点啥直接问，或者点下面的快捷问题。"
         FRIEND -> "嘿，我是 $name。你那点账我都盯着呢，想问啥直接说。"
         THRIFTY -> "$name 在呢。省钱的事交给我，先看看你最近的账。"
     }

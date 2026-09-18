@@ -1,11 +1,10 @@
 package com.cangshu.ui.expense
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
-import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
-import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import androidx.paging.compose.itemKey
@@ -21,6 +20,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.cangshu.domain.Bill
 import com.cangshu.domain.BillFilterMode
@@ -35,12 +35,18 @@ import com.cangshu.ui.components.EmptyState
 import com.cangshu.ui.components.GlassCard
 import com.cangshu.ui.components.GlassButton
 import com.cangshu.ui.components.GlassIconButton
+import com.cangshu.ui.components.IosOptionGroup
+import com.cangshu.ui.components.IosOptionRow
 import com.cangshu.ui.components.StatEntry
 import com.cangshu.ui.components.StatRow
+import com.cangshu.ui.components.SetNowButton
 import com.cangshu.ui.components.listEntrance
 import com.cangshu.ui.components.rememberListEntrance
+import com.cangshu.ui.components.pressEffect
+import com.cangshu.ui.components.rippleClickable
 import com.cangshu.ui.components.formatCurrency
-import com.cangshu.ui.theme.hairline
+import com.cangshu.ui.theme.CangshuTokens
+import com.cangshu.ui.theme.glassSeparator
 import com.cangshu.ui.theme.textL1
 import com.cangshu.ui.theme.textL2
 import com.cangshu.viewmodel.ExpenseStats
@@ -160,12 +166,12 @@ fun ExpenseScreen(
                     hint = "点右下角 + 记一笔"
                 )
             } else {
-                LazyVerticalStaggeredGrid(
-                    columns = StaggeredGridCells.Fixed(2),
+                // 规范账单卡是单行式列表（左缩略图 / 右金额时间），配单列滚动；
+                // 原来是双列瀑布流 + 顶部通栏截图
+                LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 88.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalItemSpacing = 12.dp
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     items(
                         count = bills.itemCount,
@@ -241,7 +247,7 @@ private fun StatsHeader(viewModel: ExpenseViewModel, stats: ExpenseStats) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(16.dp),
-        cornerRadius = 20.dp,
+        cornerRadius = CangshuTokens.Radius.lg,
         contentPadding = PaddingValues(16.dp)
     ) {
         Column {
@@ -251,30 +257,28 @@ private fun StatsHeader(viewModel: ExpenseViewModel, stats: ExpenseStats) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = { viewModel.goPrevious() }) {
-                    Icon(
-                        Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
-                        contentDescription = "上一期间",
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
+                // 卡片内的期间导航用细线箭头即可，不加磨砂底盘（底盘给顶栏图标按钮）；
+                // 原来的 IconButton 自带水波纹，规范要求全站关闭
+                PeriodArrow(
+                    icon = Icons.AutoMirrored.Outlined.KeyboardArrowLeft,
+                    description = "上一期间",
+                    onClick = { viewModel.goPrevious() }
+                )
                 Text(
                     text = header,
                     style = MaterialTheme.typography.titleMedium,
                     color = textL1()
                 )
-                IconButton(onClick = { viewModel.goNext() }) {
-                    Icon(
-                        Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                        contentDescription = "下一期间",
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
+                PeriodArrow(
+                    icon = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                    description = "下一期间",
+                    onClick = { viewModel.goNext() }
+                )
             }
 
             HorizontalDivider(
                 modifier = Modifier.padding(vertical = 8.dp),
-                color = hairline()
+                color = glassSeparator()
             )
 
             StatRow(
@@ -285,6 +289,31 @@ private fun StatsHeader(viewModel: ExpenseViewModel, stats: ExpenseStats) {
                 )
             )
         }
+    }
+}
+
+/** 期间导航箭头：无水波纹，按压走规范 0.96 + 0.85 */
+@Composable
+private fun PeriodArrow(
+    icon: ImageVector,
+    description: String,
+    onClick: () -> Unit
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .pressEffect(pressed)
+            .rippleClickable(interaction, onClickLabel = description, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = description,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(26.dp)
+        )
     }
 }
 
@@ -310,26 +339,16 @@ private fun SortSheet(
             Text(
                 text = "排序",
                 style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(bottom = 8.dp)
+                modifier = Modifier.padding(bottom = 12.dp)
             )
-            Text("按字段", style = MaterialTheme.typography.titleSmall)
-            listOf(BillSortRule.DATE_DESC, BillSortRule.DATE_ASC, BillSortRule.AMOUNT_DESC, BillSortRule.AMOUNT_ASC)
-                .forEach { rule ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 6.dp)
-                            .clickable { selected = rule },
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(
-                            selected = selected == rule,
-                            onClick = { selected = rule }
-                        )
-                        Text(rule.label, style = MaterialTheme.typography.bodyLarge)
-                    }
-                }
-            Spacer(Modifier.height(12.dp))
+            // 规范「单选/选项列表」：每行一个选项，选中项右侧蓝色对勾，组内细分割线
+            val rules = listOf(BillSortRule.DATE_DESC, BillSortRule.DATE_ASC, BillSortRule.AMOUNT_DESC, BillSortRule.AMOUNT_ASC)
+            IosOptionGroup(
+                options = rules.map { it.label },
+                selectedIndex = rules.indexOf(selected),
+                onSelect = { selected = rules[it] }
+            )
+            Spacer(Modifier.height(20.dp))
             GlassButton(
                 onClick = { onSelect(selected) },
                 modifier = Modifier.fillMaxWidth(),
@@ -400,31 +419,29 @@ private fun StatsRangeSheet(
                     text = "统计面板",
                     style = MaterialTheme.typography.titleLarge
                 )
-                TextButton(onClick = onReset) {
-                    Text("恢复年/月/日", color = MaterialTheme.colorScheme.primary)
-                }
+                SetNowButton(
+                    onClick = onReset,
+                    label = "恢复年/月/日"
+                )
             }
 
-            presets.forEach { (label, range, title) ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 10.dp)
-                        .clickable { onSelect(range, title) },
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        Icons.Outlined.Insights,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(end = 12.dp)
-                    )
-                    Column {
-                        Text(label, style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            text = "${fmt.format(range.first)} - ${fmt.format(range.second)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+            // GlassCard 的 content 是普通 lambda（不是 ColumnScope），
+            // 不套 Column 会让所有行画在同一位置 —— 装机实测过四行叠成一坨。
+            GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = 16.dp
+            ) {
+                Column {
+                    presets.forEachIndexed { i, preset ->
+                        val (label, range, title) = preset
+                        IosOptionRow(
+                            label = label,
+                            selected = false,
+                            subtitle = "${fmt.format(range.first)} - ${fmt.format(range.second)}",
+                            leadingIcon = Icons.Outlined.Insights,
+                            trailingChevron = true,
+                            showDivider = i != presets.lastIndex,
+                            onClick = { onSelect(range, title) }
                         )
                     }
                 }

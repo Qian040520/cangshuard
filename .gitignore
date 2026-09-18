@@ -38,3 +38,14 @@ outputs/
 # HTML 报告 / 文档产物（本地交付物，不进仓库）
 roadmap/
 ui-spec-2.2/
+
+# 推 GitHub 前的仓库卫生：以下都是本地产物，不是工程文件
+# 宣传站工作目录（385MB，其中 lithos-app 236MB —— 超 GitHub 单文件 100MB 硬限）
+landing/
+# Uiverse 模版参照件与实验页（23MB，逐像素基准的原件，本地留档）
+galaxy/
+# 各轮装机截图与浏览器基准图（docs 下的 html 报告按既有约定继续入库）
+docs/*-shots/
+docs/gsap-notes/
+# 工具缓存
+.zcode/

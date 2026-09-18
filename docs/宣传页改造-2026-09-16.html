@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>藏书宣传页 · 首轮改造说明（2026-09-16）</title>
+<style>
+  :root{
+    --bg:#0a0a0c; --panel:#131316; --panel2:#191920; --line:rgba(255,255,255,.09);
+    --tx:#f5f5f7; --tx2:#a1a1a6; --tx3:#6e6e73;
+    --p0:#ff453a; --p1:#ff9f0a; --p2:#4da3ff; --ok:#30d158; --accent:#5ac8fa;
+    --mono:"SF Mono",ui-monospace,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--tx);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;
+    -webkit-font-smoothing:antialiased;line-height:1.65;padding:64px 24px 120px}
+  .wrap{max-width:1140px;margin:0 auto}
+  .kicker{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);font-weight:600}
+  h1{font-size:40px;line-height:1.15;letter-spacing:-.03em;font-weight:600;margin:14px 0 16px}
+  .lede{font-size:17px;color:var(--tx2);max-width:800px}
+  .meta{margin-top:20px;display:flex;flex-wrap:wrap;gap:8px}
+  .chip{font-size:12.5px;color:var(--tx2);background:var(--panel);border:1px solid var(--line);
+        border-radius:999px;padding:6px 13px;font-family:var(--mono)}
+  h2{font-size:23px;letter-spacing:-.02em;font-weight:600;margin:0 0 6px}
+  .sec{margin-top:70px}
+  .sec-note{font-size:14.5px;color:var(--tx3);margin-bottom:22px}
+  .verdict{margin-top:32px;background:linear-gradient(150deg,#15151b,#101014);
+    border:1px solid var(--line);border-radius:20px;padding:28px 32px}
+  .verdict p{font-size:16.5px;color:#e8e8ec}
+  .verdict p+p{margin-top:13px;color:var(--tx2);font-size:15px}
+  .verdict b{color:#fff;font-weight:600}
+  .hl{color:var(--accent)}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-top:18px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+  .stat .v{font-size:25px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .stat .v.green{color:var(--ok)} .stat .v.amber{color:var(--p1)}
+  .stat .k{font-size:12.5px;color:var(--tx3);margin-top:3px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:16px}
+  figure{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+  figure img{display:block;width:100%;height:auto}
+  figcaption{padding:13px 16px 15px;font-size:13.5px;color:var(--tx2)}
+  figcaption b{color:var(--tx);font-weight:600;display:block;font-size:14.5px;margin-bottom:2px}
+  .strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+  .strip figure img{max-height:520px;object-fit:cover;object-position:top}
+  .tbl-wrap{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:12px 15px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--tx3);font-weight:600}
+  td{color:var(--tx2)} tr:last-child td{border-bottom:none}
+  td b{color:var(--tx);font-weight:600}
+  code{font-family:var(--mono);font-size:12.5px;background:rgba(255,255,255,.07);
+       border:1px solid var(--line);border-radius:5px;padding:1.5px 6px;color:#d8d8dd;white-space:nowrap}
+  .issue{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px 22px;margin-bottom:12px}
+  .issue.done{opacity:.45}
+  .issue.done .ttl{text-decoration:line-through;text-decoration-color:var(--tx3)}
+  .issue-head{display:flex;align-items:flex-start;gap:12px}
+  .issue input[type=checkbox]{appearance:none;width:19px;height:19px;flex:0 0 19px;margin-top:3px;
+    border:1.5px solid #4a4a52;border-radius:6px;cursor:pointer;transition:.15s}
+  .issue input[type=checkbox]:hover{border-color:#7a7a85}
+  .issue input[type=checkbox]:checked{background:var(--ok);border-color:var(--ok);
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M3.5 8.4l3 3 6-6.4' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+    background-size:13px;background-position:center;background-repeat:no-repeat}
+  .ttl{font-size:16px;font-weight:600;flex:1}
+  .tag{font-family:var(--mono);font-size:11px;font-weight:700;border-radius:6px;padding:3px 7px;flex:0 0 auto;margin-top:2px}
+  .tag.ok{color:#5ce08a;background:rgba(48,209,88,.14);border:1px solid rgba(48,209,88,.32)}
+  .tag.todo{color:#ffb340;background:rgba(255,159,10,.13);border:1px solid rgba(255,159,10,.3)}
+  .body{margin:9px 0 0 31px;font-size:14.5px;color:var(--tx2)}
+  .body>*+*{margin-top:9px}
+  .ev{background:var(--panel2);border:1px solid var(--line);border-radius:10px;
+      padding:11px 14px;font-family:var(--mono);font-size:12.5px;color:#c9c9cf;overflow-x:auto;white-space:pre}
+  .ask{background:linear-gradient(150deg,#1a1508,#121014);border:1px solid rgba(255,159,10,.28);
+       border-radius:18px;padding:22px 26px;margin-bottom:12px}
+  .ask h3{font-size:16.5px;font-weight:600;margin-bottom:7px;color:#ffd08a}
+  .ask p{font-size:14.5px;color:var(--tx2)}
+  .ask .opt{margin-top:10px;font-size:14px;color:var(--tx2)}
+  .ask .opt span{font-family:var(--mono);color:var(--accent);margin-right:7px}
+  .foot{margin-top:70px;padding-top:24px;border-top:1px solid var(--line);font-size:13px;color:var(--tx3)}
+  a{color:var(--accent);text-decoration:none}
+  @media(max-width:640px){body{padding:40px 16px 80px}h1{font-size:30px}.body{margin-left:0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="kicker">改造说明 · 2026-09-16</div>
+  <h1>藏书宣传页 · 首轮改造</h1>
+  <p class="lede">
+    按你给的分工，五页全部换成了藏书的内容，图片全部替换成「真实使用场景 + App 真界面」。
+    改完 <code>file://</code> 双击可开、console 零错误、桌面与移动端都过了一遍。
+  </p>
+  <div class="meta">
+    <span class="chip">landing/lithos/</span>
+    <span class="chip">源码 landing/lithos-app/src/</span>
+    <span class="chip">15 张新图</span>
+    <span class="chip">0 error / 0 exception</span>
+  </div>
+
+  <div class="verdict">
+    <p>
+      <b>五页现在的分工：</b>① 欢迎 ② 玩一玩 ③ 数据 ④ 隐私 ⑤ 功能详解。
+      每页导航栏都保留了，并且统一成「首页 / 初步了解 / 数据 / 隐私 / 功能 + 下载 App」，
+      跨页锚点全部打通，五页之间可以互相跳。
+    </p>
+    <p>
+      <b>图片是这次的重点。</b>我把它们分成两类：
+      <span class="hl">9 张场景图</span>是 AI 生成的写实摄影（书房、书架、手推书、窗边阅读、桌上记账……），
+      <span class="hl">6 张界面图</span>不是 AI 画的 —— 是我用你 App 的真实色值（<code>#007AFF</code> / <code>#F2F2F7</code> / <code>#1D1D1F</code>）
+      和真实文案（「藏书阁」「把生活，收进书阁」「总支出/总收入/净消费」）在浏览器里渲染出来再截的图，
+      所以文字清晰、不会穿帮。
+    </p>
+    <p>
+      顺手把首轮体检里几个会拖后腿的技术问题一起修了：五页视频首屏全量缓冲、键盘焦点跑到屏幕外、
+      聚光灯每帧重编码 PNG、移动端看不到揭层效果。这些都写在下面。
+    </p>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="v green">5 / 5</div><div class="k">页面改完并验证</div></div>
+    <div class="stat"><div class="v green">15 张</div><div class="k">新图片（9 场景 + 6 界面）</div></div>
+    <div class="stat"><div class="v green">10.8 MB</div><div class="k">视频总量（原 15.25 MB）</div></div>
+    <div class="stat"><div class="v amber">4 项</div><div class="k">待你拍板</div></div>
+  </div>
+
+  <!-- ============ 五页 ============ -->
+  <div class="sec">
+    <h2>五页现状</h2>
+    <p class="sec-note">1440×900 实拍，<code>file://</code> 直接打开、静置后截图。</p>
+    <div class="grid">
+      <figure><img src="宣传页改造-2026-09-16-shots/desktop/01-vesper.jpg" alt="第一页">
+        <figcaption><b>① 欢迎（hello）</b>「把每一本书 / 收进你的掌心」。底部三个特性位：3 秒记一笔 · 书架和账本一处管 · 数据不出设备。<br>背景保持原流体视频 —— 它看起来就是墨水流淌，跟藏书这个主题本来就对。</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/desktop/02-lithos.jpg" alt="第二页">
+        <figcaption><b>② 初步了解（可以玩）</b>照片是我的书房；光标扫过去，圈住的地方会浮出手机里的「藏书阁」真界面 —— 同一批书换个地方站着。<br>触屏没有 hover，我给它加了自动漫游，手机上也看得到这层效果。</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/desktop/03-apogee.jpg" alt="第三页">
+        <figcaption><b>③ 数据</b>右侧玻璃卡换成了真实的藏书数据卡：总价值 + 月度走势 + <b>分类明细表格</b>（分类 / 本数 / 价值）。你要的那张表格在这儿。</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/desktop/04-securify.jpg" alt="第四页">
+        <figcaption><b>④ 隐私</b>巨字改成「数据 / 不出 / 本机」，背景换成合上的精装书。三个统计位：0 次联网上传 · 100% 数据留在本机 · 0 个第三方 SDK。</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/desktop/05-elevate.jpg" alt="第五页">
+        <figcaption><b>⑤ 功能详解</b>长页（7373px），七个区块：主视觉 → 四个核心功能 → 三处细节 → 四条原则 → 关于 → 下载 → 页脚。</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/longpage/el-1.jpg" alt="功能卡片">
+        <figcaption><b>⑤ 内页 · 功能卡片</b>原来的四个旅游目的地换成了快捷记账 / 藏书阁 / 书架视图 / AI 助手，点开有详情弹窗。</figcaption></figure>
+    </div>
+  </div>
+
+  <!-- ============ 内页 ============ -->
+  <div class="sec">
+    <h2>第五页内页</h2>
+    <p class="sec-note">九个图位全部替换，其中三个位置放的是 App 真界面。</p>
+    <div class="grid">
+      <figure><img src="宣传页改造-2026-09-16-shots/longpage/el-3.jpg" alt="细节区">
+        <figcaption><b>细节区</b>一笔账有据可查 · 价值曲线自己会画 · 权限只用它该用的。配图分别是记账场景、趋势界面、隐私设置界面。</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/longpage/el-6.jpg" alt="关于">
+        <figcaption><b>关于</b>「把生活，收进书阁」—— 这是你 App 里本来就有的文案，直接拿来当这页的标题。三个数字：6 个标签页 · 0 条广告 · 3 秒记一笔。</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/longpage/el-7.jpg" alt="下载">
+        <figcaption><b>下载</b>原来的「Request an Invitation」（邀请制）跟一个自己用的 App 不搭，换成了直白的下载区。</figcaption></figure>
+    </div>
+  </div>
+
+  <!-- ============ 移动端 ============ -->
+  <div class="sec">
+    <h2>移动端</h2>
+    <p class="sec-note">390×844 实拍。中文标题在窄屏上按一档字号收敛，页面没有横向溢出。</p>
+    <div class="strip">
+      <figure><img src="宣传页改造-2026-09-16-shots/mobile/01-vesper.jpg" alt="移动 1"><figcaption>① 欢迎</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/mobile/02-lithos.jpg" alt="移动 2"><figcaption>② 玩一玩（光圈在自动漫游）</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/mobile/03-apogee.jpg" alt="移动 3"><figcaption>③ 数据（表格完整）</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/mobile/04-securify.jpg" alt="移动 4"><figcaption>④ 隐私</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/mobile/05-elevate.jpg" alt="移动 5"><figcaption>⑤ 功能</figcaption></figure>
+    </div>
+  </div>
+
+  <!-- ============ 图片 ============ -->
+  <div class="sec">
+    <h2>这 15 张图是怎么来的</h2>
+    <p class="sec-note">你可以点开看细节 —— 界面图里的字是能看清的，因为它们是渲染出来的，不是 AI 画的。</p>
+    <div class="strip">
+      <figure><img src="宣传页改造-2026-09-16-shots/ui/ui-expense.jpg" alt="记账界面"><figcaption>记账</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/ui/ui-library.jpg" alt="藏书界面"><figcaption>藏书阁</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/ui/ui-shelf.jpg" alt="书架视图"><figcaption>书架视图</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/ui/ui-trends.jpg" alt="趋势界面"><figcaption>趋势</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/ui/ui-ai.jpg" alt="AI 界面"><figcaption>AI 助手</figcaption></figure>
+      <figure><img src="宣传页改造-2026-09-16-shots/ui/ui-security.jpg" alt="隐私界面"><figcaption>数据与隐私</figcaption></figure>
+    </div>
+    <div class="tbl-wrap" style="margin-top:18px">
+      <table>
+        <thead><tr><th>类型</th><th>数量</th><th>来源</th><th>用在哪</th></tr></thead>
+        <tbody>
+          <tr><td><b>写实场景图</b></td><td>9 张 webp<br>共 1.5 MB</td><td>AI 生成，提示词全部要求 photorealistic / 自然光 / 胶片颗粒，并明确禁止画面出现文字与人脸，避免穿帮</td><td>书房 · 书架 · 手推书入架 · 摊开的书 · 桌上记账 · 平铺文具 · 手持手机 · 窗边阅读 · 合上的书</td></tr>
+          <tr><td><b>App 界面图</b></td><td>6 张 webp<br>共 420 KB</td><td>按 <code>Color.kt</code> 的真实色值 + <code>AssetsScreen.kt</code> / <code>ExpenseScreen.kt</code> 的真实文案，写 HTML 渲染后用浏览器截图</td><td>记账 · 藏书阁 · 书架视图 · 趋势 · AI 助手 · 数据与隐私</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="margin-top:14px;font-size:14px;color:var(--tx3)">
+      说明一下：界面图是按设计系统「复刻」的，不是真机截图。好处是内容可控、文字清晰、绝不穿帮；
+      如果你想要真机截图，把图给我替换掉就行，尺寸随意，我会自动适配。
+    </p>
+  </div>
+
+  <!-- ============ 逐页改动 ============ -->
+  <div class="sec">
+    <h2>逐页改动明细</h2>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th style="width:90px">页</th><th>原来</th><th>现在</th></tr></thead>
+        <tbody>
+          <tr><td><b>① 欢迎</b></td>
+              <td>Vesper.ai 的 AI SaaS 落地页</td>
+              <td>品牌换藏书 + 书本图标；导航换中文四项；徽标「记账 · 藏书 · 心愿 · AI」；标题「把每一本书 收进你的掌心」；三个特性位换掉「4.2M+ workflows」这类假用户量</td></tr>
+          <tr><td><b>② 玩一玩</b></td>
+              <td>地质品牌，光标揭出第二张岩浆岩图</td>
+              <td>底图换书房实拍；揭层换成手机里的藏书阁真界面；新增操作提示；移动端加自动漫游</td></tr>
+          <tr><td><b>③ 数据</b></td>
+              <td>数据平台，右侧「Revenue Growth $14,205,890」</td>
+              <td>换成「藏书总览 ¥6,240」+ 月度走势柱状图 + <b>分类明细表格</b>；标题「每一本 都算得清」</td></tr>
+          <tr><td><b>④ 隐私</b></td>
+              <td>数据安全 SaaS，滑雪视频 + protect your data</td>
+              <td>背景换合上的精装书；巨字「数据 不出 本机」；统计换 0 / 100% / 0；原文案语法错误一并重写</td></tr>
+          <tr><td><b>⑤ 功能</b></td>
+              <td>奢华旅行长页（圣托里尼 / 京都 / 私人飞机）</td>
+              <td>七个区块全换：主视觉「把日子记成书」；四张功能卡；三处细节；原「用户评价」改成<b>四条设计原则</b>（不是真实用户，不能编）；关于；下载；页脚</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ============ 顺手修的 ============ -->
+  <div class="sec">
+    <h2>顺手修掉的技术问题</h2>
+    <p class="sec-note">这些不在你的改造清单里，但它们会直接影响宣传页能不能用。勾选框存本地。</p>
+
+    <div class="issue">
+      <div class="issue-head"><input type="checkbox" id="f1"><label class="ttl" for="f1">五页视频不再首屏一起下载</label><span class="tag ok">已修</span></div>
+      <div class="body">
+        <p>不在当前页的 <code>&lt;video&gt;</code> 加了 <code>preload="none"</code>，并把已经不用的第四页滑雪视频从工程里摘掉。</p>
+        <div class="ev">视频总量：15.25 MB → <b>10.8 MB</b>
+产物里已不再出现 securify-video.mp4（4.44 MB）
+<em>注：file:// 下读的是本地磁盘，量不出网络节省；建议上线前用真实网络复核一次。</em></div>
+      </div>
+    </div>
+
+    <div class="issue">
+      <div class="issue-head"><input type="checkbox" id="f2"><label class="ttl" for="f2">键盘焦点不再跑到屏幕外的页</label><span class="tag ok">已修</span></div>
+      <div class="body">
+        <p>给非当前页加了 <code>inert</code>。原来五页共 57 个可聚焦元素全在 Tab 序列里，键盘用户按 Tab 会走进一片漆黑。</p>
+      </div>
+    </div>
+
+    <div class="issue">
+      <div class="issue-head"><input type="checkbox" id="f3"><label class="ttl" for="f3">聚光灯不再每帧重编码一张 PNG</label><span class="tag ok">已修</span></div>
+      <div class="body">
+        <p>原来是 <code>canvas.toDataURL()</code> 每帧生成 1440×900 的 PNG 当遮罩（实测单次 5.82 ms、产出 227–265 KB 的 base64）。
+          改成纯 CSS 的 <code>radial-gradient</code> 遮罩，rAF 里只写两个数字 —— 零编码、零纹理上传、也不再每帧 setState。</p>
+      </div>
+    </div>
+
+    <div class="issue">
+      <div class="issue-head"><input type="checkbox" id="f4"><label class="ttl" for="f4">移动端终于看得到揭层效果了</label><span class="tag ok">已修</span></div>
+      <div class="body">
+        <p>原来只监听 <code>mousemove</code>，触屏没有 hover，坐标永远停在屏幕外 —— 这一页最值钱的设计在手机上等于没做。
+          现在触屏设备会让光圈自己缓慢漫游，效果见上面移动端第二张图。</p>
+      </div>
+    </div>
+
+    <div class="issue">
+      <div class="issue-head"><input type="checkbox" id="f5"><label class="ttl" for="f5">入口的标题、图标、分享信息</label><span class="tag ok">已修</span></div>
+      <div class="body">
+        <p><code>&lt;title&gt;</code> 从「Vesper × Lithos × Apogee × Securify × Elevate」改成
+          「藏书 Cangshuard — 记账与藏书，一个 App」；<code>description</code>、<code>og:title</code>、<code>og:description</code>、
+          <code>twitter:card</code> 一并补上；favicon 换成书本图标；<code>lang</code> 改成 <code>zh-CN</code>。</p>
+      </div>
+    </div>
+
+    <div class="issue">
+      <div class="issue-head"><input type="checkbox" id="f6"><label class="ttl" for="f6">方向键不再劫持输入框</label><span class="tag ok">已修</span></div>
+      <div class="body">
+        <p>整页切换会把 <code>ArrowUp/Down</code>、空格当成翻页用。原来的全局监听会在你往输入框里打字时也翻页，
+          现在先判断焦点在不在 <code>input</code> / <code>textarea</code> 里。</p>
+      </div>
+    </div>
+
+    <div class="issue">
+      <div class="issue-head"><input type="checkbox" id="f7"><label class="ttl" for="f7">新增右侧页码指示点</label><span class="tag ok">已加</span></div>
+      <div class="body">
+        <p>五页轨道没有原生滚动条，访客容易不知道自己还有四页没看。右侧加了五个点，当前页高亮，可点击跳转（桌面端显示）。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 待办 ============ -->
+  <div class="sec">
+    <h2>还没做的</h2>
+    <div class="issue">
+      <div class="issue-head"><input type="checkbox" id="t1"><label class="ttl" for="t1">第五页滚动时，导航条会压住正文</label><span class="tag todo">待办</span></div>
+      <div class="body"><p>长页往下滚，半透明导航会盖住卡片标题和段落。修法有两个：给滚动内容留出导航高度的内边距，或者滚动超过一屏后让导航背景转为不透明。我倾向后者，视觉上也更像「贴住了」。</p></div>
+    </div>
+    <div class="issue">
+      <div class="issue-head"><input type="checkbox" id="t2"><label class="ttl" for="t2">Suisse Intl 是商业字体</label><span class="tag todo">待办</span></div>
+      <div class="body"><p>第三页正文用的 <code>suisse-intl.woff2</code> 属于 Swiss Typefaces，默认不含商用授权。换成 Inter 几乎无损（零成本），或者去买授权。其余五个字体（Inter / Playfair Display / Readex Pro / Instrument Serif）都是 OFL，可商用。</p></div>
+    </div>
+    <div class="issue">
+      <div class="issue-head"><input type="checkbox" id="t3"><label class="ttl" for="t3">搜索引擎看不到内容</label><span class="tag todo">待办</span></div>
+      <div class="body"><p>整页轨道 + hero 结构，正文都在 JS 渲染的页面里，爬虫基本抓不到。要 SEO 的话得给每页补一份可索引的静态文本，或者只把首页做索引。当前 <code>lithos/</code> 下也还没有 robots 和 sitemap。</p></div>
+    </div>
+    <div class="issue">
+      <div class="issue-head"><input type="checkbox" id="t4"><label class="ttl" for="t4">旧素材还留在源码目录里</label><span class="tag todo">待办</span></div>
+      <div class="body"><p>被替换掉的模板图（圣托里尼 / 京都 / 马尔代夫 / 阿尔卑斯 / 私人飞机 / 两张地质图 / 滑雪视频）我没删 —— 这个工程不在 git 里，删了不可逆。
+          它们不再被引用，<b>不会进构建产物</b>，所以只占源码空间。你确认后我再清理，清单见下。</p>
+        <div class="ev">src/assets/bg-base.webp  bg-reveal.webp  securify-video.mp4
+src/assets/elevate/  d-santorini.jpg  d-alps.jpg  d-maldives.jpg  d-kyoto.jpg
+                     e-aviation.jpg  e-retreats.jpg  e-itineraries.jpg  a-philosophy.jpg  flight.png</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 拍板 ============ -->
+  <div class="sec">
+    <h2>需要你拍板的四件事</h2>
+
+    <div class="ask">
+      <h3>1. 页面里的数字，要不要换成你的真实数据</h3>
+      <p>现在第三页的 ¥6,240、42 本、分类分布，第五页的「6 个标签页 / 0 条广告 / 3 秒记一笔」都是示例数据。
+        我要提醒一句：<b>这是自己用的 App，如果是给朋友或小范围看的，写真实数据更有说服力；如果要公开宣传，就要考虑这些数字会不会被当成承诺。</b></p>
+      <div class="opt"><span>A</span>你把真实数据给我，我替换进去。</div>
+      <div class="opt"><span>B</span>保持示例数据，我加个「示意数据」的小字标注。</div>
+    </div>
+
+    <div class="ask">
+      <h3>2. App 界面图，要不要换成真机截图</h3>
+      <p>现在这 6 张是按你的设计系统渲染的复刻图，好处是内容可控、文字清晰。
+        真机截图当然更"真"，但需要一个有数据的界面（空界面不好看）。</p>
+      <div class="opt"><span>A</span>保持现在的渲染图。</div>
+      <div class="opt"><span>B</span>你自己截几张真机的给我，我替换（尺寸随意，我自动适配）。</div>
+    </div>
+
+    <div class="ask">
+      <h3>3. Logo 用的还是我画的线性书本图标</h3>
+      <p>五页的 logo、favicon 现在都是一本书的线稿。<code>outputs/</code> 里有你那套抽象编辑风格的 app icon，
+        要不要换成那个？换的话五页统一换，favicon 一起。</p>
+      <div class="opt"><span>A</span>换成 outputs 里的 app icon。</div>
+      <div class="opt"><span>B</span>保持线稿书本（跟深色背景更搭）。</div>
+    </div>
+
+    <div class="ask">
+      <h3>4. 还有两页的图片位可以再加</h3>
+      <p>第四页（隐私）现在是整页静图 + 巨字，没有任何界面展示；第二页只有一张书房。
+        如果想让这两页更"实"，我可以再补给它们各加一块界面展示区。</p>
+      <div class="opt"><span>A</span>先这样，看看整体效果再说。</div>
+      <div class="opt"><span>B</span>现在就把这两页也补上。</div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <p><b>改源码的方式</b>：内容都在 <code>landing/lithos-app/src/</code>，
+      改完必须跑 <code>npm run build</code>（会做 vite 构建 + 内联成单文件），
+      产物落在 <code>landing/lithos/index.html</code>（493 KB 单文件，双击可开）。
+      <b>直接改产物没用，下次构建会被覆盖。</b></p>
+    <p style="margin-top:10px"><b>本次踩到的两个坑</b>（已写进注释，避免下次再犯）：
+      ① 用 CDP 移动端模拟截图时 <code>window.innerWidth</code> 会是 980 而不是 393，页面被整体缩放，截出来的图只占四成 —— 固定尺寸的页面不要开移动端模拟；
+      ② 用 ffmpeg 把 PNG 转 webp 时，如果宽度是奇数（比如 1179），<code>yuv420p</code> 会破坏画面、下半张变全黑，改用 Pillow 转 RGB 即可。</p>
+    <p style="margin-top:10px">截图归档：<code>docs/宣传页改造-2026-09-16-shots/</code>
+      （desktop 5 张 / mobile 5 张 / longpage 8 张 / ui 6 张）。
+      改造前的体检报告见 <code>docs/宣传页体检-2026-09-16.html</code>。</p>
+  </div>
+
+</div>
+
+<script>
+(function(){
+  var key='cangshu-landing-revamp-2026-09-16', saved={};
+  try{ saved=JSON.parse(localStorage.getItem(key)||'{}'); }catch(e){}
+  document.querySelectorAll('.issue input[type=checkbox]').forEach(function(cb){
+    if(saved[cb.id]){ cb.checked=true; cb.closest('.issue').classList.add('done'); }
+    cb.addEventListener('change',function(){
+      cb.closest('.issue').classList.toggle('done',cb.checked);
+      saved[cb.id]=cb.checked;
+      try{ localStorage.setItem(key,JSON.stringify(saved)); }catch(e){}
+    });
+  });
+})();
+</script>
+</body>
+</html>

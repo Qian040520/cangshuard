@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
@@ -28,19 +29,27 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.cangshu.ui.theme.CardShadowColor
 import com.cangshu.ui.theme.DarkSecondarySystemBackground
+import com.cangshu.ui.theme.PRESS_ALPHA
+import com.cangshu.ui.theme.PRESS_SCALE
 import com.cangshu.ui.theme.SecondarySystemBackground
+import com.cangshu.ui.theme.cardGlassFill
+import com.cangshu.ui.theme.barGlassFill
+import com.cangshu.ui.theme.glassEdge
 import com.cangshu.ui.theme.pageBg
 
 /**
- * 卡片容器 — 规格液态玻璃（Vitaforge 移植）
+ * 卡片容器 — iOS 规范磨砂玻璃
  *
  * 设计要点：
- * - 近透明填充 + 1.4dp 对称上下亮边渐变描边 + 顶边 inset 高光（与 liquidGlass 同族）
- * - solid=true 保留实底 + 发丝线：用于卡后垫滑动操作层的场景（半透明会透出操作色）
- * - 无外阴影，靠亮边与填充分层
- * - 圆角：列表卡 16dp（默认）/ 统计横幅 20dp / 弹窗 28dp
- * - onClick 非空时整卡可点（按压微缩替代水波纹）
+ * - 默认走 liquidGlass(Card 档)：折射真实页面背景 + 20dp 背景模糊，填充白 12%（浅档 72%）
+ * - 玻璃不可用（无 Haze source / API<31 / 模拟器软件渲染）时由 liquidGlass
+ *   自动退化为静态磨砂 + 亮边描边，观感连续不跳变
+ * - 极淡阴影：模糊 8dp、5% 黑（iOS 卡片靠材质分层而非重投影，阴影只做贴地感）
+ * - solid=true 保留不透明预混底：用于卡后垫滑动操作层的场景（半透明会透出操作色）
+ * - 圆角：列表卡 16dp（默认）/ 统计横幅 24dp / 弹窗 28dp
+ * - onClick 非空时整卡可点，按压 scale 0.96 + alpha 0.85（规范，无水波纹）
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -60,49 +69,53 @@ fun GlassCard(
 ) {
     val isDark = LocalIsDark.current
     val cardShape = shape ?: RoundedCornerShape(cornerRadius)
-    // 玻璃填充 alpha：暗色近透明、浅色页底近白需一点填充才成"面"
-    val glassAlpha = if (isDark) 0.06f else 0.30f
-    // solid：把白填充预混合到页底得到不透明色——视觉与玻璃一致，但能遮住卡后滑动操作层
-    val fill = if (solid) compositeOver(Color.White, glassAlpha, pageBg())
-    else Color.White.copy(alpha = glassAlpha)
-    val insetTop = if (isDark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.45f)
-    val edge = if (isDark) 0.45f else 0.80f
+    val edge = glassEdge()
+    // solid：把规范填充色预混合到页底得到不透明色——视觉=玻璃、物理=不透明
+    val solidFill = compositeOver(cardGlassFill(), cardGlassFill().alpha, pageBg())
 
-    // 按压态 scale 0.98（Apple 全系统统一微交互，替代水波纹）
+    // 按压态 scale 0.96 + alpha 0.85（Apple 全系统统一微交互，替代水波纹）
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
-        targetValue = if (pressed && onClick != null) 0.98f else 1f,
+        targetValue = if (pressed && onClick != null) PRESS_SCALE else 1f,
         animationSpec = tween(120),
         label = "cardPressScale"
+    )
+    val pressAlpha by animateFloatAsState(
+        targetValue = if (pressed && onClick != null) PRESS_ALPHA else 1f,
+        animationSpec = tween(120),
+        label = "cardPressAlpha"
     )
 
     Box(
         modifier = modifier
             .scale(pressScale)
+            .alpha(pressAlpha)
+            // 规范卡片阴影：极淡，靠 ambient/spot 双 5% 黑压住厚度；clip=false 以免裁掉外溢
+            .shadow(8.dp, cardShape, clip = false,
+                ambientColor = CardShadowColor, spotColor = CardShadowColor)
             .then(
                 if (elevation > 0.dp) {
                     Modifier.shadow(elevation, cardShape, clip = false)
                 } else Modifier
             )
-            .clip(cardShape)
-            .background(fill)
+            .then(
+                if (solid) Modifier.clip(cardShape).background(solidFill)
+                else Modifier.liquidGlass(cardShape, GlassTier.Card, fill = cardGlassFill())
+            )
             .drawBehind {
                 drawRect(
                     Brush.verticalGradient(
-                        listOf(insetTop, Color.Transparent),
+                        listOf(
+                            Color.White.copy(alpha = if (isDark) 0.12f else 0.45f),
+                            Color.Transparent
+                        ),
                         startY = 0f,
                         endY = 1.5.dp.toPx()
                     )
                 )
             }
-            .border(
-                BorderStroke(
-                    1.4.dp,
-                    Brush.verticalGradient(colorStops = glassEdgeStops(edge))
-                ),
-                cardShape
-            )
+            .border(BorderStroke(1.dp, edge), cardShape)
             .then(
                 if (onClick != null && onLongClick != null) {
                     Modifier.combinedClickable(
@@ -125,11 +138,12 @@ fun GlassCard(
 }
 
 /**
- * 底部导航栏容器 — 苹果风格
+ * 底部导航栏容器 — iOS 规范磨砂玻璃栏
  *
  * 设计要点：
- * - 半透明白底（浅）/ 半透明深灰（深），模拟 iOS Tab Bar 毛玻璃
- * - 按传入圆角真实裁切 + 0.5dp 发丝线描边，保证悬浮胶囊边缘清晰
+ * - 折射真实背景（页面底色 / 自定义壁纸 / 滚动内容）+ 30dp 背景模糊
+ * - 填充 barGlassFill：深白 8% / 浅白 68%，绝不用实心纯黑
+ * - 底栏在 NavHost source 之外，refractContent=true 才能同时折射背景与页面内容
  */
 @Composable
 fun GlassBar(
@@ -139,8 +153,12 @@ fun GlassBar(
 ) {
     Box(
         modifier = modifier
-            // 底栏在 NavHost source 之外，需同时折射背景与页面滚动内容
-            .liquidGlass(RoundedCornerShape(cornerRadius), GlassTier.Prominent, refractContent = true)
+            .liquidGlass(
+                RoundedCornerShape(cornerRadius),
+                GlassTier.Prominent,
+                refractContent = true,
+                fill = barGlassFill()
+            )
     ) {
         content()
     }
@@ -173,8 +191,8 @@ fun GlassChip(
     }
 }
 
-/** fg 以 alpha 叠在 bg 上的不透明合成色（solid 卡用：视觉=玻璃、物理=不透明） */
-private fun compositeOver(fg: Color, alpha: Float, bg: Color): Color = Color(
+/** fg 以 alpha 叠在 bg 上的不透明合成色（玻璃降级为静态材质时用：视觉=玻璃、物理=不透明） */
+internal fun compositeOver(fg: Color, alpha: Float, bg: Color): Color = Color(
     red = fg.red * alpha + bg.red * (1 - alpha),
     green = fg.green * alpha + bg.green * (1 - alpha),
     blue = fg.blue * alpha + bg.blue * (1 - alpha)

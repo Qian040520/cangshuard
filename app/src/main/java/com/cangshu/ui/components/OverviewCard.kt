@@ -20,6 +20,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.cangshu.ui.theme.CangshuTokens
 import com.cangshu.ui.theme.expenseColor
 import com.cangshu.ui.theme.incomeColor
 import com.cangshu.ui.theme.textL3
@@ -55,7 +56,7 @@ fun OverviewCard(
 ) {
     GlassCard(
         modifier = modifier.fillMaxWidth(),
-        cornerRadius = 20.dp,
+        cornerRadius = CangshuTokens.Radius.lg,
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 22.dp)
     ) {
         Column {

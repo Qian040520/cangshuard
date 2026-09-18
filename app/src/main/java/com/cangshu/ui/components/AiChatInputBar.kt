@@ -162,15 +162,16 @@ fun AiChatInputBar(
                 }
             )
             Box(Modifier.size(INPUT_GAP))
+            // 发送键：40dp 纯主蓝圆 + 白色纸飞机；输入为空时灰底不可点。
+            // 原来是 50dp 的 #0000FF→#800080 线性渐变（模版原色），与全 App 蓝色主题不搭。
+            val canSend = input.isNotBlank() && !thinking
             Box(
                 modifier = Modifier
                     .size(BTN_SIZE)
                     .clip(CircleShape)
-                    .background(
-                        Brush.linearGradient(colors = listOf(BTN_BLUE, BTN_PURPLE))
-                    )
+                    .background(if (canSend) BTN_BLUE else BTN_DISABLED)
                     .clickable(
-                        enabled = input.isNotBlank() && !thinking,
+                        enabled = canSend,
                         onClick = onSend
                     )
                     .semantics {
@@ -307,7 +308,7 @@ private val STARS_BOX = 44.dp          // 24 图标 + 左右各 10 padding
 /* viewBox 16 → 24dp。DrawScope.scale 是像素倍率，所以绘制时还要再乘 density，
    只按 dp 比例缩会把图标缩小 density 倍（首版的星芒就是这么变小的）。 */
 private const val STAR_SCALE = 24f / 16f
-private val BTN_SIZE = 50.dp
+private val BTN_SIZE = 40.dp             // 原 50dp（模版值），收一档与 40dp 头像/输入行同高
 private val ICON_SIZE = 24.dp
 private const val ICON_SCALE = 24f / 256f
 private val LOADER_STROKE = 3.dp
@@ -328,8 +329,8 @@ private val RING_PURPLE = Color(0x1AC000FF)
 private val INPUT_TEXT = Color.White
 private val PLACEHOLDER = Color(0x8CFFFFFF)
 private val STAR_WHITE = Color.White
-private val BTN_BLUE = Color(0xFF0000FF)
-private val BTN_PURPLE = Color(0xFF800080)
+private val BTN_BLUE = Color(0xFF007AFF)   // 全 App 主蓝（原模版是 #0000FF→#800080 渐变）
+private val BTN_DISABLED = Color(0xFF8E8E93) // 输入为空：灰底不可点
 private val PLANE_WHITE = Color.White
 private val LOADER_TRACK = Color(0x4DFFFFFF)
 

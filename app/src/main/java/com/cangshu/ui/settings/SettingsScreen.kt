@@ -39,9 +39,11 @@ import androidx.lifecycle.LifecycleEventObserver
 import com.cangshu.AutoAccountService
 import com.cangshu.CangshuApp
 import com.cangshu.data.config.AutoBackupConfigStore
+import com.cangshu.ui.components.CangshuChip
 import com.cangshu.ui.components.CangshuSwitch
 import com.cangshu.ui.components.GlassButton
 import com.cangshu.ui.components.LoadingOverlay
+import com.cangshu.ui.components.SetNowButton
 import com.cangshu.ui.components.formatCurrency
 import com.cangshu.ui.theme.BackgroundState
 import com.cangshu.ui.theme.SystemOrange
@@ -49,8 +51,10 @@ import com.cangshu.ui.theme.ThemeMode
 import com.cangshu.ui.theme.cangshuFilterChipColors
 import com.cangshu.ui.theme.cangshuTextFieldColors
 import com.cangshu.ui.theme.cardBg
+import com.cangshu.ui.theme.glassSeparator
 import com.cangshu.ui.theme.hairline
 import com.cangshu.ui.theme.textL1
+import com.cangshu.ui.theme.textL2
 import com.cangshu.util.AutoBackup
 import com.cangshu.util.DataBackup
 import com.cangshu.util.ImageStorage
@@ -186,53 +190,40 @@ fun SettingsScreen(
         ) {
             // ① 常规设置（版本号点击查看本版更新内容）
             SettingsCard(title = "常规") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable { showChangelog = true }
-                        .padding(vertical = 6.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("版本号", style = MaterialTheme.typography.bodyLarge)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            "v$versionName · 更新内容",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Icon(
-                            Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.primary
-                        )
+                SettingsRow(
+                    title = "版本号",
+                    onClick = { showChangelog = true },
+                    trailing = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "v$versionName · 更新内容",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Icon(
+                                Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
                     }
-                }
+                )
             }
 
             // ① 界面与主题（浅色深色切换 + 背景与颜色调节，点入子页设置，全局生效）
             SettingsCard(title = "界面与主题", onClick = onOpenInterfaceTheme) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text("浅色深色 · 主题背景", style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            "${themeMode.label} · ${BackgroundState.config.type.label}背景",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                SettingsRow(
+                    title = "浅色深色 · 主题背景",
+                    subtitle = "${themeMode.label} · ${BackgroundState.config.type.label}背景",
+                    trailing = {
+                        Icon(
+                            Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = textL2()
                         )
                     }
-                    Icon(
-                        Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                )
             }
 
             // 每日耗尽（预算 + 记账页进度条）
@@ -243,27 +234,20 @@ fun SettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(Modifier.height(12.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text("每日预算", style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            text = if (dailyBudget > 0) {
-                                "${formatCurrency(dailyBudget)} / 天"
-                            } else {
-                                "未设置 · 记账页不显示进度条"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                SettingsRow(
+                    title = "每日预算",
+                    subtitle = if (dailyBudget > 0) {
+                        "${formatCurrency(dailyBudget)} / 天"
+                    } else {
+                        "未设置 · 记账页不显示进度条"
+                    },
+                    trailing = {
+                        SetNowButton(
+                            onClick = { showBudgetDialog = true },
+                            label = if (dailyBudget > 0) "修改" else "设置"
                         )
                     }
-                    TextButton(onClick = { showBudgetDialog = true }) {
-                        Text(if (dailyBudget > 0) "修改" else "设置")
-                    }
-                }
+                )
             }
 
             // ② 藏书专项配置
@@ -272,9 +256,9 @@ fun SettingsScreen(
                     icon = { Icon(Icons.Outlined.Storage, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                     title = "状态设置",
                     subtitle = "自定义藏书状态（最多 4 个）",
+                    showDivider = true,
                     onClick = onOpenStatus
                 )
-                HorizontalDivider(modifier = Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 SettingsNavRow(
                     icon = { Icon(Icons.Outlined.TouchApp, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
                     title = "分类设置",
@@ -296,24 +280,23 @@ fun SettingsScreen(
 
             // ③ 缓存管理
             SettingsCard(title = "缓存管理") {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.Storage, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.width(10.dp))
-                        Column {
-                            Text("图片缓存", style = MaterialTheme.typography.bodyLarge)
-                            Text(storageUsage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+                SettingsRow(
+                    title = "图片缓存",
+                    subtitle = storageUsage,
+                    icon = {
+                        Icon(
+                            Icons.Outlined.Storage,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    },
+                    trailing = {
+                        SetNowButton(
+                            onClick = { showClearConfirm = true },
+                            label = "清除"
+                        )
                     }
-                    TextButton(onClick = { showClearConfirm = true }) {
-                        Icon(Icons.Outlined.DeleteSweep, contentDescription = null, modifier = Modifier.padding(end = 4.dp))
-                        Text("清除")
-                    }
-                }
+                )
             }
 
             // ③ 数据备份（导出 zip 含图片 / 导入合并恢复 / 定时自动备份）
@@ -345,43 +328,34 @@ fun SettingsScreen(
 
                 // 定时自动备份（每日 / 每周，冷启动到期即导出）
                 Spacer(Modifier.height(16.dp))
-                HorizontalDivider(color = hairline())
-                Spacer(Modifier.height(12.dp))
+                HorizontalDivider(color = glassSeparator())
+                Spacer(Modifier.height(4.dp))
                 val autoMode by app.autoBackupConfigStore.mode.collectAsState()
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("定时自动备份", style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            text = AutoBackup.lastBackupText(app.autoBackupConfigStore)
-                                ?.let { "上次：$it" }
-                                ?: "备份位置：${AutoBackup.describeLocation(context)}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                SettingsRow(
+                    title = "定时自动备份",
+                    subtitle = AutoBackup.lastBackupText(app.autoBackupConfigStore)
+                        ?.let { "上次：$it" }
+                        ?: "备份位置：${AutoBackup.describeLocation(context)}",
+                    trailing = {
+                        CangshuSwitch(
+                            checked = autoMode != AutoBackupConfigStore.Mode.OFF,
+                            onCheckedChange = { on ->
+                                app.autoBackupConfigStore.setMode(
+                                    if (on) AutoBackupConfigStore.Mode.DAILY else AutoBackupConfigStore.Mode.OFF
+                                )
+                            }
                         )
                     }
-                    CangshuSwitch(
-                        checked = autoMode != AutoBackupConfigStore.Mode.OFF,
-                        onCheckedChange = { on ->
-                            app.autoBackupConfigStore.setMode(
-                                if (on) AutoBackupConfigStore.Mode.DAILY else AutoBackupConfigStore.Mode.OFF
-                            )
-                        }
-                    )
-                }
+                )
                 if (autoMode != AutoBackupConfigStore.Mode.OFF) {
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(AutoBackupConfigStore.Mode.DAILY, AutoBackupConfigStore.Mode.WEEKLY)
                             .forEach { m ->
-                                FilterChip(
+                                CangshuChip(
+                                    label = m.label,
                                     selected = autoMode == m,
-                                    onClick = { app.autoBackupConfigStore.setMode(m) },
-                                    label = { Text(m.label) },
-                                    colors = cangshuFilterChipColors()
+                                    onClick = { app.autoBackupConfigStore.setMode(m) }
                                 )
                             }
                     }
@@ -390,26 +364,34 @@ fun SettingsScreen(
 
             // ④ 关于软件（点击进入详情页）
             SettingsCard(title = "关于软件", onClick = onOpenAbout) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(14.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Outlined.Person, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                SettingsRow(
+                    title = "别凶小怪兽",
+                    subtitle = "由 别凶小怪兽 著作 · 藏书书里的生活",
+                    icon = {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .background(
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                                    RoundedCornerShape(10.dp)
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Outlined.Person,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    },
+                    trailing = {
+                        Icon(
+                            Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = textL2()
+                        )
                     }
-                    Spacer(Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("别凶小怪兽", style = MaterialTheme.typography.bodyLarge)
-                        Text("由 别凶小怪兽 著作 · 藏书书里的生活", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Icon(
-                        Icons.AutoMirrored.Outlined.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                )
                 Spacer(Modifier.height(10.dp))
                 Text(
                     text = "藏书 Cangshu v$versionName · 数据全部存储在本机，无任何网络上传",
