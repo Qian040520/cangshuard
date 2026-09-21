@@ -287,4 +287,58 @@ class OcrHelperTest {
         val result = OcrHelper.parseScreenLines(listOf("新疆维吾尔自治区昌吉市延安北路"))
         assertTrue(!result.location.isNullOrBlank())
     }
+
+    // ---- 2026-09-22 真机三张付款截图暴露的缺陷（无坐标路径同样要成立）----
+
+    @Test
+    fun amount_yuanGlyphMisreadAsAsterisk() {
+        // ML Kit 把大字「¥」读成「*」：不能因此整页丢金额
+        assertEquals(
+            600.0,
+            OcrHelper.parseScreenLines(listOf("支付成功", "轻喜职校", "*600.00", "完成")).amount!!,
+            0.001
+        )
+    }
+
+    @Test
+    fun amount_adYuanSuffixNeverWins() {
+        // 支付宝成功页下方整屏广告：「29.9元 …」「满30元可用」都不能当实付
+        val r = OcrHelper.parseScreenLines(
+            listOf("支付成功", "哒哒", "1000.00", "29.9元 益生菌美白去牙渍牙膏", "满30元可用")
+        )
+        assertEquals(1000.0, r.amount!!, 0.001)
+    }
+
+    @Test
+    fun merchant_wechatSuccessPageAboveAmount() {
+        // 微信成功页没有「收款方」标签，商户名就在大字金额上一行
+        assertEquals(
+            "轻喜职校",
+            OcrHelper.parseScreenLines(listOf("支付成功", "轻喜职校", "¥600.00", "完成")).merchant
+        )
+    }
+
+    @Test
+    fun payment_labelValueBeatsStrayBrandWord() {
+        // 页面里飘着「微信」字样时，付款方式标签的值优先
+        val r = OcrHelper.parseScreenLines(listOf("领微信红包", "支付成功", "¥1000.00", "付款方式 账户余额"))
+        assertEquals("支付宝", r.paymentMethod)
+    }
+
+    @Test
+    fun payment_skipsSiblingLabel() {
+        // 「付款方式」下一行是「交易方式」这种兄弟标签时要继续往下找值
+        assertEquals(
+            "银行卡",
+            OcrHelper.parseScreenLines(listOf("付款方式", "交易方式", "储蓄卡(8823)")).paymentMethod
+        )
+    }
+
+    @Test
+    fun location_supermarketMerchantNotCity() {
+        // 「永辉超市」行尾的「市」是店名用字，不能当地理位置
+        val r = OcrHelper.parseScreenLines(listOf("支付成功", "永辉超市", "¥88.00"))
+        assertEquals("永辉超市", r.merchant)
+        assertNull(r.location)
+    }
 }

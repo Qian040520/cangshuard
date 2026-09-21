@@ -100,10 +100,22 @@ object OcrHelper {
             .map { OcrLine(it.text, it.boundingBox) }
         if (lines.isEmpty()) return OcrResult()
         return try {
-            parseLines(lines)
+            parseLines(lines, bitmap.height)
         } catch (e: Throwable) {
             OcrResult()
         }
+    }
+
+    /**
+     * 状态栏噪声：图片顶部窄带里的时间 / 运营商 / 电量碎片。
+     * iOS 截图从微信聊天里点开支付宝时，状态栏左上角会写「微信」，
+     * 整段文本匹配会把支付方式误判成微信（2026-09-22 真机实测）。
+     * 带金额的行一律保留，避免裁掉贴顶的凭证。
+     */
+    private fun isStatusBarNoise(line: OcrLine, imageHeight: Int): Boolean {
+        val box = line.box ?: return false
+        if (box.top > imageHeight * 0.06f) return false
+        return !Regex("""[¥￥]\s*[-−–]?\d|\d+[.．。]\d{1,2}""").containsMatchIn(line.text)
     }
 
     /**
@@ -115,13 +127,21 @@ object OcrHelper {
         OcrResult()
     }
 
-    internal fun parseLines(lines: List<OcrLine>): OcrResult {
-        val rawText = lines.joinToString("\n") { it.text }
+    /**
+     * 行 → 字段。
+     * @param imageHeight 截图高度，用于圈定顶部状态栏窄带；
+     *                    缺省时用所有行的最大 bottom 近似（跑批/单测路径）。
+     */
+    internal fun parseLines(lines: List<OcrLine>, imageHeight: Int? = null): OcrResult {
+        val height = imageHeight ?: lines.maxOfOrNull { it.box?.bottom ?: 0 } ?: 0
+        val kept = if (height > 0) lines.filterNot { isStatusBarNoise(it, height) } else lines
+        val rawText = kept.joinToString("\n") { it.text }
         val normText = normalize(rawText)
+        val amount = extractAmount(rawText) ?: extractAmountFromLines(kept)
         return OcrResult(
-            amount = extractAmount(rawText) ?: extractAmountFromLines(lines),
-            merchant = extractMerchantAll(lines, normText),
-            paymentMethod = extractPayment(normText),
+            amount = amount,
+            merchant = extractMerchantAll(kept, normText, amount),
+            paymentMethod = extractPayment(kept, normText),
             dateMs = extractDate(rawText),
             location = extractLocation(rawText)
         )
@@ -134,7 +154,8 @@ object OcrHelper {
      * ① 标签锚定优先——「实付款 / 付款金额 / 合计」等强标签后的金额，
      *    避免优惠券页「商品 ¥30 / 优惠 -¥5 / 实付 ¥25」错取第一个 ¥
      * ② ¥/￥ 前缀（含前后负号、OCR 散落空格）
-     * ③ 「xx 元」后缀
+     * ③ 「xx 元」后缀：要求金额在行尾，且跳过营销行
+     *    （支付宝成功页下方一整屏广告，「29.9元 益生菌牙膏」「满30元可用」会被当成实付）
      * ④ 负号小数兜底（支付宝账单「-25.00」大字；要求带小数点，防吞日期「2026-09」）
      */
     private fun extractAmount(text: String): Double? {
@@ -148,16 +169,24 @@ object OcrHelper {
         ).find(text)?.let { m ->
             amountValue(m.groupValues[1])?.let { return it }
         }
-        Regex(
-            """([0-9][0-9, ]*(?:[.．。] ?[0-9 ]{0,2})?)\s*元"""
-        ).find(text)?.let { m ->
-            amountValue(m.groupValues[1])?.let { return it }
-        }
+        val yuanSuffix = Regex(
+            """(?:消费|共计|合计|实付|应付|支付|金额)?[：:·•\s]*[-−–]?([0-9][0-9, ]*(?:[.．。] ?[0-9 ]{0,2})?)\s*元\s*$"""
+        )
+        text.lineSequence()
+            .filterNot { adNoiseRegex.containsMatchIn(it) }
+            .forEach { line ->
+                yuanSuffix.find(line)?.let { m ->
+                    amountValue(m.groupValues[1])?.let { return it }
+                }
+            }
         Regex("""[-−–]\s*([0-9][0-9,]*[.．。][0-9]{1,2})""").find(text)?.let { m ->
             amountValue(m.groupValues[1])?.let { return it }
         }
         return null
     }
+
+    /** 营销 / 推荐位行：出现在凭证页下半屏，价格不是本次实付 */
+    private val adNoiseRegex = Regex("""(领|赠|红包|积分|优惠|免费|兑|可用|满\d|折扣|金币)""")
 
     /** 金额串归一化：去千分位逗号、OCR 散落空格、全角小数点；>0 且 <10 亿才有效 */
     private fun amountValue(raw: String): Double? {
@@ -193,8 +222,9 @@ object OcrHelper {
         }
         for (raw in texts) {
             val line = raw.trim()
+            // 行首允许 0~3 个装饰符：ML Kit 会把大字「¥」读成「*」，只卡 ¥/负号会整页丢金额
             Regex(
-                """^[-−–]?\s*[¥￥]?\s*[-−–]?\s*([0-9][0-9,]*[.．。] ?[0-9]{1,2})\s*元?$"""
+                """^[^\p{Alnum}\u4e00-\u9fa5]{0,3}\s*[-−–]?\s*([0-9][0-9,]*[.．。] ?[0-9]{1,2})\s*元?$"""
             ).find(line)?.let { m ->
                 amountValue(m.groupValues[1])?.let { return it }
             }
@@ -214,8 +244,12 @@ object OcrHelper {
         """^(?:商户全称|商户名称|商家名称|收款方|收款人|交易对方|对方名称|收款账户|收款单位)[：:·•\s]+([^\n]{2,24})$"""
     )
 
-    /** 商户总入口：① 标签同行值 ② 付款句式 ③ 坐标右侧配对 ④ 标签下一行（跳过金额噪声） */
-    private fun extractMerchantAll(lines: List<OcrLine>, normText: String): String? {
+    /** 商户总入口：① 标签同行值 ② 付款句式 ③ 坐标右侧配对 ④ 标签下一行 ⑤ 贴着金额的无标签版式 */
+    private fun extractMerchantAll(
+        lines: List<OcrLine>,
+        normText: String,
+        amount: Double?,
+    ): String? {
         // ① 标签与值同行（无跨行错位风险，最可靠）
         normText.lineSequence().forEach { line ->
             merchantLabelInlineRegex.find(line)?.let { m ->
@@ -225,14 +259,16 @@ object OcrHelper {
         // ② 明确句式：「付款给X」「向X付款」
         extractMerchantPhrases(normText)?.let { return it }
         // ③ 坐标配对：标签行右侧同一水平线的行（微信/支付宝左右两列布局）
+        //    右侧可能有多个候选（「收款方」右边既有名字也有下一行的值），按 x 从小到大逐个试，
+        //    第一个通不过 cleanName 的不能直接放弃（实测会把「余额宝(转出资金付款)」挡掉真名）
         for (i in lines.indices) {
             if (merchantLabelRegex.matches(normalize(lines[i].text))) {
-                pairedRight(i, lines)?.let { raw ->
+                pairedRightCandidates(i, lines).forEach { raw ->
                     cleanName(raw)?.let { return it }
                 }
             }
         }
-        // ④ 相邻行回退（无坐标路径）：标签下一行，跳过金额/日期噪声行
+        // ④ 相邻行回退（无坐标路径）：标签下一行，跳过金额/日期/其他字段标签噪声
         for (i in lines.indices) {
             if (merchantLabelRegex.matches(normalize(lines[i].text))) {
                 for (j in 1..3) {
@@ -243,6 +279,8 @@ object OcrHelper {
                 }
             }
         }
+        // ⑤ 「支付成功」页无标签版式：商户名靠与金额的空间关系定位
+        merchantNearAmount(lines, amount)?.let { return it }
         return null
     }
 
@@ -257,28 +295,90 @@ object OcrHelper {
         return null
     }
 
-    /** 坐标右侧配对：候选行需在标签行右侧（x 左界 ≥ 标签右界-8）且垂直中心差 ≤ 3 倍最大行高 */
-    private fun pairedRight(labelIdx: Int, lines: List<OcrLine>): String? {
-        val lb = lines[labelIdx].box ?: return null
+    /** 坐标右侧候选：标签行右侧同一水平线的行，按 x 由近到远排（左列标签 → 右列值布局） */
+    private fun pairedRightCandidates(labelIdx: Int, lines: List<OcrLine>): List<String> {
+        val lb = lines[labelIdx].box ?: return emptyList()
         return lines.withIndex()
             .filter { (i, l) ->
                 i != labelIdx && l.box != null && l.box!!.left >= lb.right - 8 &&
                     abs(l.box!!.centerY() - lb.centerY()) <=
                     maxOf(lb.height(), l.box!!.height()) * 3f
             }
-            .minByOrNull { it.value.box!!.left }
-            ?.value?.text
+            .sortedBy { it.value.box!!.left }
+            .map { it.value.text }
     }
 
-    /** 金额 / 日期 / 订单号等噪声行（标签下方扫值时跳过） */
+    /**
+     * 无标签版式的商户名（微信/支付宝「支付成功」页只写名字不写「收款方」）：
+     * ① 大字金额正上方、水平重叠的那一行 —— 微信「轻喜职校 / ¥600.00」
+     * ② 与同值金额同一水平线且居左的行 —— 支付宝「哒哒 …… ¥1000.00」
+     * 无坐标（无障碍一键记账路径）退化为「金额行的上一行」。
+     */
+    private fun merchantNearAmount(lines: List<OcrLine>, amount: Double?): String? {
+        if (amount == null) return null
+        val amountIdx = lines.indices.filter { lineValueOf(lines[it].text) == amount }
+        if (amountIdx.isEmpty()) return null
+        if (lines.all { it.box == null }) {
+            return lines.getOrNull(amountIdx.first() - 1)?.text?.let { cleanName(it) }
+        }
+        // ① 正上方最近行（间距不超过 3 倍金额行高，避免抓到页头的「支付成功」）
+        val above = amountIdx.mapNotNull { i ->
+            val a = lines[i].box ?: return@mapNotNull null
+            lines.withIndex()
+                .filter { (j, l) ->
+                    j != i && l.box != null &&
+                        l.box!!.bottom in (a.top - a.height() * 3f).toInt()..(a.top + 2) &&
+                        horizontalOverlap(l.box!!, a) >= 0.4f
+                }
+                .maxByOrNull { it.value.box!!.bottom }
+                ?.value?.text
+        }.firstNotNullOfOrNull { cleanName(it) }
+        above?.let { return it }
+        // ② 同排居左：找到「值等于金额」的行，取它左边同一水平线上最靠右的那一行
+        val left = amountIdx.mapNotNull { i ->
+            val a = lines[i].box ?: return@mapNotNull null
+            lines.withIndex()
+                .filter { (j, l) ->
+                    j != i && l.box != null && l.box!!.right <= a.left + 2 &&
+                        abs(l.box!!.centerY() - a.centerY()) <= maxOf(a.height(), l.box!!.height()) * 1.5f
+                }
+                .maxByOrNull { it.value.box!!.right }
+                ?.value?.text
+        }.firstNotNullOfOrNull { cleanName(it) }
+        return left
+    }
+
+    /** 行内最后一个数字（用于把「¥1000.00」「Y 1000.00」这类行与已识别金额对齐） */
+    private fun lineValueOf(text: String): Double? =
+        Regex("""[0-9][0-9,]*[.．。]?[0-9]{0,2}""").findAll(text).lastOrNull()
+            ?.groupValues?.get(0)?.let { amountValue(it) }
+
+    private fun horizontalOverlap(a: Rect, b: Rect): Float {
+        val inter = minOf(a.right, b.right) - maxOf(a.left, b.left)
+        val narrow = minOf(a.width(), b.width()).coerceAtLeast(1)
+        return (if (inter < 0) 0 else inter) / narrow.toFloat()
+    }
+
+    /** 金额 / 日期 / 订单号 / 其他字段标签等噪声行（标签下方扫值时跳过） */
     private fun isNoiseLine(line: String): Boolean {
-        val t = line.trim()
+        val t = normalize(line).trim()
         if (t.isEmpty()) return true
         if (Regex("""^[-−–\s]*[¥￥]?[\d,.\s]+元?$""").matches(t)) return true
         if (Regex("""\d{4}[-/年]\d{1,2}""").containsMatchIn(t)) return true
         if (Regex("""(订单号|单号|编号|流水号)""").containsMatchIn(t)) return true
+        // 左右两列布局下「收款方」的下一行往往是「付款方式」这类兄弟标签，不能当值
+        if (fieldLabelRegex.matches(t)) return true
         return false
     }
+
+    /** 付款方式类标签（整行只有标签），值是渠道名；「付款时间」不在此列 */
+    private val paymentLabelRegex = Regex("""^(?:付款方式|付款渠道|支付渠道|交易方式|支付方式)$""")
+
+    /** 凭证页的字段标签（整行只有标签），值在同排右侧或下一行 */
+    private val fieldLabelRegex = Regex(
+        "^(?:付款方式|付款渠道|支付渠道|交易方式|支付方式|付款时间|支付时间|交易时间|下单时间|" +
+            "收款方|收款人|商户|商品说明|服务说明|服务内容|账单详情|当前状态|地点|位置|备注|账户|币种)$"
+    )
 
     /** 商户名清理：去装饰符；纯数字/金额/日期/订单号/状态词/支付方式值视为无效 */
     private fun cleanName(raw: String): String? {
@@ -301,14 +401,60 @@ object OcrHelper {
 
     // ---------------- 支付方式 / 日期 / 位置 ----------------
 
-    /** 支付方式：页面标识（微信/支付宝）优先，其次付款方式的值（零钱→微信、余额宝/花呗→支付宝） */
-    private fun extractPayment(normText: String): String? = when {
-        normText.contains("微信") -> "微信"
-        normText.contains("支付宝") || normText.contains("Alipay") -> "支付宝"
-        normText.contains("零钱") -> "微信"
-        normText.contains("余额宝") || normText.contains("余额") || normText.contains("花呗") -> "支付宝"
-        normText.contains("银行卡") || normText.contains("储蓄卡") || normText.contains("信用卡") || normText.contains("银行") -> "银行卡"
-        normText.contains("现金") -> "现金"
+    /**
+     * 支付方式：
+     * ① 先认「付款方式 / 交易方式」标签的值（零钱→微信、余额宝/账户余额→支付宝、卡→银行卡），
+     *    这是页面上最强的证据；
+     * ② 再退回页面标识词（微信/支付宝…）。
+     * 顺序不能反：支付宝成功页顶部状态栏可能写着「微信」（从聊天里点开），
+     * 广告位里也会出现「支付宝积分」，只按关键词优先级会选错（2026-09-22 真机实测）。
+     */
+    private fun extractPayment(lines: List<OcrLine>, normText: String): String? {
+        paymentLabelValue(lines)?.let { return it }
+        return paymentFromBrandWords(normText)
+    }
+
+    /** 「付款方式」标签的值：同行写法 → 坐标右侧 → 下一行（无坐标路径） */
+    private fun paymentLabelValue(lines: List<OcrLine>): String? {
+        for (i in lines.indices) {
+            val t = normalize(lines[i].text).trim()
+            Regex("""^(?:付款方式|付款渠道|支付渠道|交易方式|支付方式)[：:·•\s]+(.+)$""").find(t)?.let { m ->
+                paymentFromValue(m.groupValues[1])?.let { return it }
+            }
+            if (!paymentLabelRegex.matches(t)) continue
+            if (lines[i].box != null) {
+                pairedRightCandidates(i, lines).forEach { raw ->
+                    paymentFromValue(normalize(raw))?.let { return it }
+                }
+            } else {
+                for (j in 1..2) {
+                    val next = lines.getOrNull(i + j)?.text?.trim() ?: break
+                    if (isNoiseLine(next)) continue
+                    paymentFromValue(normalize(next))?.let { return it }
+                    break
+                }
+            }
+        }
+        return null
+    }
+
+    /** 付款方式的值 → 渠道；纯数字（余额金额）不算值 */
+    private fun paymentFromValue(raw: String): String? {
+        val v = raw.trim()
+        if (v.isEmpty()) return null
+        if (Regex("""^[\d,.]+\s*元?$""").matches(v)) return null
+        return paymentFromBrandWords(v)
+    }
+
+    private fun paymentFromBrandWords(text: String): String? = when {
+        text.contains("微信") -> "微信"
+        text.contains("支付宝") || text.contains("Alipay") -> "支付宝"
+        text.contains("零钱") -> "微信"
+        text.contains("余额宝") || text.contains("余额") || text.contains("花呗") -> "支付宝"
+        text.contains("银行卡") || text.contains("储蓄卡") || text.contains("信用卡") ||
+            text.contains("银行") -> "银行卡"
+        text.contains("云闪付") -> "云闪付"
+        text.contains("现金") -> "现金"
         else -> null
     }
 
@@ -373,7 +519,11 @@ object OcrHelper {
             RegexOption.MULTILINE
         ).find(text)?.let {
             val loc = it.groupValues[0].trim()
-            if (loc.isNotBlank()) return loc
+            // 「永辉超市」「…超市(科兴店)」行尾的「市」是店名用字，不是行政区划；
+            // 只有带省/自治区前缀，或「市」后还跟着区县路号的才算位置
+            val isRegion = loc.contains("省") || loc.contains("自治区") || loc.contains("自治州") ||
+                Regex("""市[\u4e00-\u9fa5]{1,10}(?:区|县|镇|路|街|道|巷|号)""").containsMatchIn(loc)
+            if (loc.isNotBlank() && isRegion) return loc
         }
         return null
     }

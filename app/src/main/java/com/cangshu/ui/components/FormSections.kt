@@ -42,7 +42,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.cangshu.ui.theme.CangshuTokens
@@ -94,18 +97,22 @@ fun SectionTitle(
 }
 
 /**
- * 必填标签：红色 * 加粗在标题前方 + 字段名
+ * 必填标签：字段名 + 红色 *（iOS 习惯星号后置）。
+ *
+ * 必须是**一个** Text：拆成「 *」+「金额」两个 TextView 会让无障碍读成「* 金额」，
+ * 也让 `onNodeWithText("金额 *")` 这类选择器全部落空——UI 用例从 v1.0.1 起就一直没跑到这几个字段。
  */
 @Composable
 fun RequiredLabel(text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = " *",
-            color = MaterialTheme.colorScheme.error,
-            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold)
-        )
-        Text(text)
-    }
+    val errorColor = MaterialTheme.colorScheme.error
+    Text(
+        buildAnnotatedString {
+            append(text)
+            withStyle(SpanStyle(color = errorColor, fontWeight = FontWeight.Bold)) {
+                append(" *")
+            }
+        }
+    )
 }
 
 /**
