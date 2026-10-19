@@ -341,4 +341,28 @@ class OcrHelperTest {
         assertEquals("永辉超市", r.merchant)
         assertNull(r.location)
     }
+
+    // ---- 2026-10-19 真机第二轮反馈：微信转账截图读不到金额 ----
+
+    @Test
+    fun amount_yuanGlyphMisreadAsLetterY() {
+        // 同一张支付宝截图：600px 档 ML Kit 读成「¥1000.00」，1206px 全分辨率读成「y1000.00」。
+        // 字母 y 是合法字符，光放行首装饰符过不了，整页金额就丢了
+        val r = OcrHelper.parseScreenLines(
+            listOf("支付成功", "哒哒", "y1000.00", "付款方式", "账户余额")
+        )
+        assertEquals(1000.0, r.amount!!, 0.001)
+        assertEquals("哒哒", r.merchant)
+    }
+
+    @Test
+    fun merchant_paymentValueWithOcrTypoSkipped() {
+        // 「余额宝」被读成「余领宝」时不能当商户名，要继续往下找真名
+        assertEquals(
+            "明新(**新)",
+            OcrHelper.parseScreenLines(
+                listOf("转账成功", "¥100.00", "收款方", "余领宝(转出资金付款)", "明新(**新)")
+            ).merchant
+        )
+    }
 }

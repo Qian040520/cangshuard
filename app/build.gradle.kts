@@ -23,8 +23,8 @@ android {
         applicationId = "com.cangshu"
         minSdk = 26
         targetSdk = 37
-        versionCode = 10
-        versionName = "1.0.8.1"
+        versionCode = 11
+        versionName = "1.0.8.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

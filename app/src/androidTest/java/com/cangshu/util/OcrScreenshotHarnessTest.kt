@@ -66,7 +66,8 @@ class OcrScreenshotHarnessTest {
             dumpRawLines(img.name, bmp)
 
             val t0 = System.currentTimeMillis()
-            val r = OcrHelper.recognize(bmp)
+            // 与生产同一条路径：快档 + 认不出金额时的全分辨率补跑
+            val r = OcrHelper.recognizeFromUri(ctx, Uri.fromFile(img))
             val cost = System.currentTimeMillis() - t0
             val date = r.dateMs?.let { df.format(Date(it)) }
 
@@ -75,6 +76,20 @@ class OcrScreenshotHarnessTest {
                 "RESULT ${img.name} 耗时${cost}ms amount=${r.amount} merchant=${r.merchant} " +
                     "pay=${r.paymentMethod} date=$date loc=${r.location}"
             )
+
+            // 单独把「全分辨率那一档」也打一遍：两档策略只在快档失败时才补跑，
+            // 但排查识别差异要看的是每一档各自读到什么
+            runCatching {
+                val full = OcrHelper.decode(ctx, Uri.fromFile(img), 3200)
+                if (full != null) {
+                    val rf = OcrHelper.recognize(full)
+                    Log.d(
+                        "OcrHarness",
+                        "RESULT-FULL ${img.name} ${full.width}x${full.height} amount=${rf.amount} " +
+                            "merchant=${rf.merchant} pay=${rf.paymentMethod}"
+                    )
+                }
+            }
 
             val exp = expectations[img.name] ?: return@forEach
             expectField(mismatches, img.name, "金额", exp.amount, r.amount?.toString())

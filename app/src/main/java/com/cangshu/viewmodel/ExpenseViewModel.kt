@@ -17,6 +17,7 @@ import com.cangshu.domain.BillFilterMode
 import com.cangshu.domain.BillSortRule
 import com.cangshu.util.ImageStorage
 import com.cangshu.util.OcrHelper
+import com.cangshu.util.OcrResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -138,20 +139,18 @@ class ExpenseViewModel(
             }
             val ocr = withContext(Dispatchers.IO) {
                 try {
-                    val bitmap = OcrHelper.decode(context, uri)
-                    val result = bitmap?.let { OcrHelper.recognize(it) }
-                    bitmap?.recycle()
-                    result
+                    // 两档分辨率识别（快档认不出金额就全分辨率补跑），见 OcrHelper.recognizeFromUri
+                    OcrHelper.recognizeFromUri(context, uri)
                 } catch (e: Throwable) {
-                    null
+                    OcrResult()
                 }
             }
             ocrDraft.value = OcrDraft(
-                amount = ocr?.amount,
-                merchant = ocr?.merchant,
-                location = ocr?.location,
-                paymentMethod = ocr?.paymentMethod,
-                dateMs = ocr?.dateMs,
+                amount = ocr.amount,
+                merchant = ocr.merchant,
+                location = ocr.location,
+                paymentMethod = ocr.paymentMethod,
+                dateMs = ocr.dateMs,
                 snapshotPath = path
             )
             if (path != null) {

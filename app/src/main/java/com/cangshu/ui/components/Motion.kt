@@ -31,7 +31,9 @@ import kotlinx.coroutines.delay
 fun rememberListEntrance(itemCount: Int): Boolean {
     var animating by remember { mutableStateOf(true) }
     LaunchedEffect(itemCount) {
-        if (itemCount > 0) {
+        // 只在入场期还开着时计时：不加这个守卫，每新增一条账单都会重新 arm 一次
+        // 700ms 协程，连续记几笔就是白白多跑一轮动画状态机
+        if (animating && itemCount > 0) {
             delay(700)
             animating = false
         }
@@ -42,10 +44,15 @@ fun rememberListEntrance(itemCount: Int): Boolean {
 /**
  * 单个列表项的入场效果（配合 rememberListEntrance 使用）：
  * active=true 时从下方 16dp / alpha 0 淡入，延迟按 index 错峰（前 8 项）；
- * active=false 直接呈现（滚入的新项、或入场期已结束）。
+ * active=false 直接返回裸 Modifier（滚入的新项、或入场期已结束）。
  */
 @Composable
 fun Modifier.listEntrance(index: Int, active: Boolean): Modifier {
+    // 入场窗口之外不建动画状态、不挂 graphicsLayer —— 长列表滚动时每张卡都要
+    // 两个 animateXAsState + 一层 graphicsLayer，是真机滚动掉帧的一部分。
+    // active 翻 false 时最长的一条（280ms 时长 + 前 8 项 40ms×7 错峰 = 560ms）
+    // 早已跑完，700ms 的窗口留了余量，不会出现半途跳变。
+    if (!active) return this
     var shown by remember(active) { mutableStateOf(!active) }
     LaunchedEffect(active) {
         if (active) shown = true

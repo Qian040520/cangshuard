@@ -42,6 +42,10 @@ object OcrHelper {
     /** 一行识别文本 + 坐标框（无障碍路径无坐标，box 为 null） */
     data class OcrLine(val text: String, val box: Rect?)
 
+    /** 解码长边上限：快档（常规截图一次过）与补跑档（全分辨率，见 [recognizeFromUri]） */
+    private const val DECODE_PRIMARY_SIDE = 1600
+    private const val DECODE_FULL_SIDE = 3200
+
     /** ML Kit 高频错字归一化（只用于标签/关键词判定，捕获的值保留原文） */
     private val typos = listOf(
         "歉" to "款",   // 收歉方 → 收款方
@@ -54,14 +58,29 @@ object OcrHelper {
         "佘" to "余"
     )
 
-    private fun normalize(text: String): String =
-        typos.fold(text) { acc, (from, to) -> acc.replace(from, to) }
+    private fun normalize(text: String): String {
+        var t = typos.fold(text) { acc, (from, to) -> acc.replace(from, to) }
+        fuzzyWords.forEach { (re, to) -> t = t.replace(re, to) }
+        return t
+    }
 
     /**
-     * 从图片 URI 解码 Bitmap（按需采样压缩，防止大图 OOM）
-     * 最大边不超过约 1600px（OCR 精度足够）
+     * 整词形近字兜底：「余额宝」被读成「余领宝 / 余颇宝 / 余額宝」时，
+     * 单字错字表补不全（领/颇/颜/颖都是合法字），而它一旦漏网就会被当成商户名
+     * （真机实测：全分辨率支付宝转账截图的商户位填进了「余领宝(转出资金付款)」）。
      */
-    fun decode(context: Context, uri: Uri): Bitmap? {
+    private val fuzzyWords = listOf(
+        Regex("""余[领颇颜颖額類]宝""") to "余额宝",
+    )
+
+    /**
+     * 从图片 URI 解码 Bitmap（按需采样压缩，防止大图 OOM）。
+     *
+     * @param maxSide 长边上限。默认 [DECODE_PRIMARY_SIDE]（快档）；
+     *   [recognizeFromUri] 在认不出金额时会用 [DECODE_FULL_SIDE] 补跑一次，
+     *   因为 ML Kit 在不同缩放下读到的字符并不相同（见那里的实测说明）。
+     */
+    fun decode(context: Context, uri: Uri, maxSide: Int = DECODE_PRIMARY_SIDE): Bitmap? {
         return try {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             context.contentResolver.openInputStream(uri)?.use {
@@ -70,7 +89,7 @@ object OcrHelper {
             val w = bounds.outWidth
             val h = bounds.outHeight
             var sample = 1
-            while (w / sample > 1600 || h / sample > 1600) sample *= 2
+            while (w / sample > maxSide || h / sample > maxSide) sample *= 2
             val opts = BitmapFactory.Options().apply { inSampleSize = sample }
             context.contentResolver.openInputStream(uri)?.use {
                 BitmapFactory.decodeStream(it, null, opts)
@@ -79,6 +98,42 @@ object OcrHelper {
             null
         }
     }
+
+    /**
+     * 从相册 URI 识别付款截图：先跑快的降采样档，**金额或商户缺一项就用全分辨率补跑一次**。
+     *
+     * 依据是同一张支付宝截图的真机/模拟器实测：600px 档 ML Kit 读到「¥1000.00」，
+     * 1206px 档读到「y1000.00」——大字货币符号的识别结果跟缩放强相关，
+     * 单档必然各有漏网，这正是用户反馈「付多少钱看不到」的直接原因。
+     * 反过来中文商户名是全分辨率读得更准（「轻喜职校」在低档被读成「轻喜駅校」），
+     * 所以补跑结果按字段覆盖快档，缺什么补什么。两档都跑只在有缺口时发生。
+     */
+    suspend fun recognizeFromUri(context: Context, uri: Uri): OcrResult {
+        var best = OcrResult()
+        for (side in intArrayOf(DECODE_PRIMARY_SIDE, DECODE_FULL_SIDE)) {
+            val bmp = decode(context, uri, side) ?: continue
+            val longest = maxOf(bmp.width, bmp.height)
+            val parsed = try {
+                recognize(bmp)
+            } finally {
+                bmp.recycle()
+            }
+            best = merge(best, parsed)
+            if (best.amount != null && best.merchant != null) return best
+            // 第一档就已经是原图（没被降采样），再跑一遍同样的位图没有意义
+            if (side == DECODE_PRIMARY_SIDE && longest <= DECODE_PRIMARY_SIDE) break
+        }
+        return best
+    }
+
+    /** 合并两档结果：后跑的高分辨率档优先，只补前一档缺的字段 */
+    private fun merge(earlier: OcrResult, later: OcrResult) = OcrResult(
+        amount = later.amount ?: earlier.amount,
+        merchant = later.merchant ?: earlier.merchant,
+        paymentMethod = later.paymentMethod ?: earlier.paymentMethod,
+        dateMs = later.dateMs ?: earlier.dateMs,
+        location = later.location ?: earlier.location,
+    )
 
     /** 识别付款截图并提取记账字段（保留 ML Kit 行结构与坐标，供空间配对） */
     suspend fun recognize(bitmap: Bitmap): OcrResult {
@@ -221,10 +276,15 @@ object OcrHelper {
             }
         }
         for (raw in texts) {
+            // 行首装饰符：ML Kit 会把大字「¥」读成「*」；
+            // 另外字母形态的误读要单独剥 —— 全分辨率支付宝截图实测读成「y1000.00」，
+            // y 是合法字母，光靠「非字母数字」那条过不了，整页金额就丢了
             val line = raw.trim()
-            // 行首允许 0~3 个装饰符：ML Kit 会把大字「¥」读成「*」，只卡 ¥/负号会整页丢金额
+                .replaceFirst(Regex("""^[^\p{Alnum}\u4e00-\u9fa5]{0,3}"""), "")
+                .replaceFirst(Regex("""^[yYvV¥￥]\s*"""), "")
+                .trim()
             Regex(
-                """^[^\p{Alnum}\u4e00-\u9fa5]{0,3}\s*[-−–]?\s*([0-9][0-9,]*[.．。] ?[0-9]{1,2})\s*元?$"""
+                """^[-−–]?\s*[¥￥]?\s*[-−–]?\s*([0-9][0-9,]*[.．。] ?[0-9]{1,2})\s*元?$"""
             ).find(line)?.let { m ->
                 amountValue(m.groupValues[1])?.let { return it }
             }
@@ -274,8 +334,9 @@ object OcrHelper {
                 for (j in 1..3) {
                     val next = lines.getOrNull(i + j)?.text ?: break
                     if (isNoiseLine(next)) continue
+                    // 通不过 cleanName 的（比如「余领宝(转出资金付款)」这种被误读的支付方式值）
+                    // 不能就此收手，继续往下找真正的名字行
                     cleanName(next)?.let { return it }
-                    break
                 }
             }
         }

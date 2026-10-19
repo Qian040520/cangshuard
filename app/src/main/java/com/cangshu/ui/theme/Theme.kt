@@ -15,12 +15,17 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.size.Precision
 import com.cangshu.ui.components.LocalLiquidGlassState
 import dev.chrisbanes.haze.ExperimentalHazeApi
 import dev.chrisbanes.haze.hazeSource
@@ -233,6 +238,15 @@ fun segmentThumbFill(): Color =
 fun glassSeparator(): Color =
     if (LocalIsDark.current) GlassSeparatorDark else GlassSeparatorLight
 
+/**
+ * 弹窗表面：iOS 的 sheet 是不透光的抬升层（浅色纯白 / 深色卡片灰 #2C2C2E）。
+ * 刻意不给半透明 —— 透明弹窗会让窗口 surface 每帧留内容，关闭后出现方形残影，
+ * 圆角外也会闪出未按形状裁的底色（见 CangshuSheet）。
+ */
+@Composable
+fun sheetSurface(): Color =
+    if (LocalIsDark.current) DarkSecondarySystemBackground else Color.White
+
 /** 玻璃描边（1dp 亮边，托出磨砂轮廓） */
 @Composable
 fun glassEdge(): Color = if (LocalIsDark.current) GlassEdgeDark else GlassEdgeLight
@@ -253,6 +267,7 @@ fun GradientBackground(
     val hazeState = rememberHazeState()
     val background = BackgroundState.config
     val wallpaper = background.effectiveImagePath()
+    val blurPx = with(LocalDensity.current) { background.blurDp.dp.toPx() }
     val presetColor = BackgroundPrefs.PRESET_COLORS
         .getOrElse(background.colorIndex) { BackgroundPrefs.PRESET_COLORS.first() }
 
@@ -270,17 +285,17 @@ fun GradientBackground(
                 BackgroundType.COLOR ->
                     Box(Modifier.matchParentSize().background(presetColor))
                 BackgroundType.IMAGE -> if (wallpaper != null) {
-                    coil3.compose.AsyncImage(
-                        model = wallpaper,
+                    // 壁纸糊味改成「解码期降采样 + 放大」：原来每帧对全屏图层跑一次
+                    // RenderEffect 模糊，是实机掉帧的主因之一。降采样后再双线性放大
+                    // 得到的等效模糊，在压暗纱罩与卡片之下和高斯几乎分不出来，运行时零成本。
+                    AsyncImage(
+                        model = wallpaperRequest(wallpaper, blurPx),
                         contentDescription = null,
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                        // 毛玻璃感（QQ 音乐式）：blur 需要 API 31+，低版本自动退化为原图不崩溃。
-                        // scale(1.15) overscan：blur 在图层边缘会向内采样透明区造成脏边/块状伪影，
-                        // 放大后把边缘衰减区推出可视范围（壁纸本就是 Crop 裁切，轻微放大无损观感）
+                        // 轻微 overscan：放大后边缘的钳影推出可视范围（壁纸本就 Crop 裁切）
                         modifier = Modifier
                             .matchParentSize()
-                            .blur(background.blurDp.dp)
-                            .scale(1.15f)
+                            .scale(1.06f)
                     )
                 }
                 BackgroundType.DEFAULT -> Unit
@@ -296,6 +311,32 @@ fun GradientBackground(
         }
         CompositionLocalProvider(LocalLiquidGlassState provides hazeState) {
             content()
+        }
+    }
+}
+
+/**
+ * 壁纸请求：把「模糊」从每帧渲染挪到解码期。
+ *
+ * 目标 σ(px) ≈ 0.577 × 模糊半径(px)（RenderEffect 半径→σ 的实测换算），
+ * 而缩小 k 倍再双线性放大的等效 σ ≈ 0.6k，反解 k 后按 1080px 参考宽换算解码边长；
+ * Coil 实际按 2 的幂降采样，所以这里只求量级正确、不做逐像素对齐。
+ * blurDp <= 1 时直接返回原图路径，保持清晰。
+ */
+@Composable
+private fun wallpaperRequest(source: String, blurPx: Float): Any {
+    val context = LocalContext.current
+    return remember(source, blurPx) {
+        if (blurPx <= 1f) {
+            source
+        } else {
+            val sample = (blurPx * 0.577f / 0.6f).coerceAtLeast(1f)
+            val side = (1080f / sample).toInt().coerceIn(16, 1080)
+            ImageRequest.Builder(context)
+                .data(source)
+                .size(side, side)
+                .precision(Precision.INEXACT)
+                .build()
         }
     }
 }

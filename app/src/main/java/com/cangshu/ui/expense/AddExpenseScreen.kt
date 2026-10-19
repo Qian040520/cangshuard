@@ -116,7 +116,19 @@ private fun AddExpenseForm(
 
     // OCR 快捷记账草稿：预填充表单字段，消费后清空
     val draft = remember { viewModel.ocrDraft.value }
-    LaunchedEffect(Unit) { viewModel.ocrDraft.value = null }
+    LaunchedEffect(Unit) {
+        viewModel.ocrDraft.value = null
+        // 识别失败不能静默：以前表单只是空着打开，用户分不清「没识别出来」和「没点到图」。
+        // 金额是必填项，缺它一定要说清楚，剩下的字段能填多少填多少。
+        if (draft != null && existing == null) {
+            when {
+                draft.amount == null && draft.merchant == null ->
+                    toast("没从这张截图里认出字段，请手动填写（图太暗或字太小时容易这样）")
+                draft.amount == null ->
+                    toast("认出了「${draft.merchant}」，但金额没读出来，请手动补一下")
+            }
+        }
+    }
 
     var isExpense by remember { mutableStateOf(existing?.isExpense ?: true) }
     var amount by remember { mutableStateOf(existing?.amount?.toString() ?: draft?.amount?.toString() ?: "") }

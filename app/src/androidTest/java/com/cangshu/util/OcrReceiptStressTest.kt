@@ -84,11 +84,17 @@ class OcrReceiptStressTest {
 
     // ---------------- 五种版式 ----------------
 
+    /**
+     * 大字货币符号的误读形态：真机实测同一张图 600px 档读成「¥1000.00」、
+     * 1206px 全分辨率档读成「y1000.00」，字母与符号都得当成正常输入来跑。
+     */
+    private fun currencyGlyph(): String = listOf("¥", "￥", "*", "", "y", "Y ")[rnd.nextInt(0, 6)]
+
     /** ① 微信支付成功页：只有「支付成功 / 商户名 / ¥金额 / 完成」 */
     private fun wechatSuccess(): Round {
         val m = merchants.random(rnd)
         val (amount, aText) = money()
-        val glyph = listOf("¥", "￥", "*", "")[rnd.nextInt(0, 4)]
+        val glyph = currencyGlyph()
         return Round(
             layout = "微信成功页",
             height = 2340,
@@ -125,7 +131,7 @@ class OcrReceiptStressTest {
                 line("微信", 30, 90, 120, 140),
                 line("00:48", 130, 50, 290, 110),
                 line("支付成功", 460, 260, 620, 310),
-                line("¥$aText", 280, 360, 800, 500),
+                line("${currencyGlyph()}$aText", 280, 360, 800, 500),
                 line(m, 60, 580, 260, 630),
                 line("Y $aText", 820, 585, 1030, 635),
                 line("付款方式", 60, 650, 210, 700),
@@ -141,6 +147,10 @@ class OcrReceiptStressTest {
     private fun alipayTransfer(): Round {
         val m = "明新(**" + rnd.nextInt(10, 99) + ")"
         val (amount, aText) = money()
+        // 「余额宝」的真机高频误读形态，全部都要被认成支付方式而不是商户名
+        val yue = listOf(
+            "余额宝(转出资金付款)", "余领宝(转出资金付款)", "余額宝(转出资金付款)", "余颇宝(转出资金付款)"
+        )[rnd.nextInt(0, 4)]
         return Round(
             layout = "支付宝转账页",
             height = 1920,
@@ -151,7 +161,7 @@ class OcrReceiptStressTest {
                 line("¥$aText", 147, 168, 388, 226),
                 line("收款方", 38, 284, 96, 303),
                 line("交易方式", 38, 325, 119, 344),
-                line("余额宝(转出资金付款)", 297, 325, 500, 344),
+                line(yue, 297, 325, 500, 344),
                 line(m, 405, 280, 497, 304),
                 line("立即通知收款人", 30, 386, 168, 404),
                 line("信息准确，对账无忧", 133, 482, 294, 500),

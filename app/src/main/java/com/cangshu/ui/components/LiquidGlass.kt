@@ -1,13 +1,8 @@
 package com.cangshu.ui.components
 
-import android.app.Activity
 import android.graphics.Bitmap
-import android.graphics.Rect
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.view.PixelCopy
-import android.view.WindowManager
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -17,11 +12,9 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,44 +23,28 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogWindowProvider
 import com.cangshu.ui.theme.Accent
 import com.cangshu.ui.theme.CardGlassFillDark
 import com.cangshu.ui.theme.CardGlassFillLight
@@ -77,7 +54,7 @@ import com.cangshu.ui.theme.PRESS_ALPHA
 import com.cangshu.ui.theme.PRESS_SCALE
 import com.cangshu.ui.theme.controlGlassFill
 import com.cangshu.ui.theme.pageBg
-import com.cangshu.ui.theme.systemFill
+import com.cangshu.ui.theme.sheetSurface
 import com.cangshu.ui.theme.textL1
 import com.cangshu.ui.theme.textL3
 import dev.chrisbanes.haze.ExperimentalHazeApi
@@ -88,8 +65,6 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.glass.GlassStyle
 import dev.chrisbanes.haze.glass.SurfaceProfile
 import dev.chrisbanes.haze.glass.hazeGlass
-import java.util.function.Consumer
-import kotlinx.coroutines.delay
 
 /**
  * 全局 Haze Glass 状态。GradientBackground 提供背景 source，MainScaffold 再给
@@ -146,10 +121,16 @@ private val GlassTier.opticsScale: Float
 /**
  * Apple 风格液态玻璃的统一入口。
  *
+ * **只有铬件走真折射**：`refractContent = true` 表示这件玻璃在 NavHost source 之外
+ * （底部导航栏、GlassBar 这类浮在内容上的容器），全 App 同屏最多 1–2 个，逐帧采样付得起。
+ * 页面内的卡片 / 胶囊 / 图标圆一律走 [staticFrostedGlass]：
+ * 真机反馈两件事 —— ① 列表每张卡一个实时采样层，一屏 7–10 层直接掉帧；
+ * ② haze 把采样到的背景画进图层的**矩形**边界，圆角靠着色器自己算，
+ * 页面切换与入场动画期间（alpha 动画还会强制生成矩形离屏层）矩形边框会露出来。
+ * 2026-10 用户真机验收后定下这个口径：卡片改静态材质，玻璃只留铬件。
+ *
  * Haze Glass 负责真实背景采样、边缘折射、深度模糊、Fresnel/镜面高光与色散；
  * 这里只保留中性材质参数：玻璃不染色，彩色只允许出现在主操作 / 选中态。
- * 拿不到 Haze source、形状不是 RoundedCornerShape、或设备渲染不出模糊时，
- * 整体改走 staticFrostedGlass 静态磨砂降级（规范「低端机降级为半透明白色背景」）。
  */
 @OptIn(ExperimentalHazeApi::class)
 @Composable
@@ -172,7 +153,7 @@ fun Modifier.liquidGlass(
         else -> Color.Unspecified
     }
 
-    if (hazeState == null || roundedShape == null || !BLUR_CAPABLE) {
+    if (hazeState == null || roundedShape == null || !BLUR_CAPABLE || !refractContent || !LIVE_GLASS_ENABLED) {
         return staticFrostedGlass(shape, isDark, prominent, tinted, glassFill)
     }
 
@@ -471,8 +452,14 @@ fun GlassIconButton(
 }
 
 /**
- * 全局液态玻璃 Sheet — 替代裸 ModalBottomSheet
- * 容器透明 + 窗口级真背景模糊（API 31+），内容坐在磨砂玻璃上
+ * 全局弹窗 —— 替代裸 ModalBottomSheet，12 个底部弹窗共用这一处，改这里就是全局生效。
+ *
+ * **不透光**：iOS 的 sheet 本身是「抬升层」，浅色纯白、深色卡片灰，不做半透明。
+ * 这里原先走「容器透明 + 自己画磨砂」，换来两条真机反馈：
+ * ① 弹窗关闭后残留一个同背景色的方形影子（半透明窗口 surface 没被清干净）；
+ * ② 圆角外闪出未按形状裁的底色，看着像一个白色小三角卡在圆角上。
+ * 交给 Material3 用不透明 containerColor + shape 画，这两条从源头上不成立，
+ * 还省掉每次开弹窗一次 PixelCopy 截图和一张常驻 Bitmap。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -484,10 +471,20 @@ fun CangshuSheet(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val isDark = LocalIsDark.current
+    val focusManager = LocalFocusManager.current
+    // 弹窗销毁时把焦点强制清掉：留着的话系统焦点高亮会在触发件上挂出一块
+    // 半透明方形（真机反馈「橙色图标旁边留了个半透明方形高亮」）
+    DisposableEffect(Unit) {
+        onDispose { focusManager.clearFocus(force = true) }
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color.Transparent,
+        shape = RoundedCornerShape(
+            topStart = CangshuTokens.Radius.sheet,
+            topEnd = CangshuTokens.Radius.sheet
+        ),
+        containerColor = sheetSurface(),
         scrimColor = Color.Black.copy(alpha = if (isDark) 0.45f else 0.30f),
         dragHandle = {
             Box(
@@ -499,141 +496,8 @@ fun CangshuSheet(
                     .background(textL3())
             )
         }
-    ) {
-        val blurEnabled by rememberSheetBlurEnabled()
-        var sheetTopPx by remember { mutableStateOf(0) }
-        // 无真模糊时才需要自捕霜化底；真模糊由合成器直接处理
-        val frost by rememberSheetFrost(enabled = !blurEnabled, sheetTopPx = sheetTopPx)
-        val spec = sheetSpecular()
-        val sheetTopShape = RoundedCornerShape(
-            topStart = CangshuTokens.Radius.sheet,
-            topEnd = CangshuTokens.Radius.sheet
-        )
-        // 容器透明会使 contentColorFor 退化为黑色，暗色下须显式提供内容色
-        CompositionLocalProvider(LocalContentColor provides textL1()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .onGloballyPositioned { sheetTopPx = it.positionInWindow().y.toInt() }
-                    .clip(sheetTopShape)
-                    .background(sheetGlassTint(blurEnabled, frost != null), sheetTopShape)
-                    .drawBehind {
-                        // 1. 霜化底：1/8 降采样捕获双线性放大 = Apple 软磨砂 wash。
-                        //    必须半透明绘制——位图捕的是未压暗的原亮度内容且不含 tint，
-                        //    不透明会盖住 tint，自定义背景越艳 Sheet 越失真（比周围亮、深度反了）
-                        frost?.let {
-                            drawImage(
-                                image = it,
-                                srcOffset = IntOffset.Zero,
-                                srcSize = IntSize(it.width, it.height),
-                                dstOffset = IntOffset.Zero,
-                                dstSize = IntSize(size.width.toInt(), size.height.toInt()),
-                                alpha = 0.42f,
-                                filterQuality = FilterQuality.Medium
-                            )
-                        }
-                        // 2. 顶部弧形镜面高光
-                        drawRect(
-                            Brush.verticalGradient(
-                                listOf(spec, Color.Transparent),
-                                startY = 0f,
-                                endY = size.height.coerceAtMost(160f)
-                            )
-                        )
-                    }
-                    // 整周折光亮边：顶部最亮、四分之一高度内衰减完（下缘不出线）
-                    .border(
-                        BorderStroke(
-                            1.dp,
-                            Brush.verticalGradient(
-                                colorStops = arrayOf(
-                                    0f to sheetRim(),
-                                    0.25f to Color.Transparent
-                                )
-                            )
-                        ),
-                        sheetTopShape
-                    )
-            ) { content() }
-        }
-    }
+    ) { content() }
 }
-
-@Composable
-private fun sheetGlassTint(blurEnabled: Boolean, hasFrost: Boolean): Color {
-    val isDark = LocalIsDark.current
-    return when {
-        // 真模糊：薄 tint，材质体由模糊层提供
-        blurEnabled -> if (isDark) Color(0xFF141416).copy(alpha = 0.62f) else Color.White.copy(alpha = 0.68f)
-        // 霜化底：捕获不含 scrim，wash 偏艳，tint 压厚一档只留颜色晕
-        hasFrost -> if (isDark) Color(0xFF141416).copy(alpha = 0.70f) else Color.White.copy(alpha = 0.72f)
-        // 什么都拿不到（捕获失败）：厚材质保底可读
-        else -> if (isDark) Color(0xFF141416).copy(alpha = 0.88f) else Color.White.copy(alpha = 0.90f)
-    }
-}
-
-/** Dialog/Sheet 的 LocalContext 是 ContextWrapper 链，需解包才能拿到宿主 Activity 的窗口 */
-private tailrec fun android.content.Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is android.content.ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
-
-/**
- * Sheet 霜化底捕获：Sheet 是独立窗口，PixelCopy 能拿到它「背后」的 Activity 窗口区域
- * （不含 Sheet 自身，无反馈回路）；按 1/8 尺寸捕获再双线性放大 = Apple 的软磨砂 wash。
- * 仅在无真窗口模糊的路径启用（模拟器软件渲染 / API<31）；展开动画落定后捕一次，
- * Sheet 打开期间背后内容静止，单次捕获足够。
- */
-@Composable
-private fun rememberSheetFrost(enabled: Boolean, sheetTopPx: Int): State<ImageBitmap?> {
-    val frost = remember { mutableStateOf<ImageBitmap?>(null) }
-    val view = LocalView.current
-    val context = LocalContext.current
-    LaunchedEffect(view, enabled, sheetTopPx) {
-        frost.value = null
-        val activity = context.findActivity()
-        if (!enabled || activity == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.N_MR1) {
-            return@LaunchedEffect
-        }
-        if (sheetTopPx <= 0) return@LaunchedEffect
-        // 等展开动画落定，避免捕到半程帧
-        delay(400)
-        val window = activity.window
-        val decor = window.decorView
-        // 霜化区域 = Sheet 可见矩形（顶 = Sheet 在窗口中的实测 y，底 = 窗口底）
-        val top = sheetTopPx.coerceIn(0, decor.height - 1)
-        val w = decor.width
-        val h = decor.height - top
-        if (w <= 0 || h <= 0) return@LaunchedEffect
-        val small = Bitmap.createBitmap((w / 16).coerceAtLeast(1), (h / 16).coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-        try {
-            PixelCopy.request(
-                window,
-                Rect(0, top, w, decor.height),
-                small,
-                { code ->
-                    if (code == PixelCopy.SUCCESS) {
-                        frost.value = small.asImageBitmap()
-                    }
-                },
-                Handler(Looper.getMainLooper())
-            )
-        } catch (_: Exception) {
-            // 捕获失败保持 null，走厚材质保底
-        }
-    }
-    return frost
-}
-
-/** Sheet 顶边折光亮边（与 liquidGlass rim 同族） */
-@Composable
-private fun sheetRim(): Color =
-    if (LocalIsDark.current) Color.White.copy(alpha = 0.40f) else Color.White.copy(alpha = 0.90f)
-
-@Composable
-private fun sheetSpecular(): Color =
-    if (LocalIsDark.current) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.55f)
 
 /** 标准模拟器指纹：其软件渲染声称支持窗口模糊但实际不绘制 */
 private val BLUR_NOOP_EMULATOR: Boolean =
@@ -650,24 +514,13 @@ private val BLUR_NOOP_EMULATOR: Boolean =
 private val BLUR_CAPABLE: Boolean =
     Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !BLUR_NOOP_EMULATOR
 
-/** Sheet 窗口真背景模糊：独立窗口才能拿到跨窗口模糊，内容层不做逐帧捕获 */
-@Composable
-private fun rememberSheetBlurEnabled(): State<Boolean> {
-    val enabled = remember { mutableStateOf(false) }
-    val view = LocalView.current
-    val density = LocalDensity.current
-    DisposableEffect(view) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return@DisposableEffect onDispose {}
-        val window = (view.parent as? DialogWindowProvider)?.window
-            ?: return@DisposableEffect onDispose {}
-        val wm = view.context.getSystemService(WindowManager::class.java)
-            ?: return@DisposableEffect onDispose {}
-        // 模拟器的软件渲染声称支持跨窗口模糊但实际不绘制（幽灵残影），直接走厚材质回退
-        enabled.value = wm.isCrossWindowBlurEnabled && !BLUR_NOOP_EMULATOR
-        val listener = Consumer<Boolean> { enabled.value = it && !BLUR_NOOP_EMULATOR }
-        wm.addCrossWindowBlurEnabledListener(listener)
-        window.setBackgroundBlurRadius(with(density) { 48.dp.roundToPx() })
-        onDispose { wm.removeCrossWindowBlurEnabledListener(listener) }
-    }
-    return enabled
-}
+/**
+ * 全局实时背景折射开关。真机三轮反馈 ——「圆角外的白色小三角」「弹窗关闭后的方形残影」
+ * 「橙色图标旁的半透明方形高亮」—— 全长在实时采样层上：haze 必须把背景捕成纹理，
+ * 旧帧会留在纹理里，而纹理一旦比内容活得久，就会在圆角外、在弹窗关闭后露出一块方的高亮。
+ *
+ * 关掉后全 App 一律走 staticFrostedGlass：与模拟器截图所见完全一致（模拟器本来就画不出
+ * 模糊，之前所有截图核对的都是这条路径），并且省掉滚动时每帧的整屏重捕。
+ * 想要回真玻璃，把这一行改成 true 即可，其余代码不用动。
+ */
+private const val LIVE_GLASS_ENABLED = false
